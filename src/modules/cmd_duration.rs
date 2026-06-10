@@ -68,7 +68,7 @@ fn undistract_me<'a>(
     context: &'a Context,
     elapsed: u128,
 ) -> Module<'a> {
-    use notify_rust::{Hint, Notification, Timeout};
+    use notify_rust::{Notification, Timeout};
 
     if config.show_notifications && config.min_time_to_notify as u128 <= elapsed {
         if cfg!(target_os = "linux") {
@@ -105,8 +105,11 @@ fn undistract_me<'a>(
             .timeout(timeout);
 
         #[cfg(target_os = "linux")]
-        if config.notifications_transient {
-            notification.hint(Hint::Transient(true));
+        {
+            use notify_rust::Hint;
+            if config.notifications_transient {
+                notification.hint(Hint::Transient(true));
+            }
         }
 
         if let Err(err) = notification.show() {
