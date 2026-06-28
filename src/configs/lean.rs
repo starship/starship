@@ -24,7 +24,7 @@ impl Default for LeanConfig<'_> {
             format: "via [$symbol($version )]($style)",
             version_format: "v${raw}",
             symbol: "∀ ",
-            style: "bold #3591fd",
+            style: "bold #3591fdff",
             disabled: false,
             detect_extensions: vec!["lean"],
             detect_files: vec!["lakefile.toml", "lakefile.lean", "lean-toolchain"],
