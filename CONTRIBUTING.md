@@ -301,7 +301,6 @@ everyone remember what they are. Don't worry: most of them are quite simple!
   - [ ] A `mod` declaration at the top of `src/modules/mod.rs`
   - [ ] An entry, with its description, in the alphabetical `builtin_modules!`
         table (`src/modules/mod.rs`)
-  - [ ] A description for the `description()` function (`src/modules/mod.rs`)
 
 Finally, you should make sure to write your module's code in `src/modules`
 and add any commands that need to be mocked when testing in
