@@ -132,6 +132,15 @@ impl<'a> ModuleRenderer<'a> {
         self
     }
 
+    /// Set the repository's work tree after configuring the repository path.
+    pub fn git_workdir<T>(mut self, workdir: T) -> Self
+    where
+        T: Into<PathBuf>,
+    {
+        self.context.set_git_workdir(workdir.into());
+        self
+    }
+
     pub fn logical_path<T>(mut self, path: T) -> Self
     where
         T: Into<PathBuf>,
