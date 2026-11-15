@@ -63,7 +63,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     };
     let dir_string = if config.truncate_to_repo {
         repo.and_then(|r| r.workdir.as_ref())
-            .filter(|&root| root != &home_dir)
+            .filter(|root| !root.normalised_equals(&home_dir))
             .and_then(|root| contract_repo_path(display_dir, root))
     } else {
         None
@@ -118,42 +118,61 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     // highlight and the logical path actually lies under it. A symlink pointing
     // sideways into a subdirectory of the repo resolves into it without sharing
     // a prefix with it, so it has no contracted form and is not split.
+    // When the logical path reaches the repo root through the home directory,
+    // the root is shown as the home symbol, because that is how the displayed
+    // path begins.
     let split_at_repo_root = repo
         .and_then(|r| r.workdir.as_ref())
         .filter(|_| highlight_repo_root)
-        .and_then(|repo_root| contract_repo_path(display_dir, repo_root))
-        .and_then(|contracted_path| {
-            let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
-            let after_repo_root = contracted_path.replacen(repo_path_vec[0], "", 1);
-            let num_segments_after_root = after_repo_root.split('/').count();
-
-            (config.truncation_length == 0
-                || ((num_segments_after_root - 1) as i64) < config.truncation_length)
-                .then(|| {
-                    [
-                        before_root_dir(&dir_string, &contracted_path).to_string(),
-                        repo_path_vec[0].to_string(),
-                        after_repo_root,
-                    ]
-                })
+        .and_then(|repo_root| {
+            let (levels, repo_root_dir) = find_repo_root(display_dir, repo_root)?;
+            // The first check matches the one for `truncate_to_repo` above, so
+            // that `dir_string` is contracted the same way
+            if repo_root.normalised_equals(&home_dir) && repo_root_dir.normalised_equals(&home_dir)
+            {
+                let contracted = contract_path(display_dir, &home_dir, config.home_symbol);
+                let after_root = contracted.strip_prefix(config.home_symbol)?.to_string();
+                Some((config.home_symbol.to_string(), after_root))
+            } else {
+                let contracted = contract_to_ancestor(display_dir, levels);
+                let (root, after_root) =
+                    contracted.split_at(contracted.find('/').unwrap_or(contracted.len()));
+                // A repo at the filesystem root has no name to highlight
+                (!root.is_empty()).then(|| (root.to_string(), after_root.to_string()))
+            }
+        })
+        .filter(|(_, after_root)| {
+            let num_segments_after_root = after_root.split('/').count() - 1;
+            config.truncation_length == 0
+                || (num_segments_after_root as i64) < config.truncation_length
+        })
+        .map(|(root, after_root)| {
+            // If the displayed path does not end with the repo path (for example,
+            // home is inside the repo, or a substitution changed it), splitting
+            // would show parts of the path twice or drop some of it.
+            match before_root_dir(&dir_string, &format!("{root}{after_root}")) {
+                Some(before_root) => [format!("{prefix}{before_root}"), root, after_root],
+                None => [
+                    String::new(),
+                    String::new(),
+                    format!("{prefix}{dir_string}"),
+                ],
+            }
         });
 
-    let path_vec = match split_at_repo_root {
-        Some([before_root, root, after_root]) => [prefix + &before_root, root, after_root],
+    let (display_format, path_vec) = match split_at_repo_root {
+        Some(path_vec) => (config.repo_root_format, path_vec),
         // the whole path in one segment, with no repo root to highlight
-        None => [String::new(), String::new(), prefix + dir_string.as_str()],
+        None => (
+            config.format,
+            [String::new(), String::new(), prefix + dir_string.as_str()],
+        ),
     };
 
     let path_vec = if config.use_os_path_sep {
         path_vec.map(|i| convert_path_sep(&i))
     } else {
         path_vec
-    };
-
-    let display_format = if path_vec[0].is_empty() && path_vec[1].is_empty() {
-        config.format
-    } else {
-        config.repo_root_format
     };
     let repo_root_style = config.repo_root_style.unwrap_or(config.style);
     let before_repo_root_style = config.before_repo_root_style.unwrap_or(config.style);
@@ -260,34 +279,40 @@ fn contract_path<'a>(
 /// Replaces the `top_level_path` in a given `full_path` with the provided
 /// `top_level_replacement` by walking ancestors and comparing its real path.
 fn contract_repo_path(full_path: &Path, top_level_path: &Path) -> Option<String> {
+    find_repo_root(full_path, top_level_path).map(|(i, _)| contract_to_ancestor(full_path, i))
+}
+
+/// Finds the ancestor of `full_path` that resolves to `top_level_path`, as it
+/// appears in `full_path`, and how many levels above `full_path` it is.
+fn find_repo_root<'a>(full_path: &'a Path, top_level_path: &Path) -> Option<(usize, &'a Path)> {
     let top_level_real_path = real_path(top_level_path);
     // Walk ancestors to preserve logical path in `full_path`.
     // If we'd just `full_real_path.strip_prefix(top_level_real_path)`,
     // then it wouldn't preserve logical path. It would've returned physical path.
-    for (i, ancestor) in full_path.ancestors().enumerate() {
-        let ancestor_real_path = real_path(ancestor);
-        if ancestor_real_path != top_level_real_path {
-            continue;
-        }
+    full_path
+        .ancestors()
+        .enumerate()
+        .find(|(_, ancestor)| real_path(ancestor) == top_level_real_path)
+}
 
-        let components: Vec<_> = full_path.components().collect();
-        let repo_name = components[components.len() - i - 1]
-            .as_os_str()
-            .to_string_lossy();
+/// Contracts `full_path` to begin at its ancestor `i` levels above it.
+fn contract_to_ancestor(full_path: &Path, i: usize) -> String {
+    let components: Vec<_> = full_path.components().collect();
+    let repo_name = components[components.len() - i - 1]
+        .as_os_str()
+        .to_string_lossy();
 
-        if i == 0 {
-            return Some(repo_name.to_string());
-        }
-
-        let path = PathBuf::from_iter(&components[components.len() - i..]);
-        return Some(format!(
-            "{repo_name}{separator}{path}",
-            repo_name = repo_name,
-            separator = "/",
-            path = path.to_slash_lossy()
-        ));
+    if i == 0 {
+        return repo_name.to_string();
     }
-    None
+
+    let path = PathBuf::from_iter(&components[components.len() - i..]);
+    format!(
+        "{repo_name}{separator}{path}",
+        repo_name = repo_name,
+        separator = "/",
+        path = path.to_slash_lossy()
+    )
 }
 
 fn real_path<P: AsRef<Path>>(path: P) -> PathBuf {
@@ -383,12 +408,9 @@ fn convert_path_sep(path: &str) -> String {
     PathBuf::from_slash(path).to_string_lossy().into_owned()
 }
 
-/// Get the path before the git repo root by trim the most right repo name.
-fn before_root_dir<'a>(path: &'a str, repo: &'a str) -> &'a str {
-    match path.rsplit_once(repo) {
-        Some((a, _)) => a,
-        None => path,
-    }
+/// Get the part of `path` before `repo_path`, if `path` ends with `repo_path`.
+fn before_root_dir<'a>(path: &'a str, repo_path: &str) -> Option<&'a str> {
+    path.strip_suffix(repo_path)
 }
 
 #[cfg(test)]
@@ -549,11 +571,17 @@ mod tests {
     }
 
     fn init_repo(path: &Path) -> io::Result<()> {
-        create_command("git")?
+        let output = create_command("git")?
             .args(["init"])
             .current_dir(path)
-            .output()
-            .map(|_| ())
+            .output()?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other(
+                String::from_utf8_lossy(&output.stderr).into_owned(),
+            ))
+        }
     }
 
     fn make_known_tempdir(root: &Path) -> io::Result<(TempDir, String)> {
@@ -645,6 +673,218 @@ mod tests {
                 .env("HOME", tmp_dir.path().to_str().unwrap())
                 .collect();
             let expected = Some(format!("{} ", Color::Cyan.bold().paint("~/src/fuel-gauge")));
+
+            assert_eq!(expected, actual);
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        fn git_repo_is_home_directory_highlight_repo_root() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            let dir = tmp_dir.path().join("src/fuel-gauge");
+            fs::create_dir_all(&dir)?;
+            init_repo(tmp_dir.path())?;
+
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    repo_root_style = "bold red"
+                })
+                .path(dir)
+                .env("HOME", tmp_dir.path().to_str().unwrap())
+                .collect();
+            let expected = Some(format!(
+                "{}{}~{} ",
+                Color::Cyan.bold().prefix(),
+                Color::Red.prefix(),
+                Color::Cyan.paint("/src/fuel-gauge")
+            ));
+
+            assert_eq!(expected, actual);
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        fn git_repo_is_home_directory_at_home() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            init_repo(tmp_dir.path())?;
+
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    repo_root_style = "bold red"
+                })
+                .path(tmp_dir.path())
+                .env("HOME", tmp_dir.path().to_str().unwrap())
+                .collect();
+            let expected = Some(format!(
+                "{}{}~{} ",
+                Color::Cyan.bold().prefix(),
+                Color::Red.prefix(),
+                Color::Cyan.paint("")
+            ));
+
+            assert_eq!(expected, actual);
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        fn git_repo_is_home_directory_root_is_home_symbol() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            let dir = tmp_dir.path().join("src");
+            fs::create_dir_all(&dir)?;
+            init_repo(tmp_dir.path())?;
+
+            for style_option in ["repo_root_style", "before_repo_root_style"] {
+                for (home_symbol, expected) in [
+                    ("~", "split{|~|/src}"),
+                    ("home/bob", "split{|home/bob|/src}"),
+                    ("/home", "split{|/home|/src}"),
+                    ("", "split{||/src}"),
+                ] {
+                    let mut config = toml::toml! {
+                        [directory]
+                        format = "plain{$path}"
+                        repo_root_format = "split{$before_root_path|$repo_root|$path}"
+                    };
+                    let directory = config["directory"].as_table_mut().unwrap();
+                    directory.insert(style_option.into(), "red".into());
+                    directory.insert("home_symbol".into(), home_symbol.into());
+
+                    let actual = ModuleRenderer::new("directory")
+                        .config(config)
+                        .path(&dir)
+                        .env("HOME", tmp_dir.path().to_str().unwrap())
+                        .collect();
+
+                    assert_eq!(
+                        Some(expected.to_string()),
+                        actual,
+                        "{style_option}, {home_symbol:?}"
+                    );
+                }
+            }
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        fn git_repo_is_home_directory_reached_through_symlink_inside_it() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            fs::create_dir_all(tmp_dir.path().join("src"))?;
+            fs::create_dir_all(tmp_dir.path().join("projects"))?;
+            init_repo(tmp_dir.path())?;
+            symlink(tmp_dir.path(), tmp_dir.path().join("projects/dotfiles"))?;
+            let logical_dir = tmp_dir.path().join("projects/dotfiles/src");
+
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    repo_root_style = "red"
+                    format = "plain{$path}"
+                    repo_root_format = "split{$before_root_path|$repo_root|$path}"
+                })
+                .path(tmp_dir.path().join("src"))
+                .logical_path(&logical_dir)
+                .env("HOME", tmp_dir.path().to_str().unwrap())
+                .collect();
+            let expected = Some("split{projects/|dotfiles|/src}".to_string());
+
+            assert_eq!(expected, actual);
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        fn git_repo_contains_home_directory() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            init_repo(tmp_dir.path())?;
+            let home = tmp_dir.path().join("home");
+            let dir = home.join("src");
+            fs::create_dir_all(&dir)?;
+
+            for style_option in ["repo_root_style", "before_repo_root_style"] {
+                let mut config = toml::toml! {
+                    [directory]
+                    truncate_to_repo = false
+                    format = "plain{$path}"
+                    repo_root_format = "split{$before_root_path|$repo_root|$path}"
+                };
+                config["directory"]
+                    .as_table_mut()
+                    .unwrap()
+                    .insert(style_option.into(), "red".into());
+
+                let actual = ModuleRenderer::new("directory")
+                    .config(config)
+                    .path(&dir)
+                    .env("HOME", home.to_str().unwrap())
+                    .collect();
+
+                // Still in a repo, but with no root to highlight
+                assert_eq!(Some("split{||~/src}".to_string()), actual, "{style_option}");
+            }
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        fn git_repo_in_home_substitution_before_repo_keeps_highlight() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            let repo_dir = tmp_dir.path().join("dev/repo");
+            let dir = repo_dir.join("src");
+            fs::create_dir_all(&dir)?;
+            init_repo(&repo_dir)?;
+
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    truncate_to_repo = false
+                    repo_root_style = "red"
+                    format = "plain{$path}"
+                    repo_root_format = "split{$before_root_path|$repo_root|$path}"
+                    [directory.substitutions]
+                    "~/dev/" = "work: "
+                })
+                .path(dir)
+                .env("HOME", tmp_dir.path().to_str().unwrap())
+                .collect();
+            let expected = Some("split{work: |repo|/src}".to_string());
+
+            assert_eq!(expected, actual);
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        fn git_repo_is_home_directory_reached_through_symlink() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            let home = tmp_dir.path().join("real/home");
+            fs::create_dir_all(home.join("src"))?;
+            init_repo(&home)?;
+            symlink(tmp_dir.path().join("real"), tmp_dir.path().join("link"))?;
+            let logical_dir = tmp_dir.path().join("link/home/src");
+
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    truncation_length = 0
+                    repo_root_style = "bold red"
+                })
+                .path(home.join("src"))
+                .logical_path(&logical_dir)
+                .env("HOME", home.to_str().unwrap())
+                .collect();
+            let expected = Some(format!(
+                "{}{}{}home{} ",
+                Color::Cyan.bold().prefix(),
+                tmp_dir.path().join("link/").to_str().unwrap(),
+                Color::Red.prefix(),
+                Color::Cyan.paint("/src")
+            ));
 
             assert_eq!(expected, actual);
 
@@ -1900,6 +2140,42 @@ mod tests {
         tmp_dir.close()
     }
 
+    #[test]
+    fn highlight_git_root_dir_substitution_changes_repo_path() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("repo");
+        let dir = repo_dir.join("src/sub");
+        fs::create_dir_all(&dir)?;
+        init_repo(&repo_dir).unwrap();
+
+        // The path is shown once, as substituted, with no root to highlight
+        for (from, to, path) in [
+            ("src", "S", "repo/S/sub"),
+            ("sub", "sub-dir", "repo/src/sub-dir"),
+        ] {
+            let mut config = toml::toml! {
+                [directory]
+                repo_root_style = "bold red"
+                format = "plain{$path}"
+                repo_root_format = "split{$before_root_path|$repo_root|$path}"
+            };
+            let mut substitutions = toml::Table::new();
+            substitutions.insert(from.into(), to.into());
+            config["directory"]
+                .as_table_mut()
+                .unwrap()
+                .insert("substitutions".into(), substitutions.into());
+
+            let actual = ModuleRenderer::new("directory")
+                .config(config)
+                .path(&dir)
+                .collect();
+            let expected = Some(format!("split{{||{}}}", convert_path_sep(path)));
+            assert_eq!(expected, actual, "{from} = {to}");
+        }
+        tmp_dir.close()
+    }
+
     // sample for invalid unicode from https://doc.rust-lang.org/std/ffi/struct.OsStr.html#method.to_string_lossy
     #[cfg(any(unix, target_os = "redox"))]
     fn invalid_path() -> PathBuf {
@@ -1969,18 +2245,39 @@ mod tests {
     fn parent_and_sub_git_repo_are_in_same_name_folder() {
         assert_eq!(
             before_root_dir("~/user/gitrepo/gitrepo", "gitrepo"),
-            "~/user/gitrepo/".to_string()
+            Some("~/user/gitrepo/")
         );
 
         assert_eq!(
             before_root_dir("~/user/gitrepo-diff/gitrepo", "gitrepo"),
-            "~/user/gitrepo-diff/".to_string()
+            Some("~/user/gitrepo-diff/")
         );
 
-        assert_eq!(
-            before_root_dir("~/user/gitrepo-diff/gitrepo", "aaa"),
-            "~/user/gitrepo-diff/gitrepo".to_string()
-        );
+        assert_eq!(before_root_dir("~/user/gitrepo-diff/gitrepo", "aaa"), None);
+    }
+
+    #[test]
+    #[cfg(not(target_os = "windows"))]
+    fn repo_at_filesystem_root_has_no_root_to_highlight() -> io::Result<()> {
+        let tmp_dir = TempDir::new()?;
+        init_repo(tmp_dir.path())?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                repo_root_style = "green"
+                repo_root_format = "[$repo_root]($repo_root_style) "
+                read_only = ""
+                read_only_style = ""
+            })
+            .path(tmp_dir.path())
+            .git_workdir("/")
+            .path("/")
+            .collect();
+        let expected = Some(format!("{} ", Color::Cyan.bold().paint("/")));
+
+        assert_eq!(expected, actual);
+        tmp_dir.close()
     }
 
     #[test]

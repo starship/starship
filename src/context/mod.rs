@@ -403,6 +403,13 @@ impl<'a> Context<'a> {
     }
 
     #[cfg(test)]
+    pub(crate) fn set_git_workdir(&mut self, workdir: PathBuf) {
+        // For a work tree that tests cannot create, such as the filesystem root.
+        self.get_git_repo().expect("test repository must open");
+        self.git_repo.get_mut().unwrap().as_mut().unwrap().workdir = Some(workdir);
+    }
+
+    #[cfg(test)]
     pub fn set_jj_repo(&mut self, repo: JJRepo) {
         self.jj_repo = OnceLock::from(Some(repo));
     }
