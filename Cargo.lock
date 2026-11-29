@@ -3337,6 +3337,7 @@ dependencies = [
  "shadow-rs",
  "shell-words",
  "starship-battery",
+ "starship_module_config_derive",
  "strsim",
  "systemstat",
  "tempfile",
@@ -3372,6 +3373,10 @@ dependencies = [
  "uom",
  "windows-sys",
 ]
+
+[[package]]
+name = "starship_module_config_derive"
+version = "0.3.0"
 
 [[package]]
 name = "strsim"

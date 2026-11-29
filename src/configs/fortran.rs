@@ -1,44 +1,45 @@
-use serde::{Deserialize, Serialize};
+use crate::config::{DetectConfig, StarshipConfig, VersionDisplayConfig};
+use crate::configs::cc::CcConfig;
+use serde::Serialize;
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, StarshipConfig)]
 #[cfg_attr(
     feature = "config-schema",
     derive(schemars::JsonSchema),
-    schemars(deny_unknown_fields)
+    schemars(
+        deny_unknown_fields,
+        transform = crate::config::populate_flattened_defaults::<Self>
+    )
 )]
 #[serde(default)]
-pub struct FortranConfig<'a> {
-    pub format: &'a str,
-    pub version_format: &'a str,
-    pub symbol: &'a str,
-    pub style: &'a str,
-    pub disabled: bool,
-    pub detect_extensions: Vec<&'a str>,
-    pub detect_files: Vec<&'a str>,
-    pub detect_folders: Vec<&'a str>,
-    pub commands: Vec<Vec<&'a str>>,
+pub struct FortranConfig {
+    #[serde(flatten)]
+    #[config(deref)]
+    pub cc: CcConfig,
 }
 
-impl Default for FortranConfig<'_> {
+impl Default for FortranConfig {
     fn default() -> Self {
-        FortranConfig {
-            format: "via [$symbol($version(-$name) )]($style)",
-            version_format: "${raw}",
-            symbol: "🅵  ",
-            style: "bold purple",
-            disabled: false,
-            detect_extensions: vec![
-                "f", "F", "for", "FOR", "ftn", "FTN", "f77", "F77", "f90", "F90", "f95", "F95",
-                "f03", "F03", "f08", "F08", "f18", "F18",
-            ],
-            detect_files: vec!["fpm.toml"],
-            detect_folders: vec![],
-            commands: vec![
-                // first check for most common 'gfortran' by default
-                vec!["gfortran", "--version"],
-                vec!["flang", "--version"],
-                vec!["flang-new", "--version"],
-            ],
+        Self {
+            cc: CcConfig {
+                display: VersionDisplayConfig::new("🅵  ", "bold purple")
+                    .with_format("via [$symbol($version(-$name) )]($style)")
+                    .with_version_format("${raw}"),
+                detect: DetectConfig::new(
+                    &[
+                        "f", "F", "for", "FOR", "ftn", "FTN", "f77", "F77", "f90", "F90", "f95",
+                        "F95", "f03", "F03", "f08", "F08", "f18", "F18",
+                    ],
+                    &["fpm.toml"],
+                    &[],
+                ),
+                commands: CcConfig::box_commands(&[
+                    // first check for most common 'gfortran' by default
+                    &["gfortran", "--version"],
+                    &["flang", "--version"],
+                    &["flang-new", "--version"],
+                ]),
+            },
         }
     }
 }
