@@ -4632,22 +4632,24 @@ It follows the [scaleway SDK](https://github.com/scaleway/scaleway-sdk-go) confi
 (`$SCW_CONFIG_PATH` then `$XDG_CONFIG_HOME/scw/config.{yaml,yml}`, then `$HOME/.config/scw/config.{yaml,yml}`),
 merging the active profile's settings over the root ones.
 
-The module will display when any of the following are set:
+The module will display when a Scaleway configuration is set (any of the
+following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
+`access_key`/`secret_key` in the config file), unless `force_display` is set to
+`true`:
 
-- `SCW_ACCESS_KEY` and `SCW_SECRET_KEY` environment variables
 - `SCW_DEFAULT_ORGANIZATION_ID` environment variable
 - `SCW_DEFAULT_PROJECT_ID` environment variable
 - `SCW_DEFAULT_REGION` environment variable
 - `SCW_DEFAULT_ZONE` environment variable
 - `SCW_PROFILE` environment variable
 - `SCW_API_URL` environment variable
-- or when a Scaleway config file contains relevant credentials or settings
+- or a Scaleway config file containing any of these settings
 
 ### Options
 
 | Option                 | Default                                                    | Description                                                       |
 | ---------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| `format`               | `"on [$symbol($profile )($project )(\($zone\) )]($style)"` | The format for the module.                                        |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"`             | The format for the module.                                        |
 | `symbol`               | `'☁️  '`                                                   | The symbol used before displaying the Scaleway information.       |
 | `style`                | `'purple'`                                                 | The style for the module.                                         |
 | `organization_aliases` |                                                            | Table of aliases for organization IDs.                            |
@@ -4655,8 +4657,8 @@ The module will display when any of the following are set:
 | `region_aliases`       |                                                            | Table of aliases for regions.                                     |
 | `zone_aliases`         |                                                            | Table of aliases for zones.                                       |
 | `api_url_aliases`      |                                                            | Table of aliases for API URLs.                                    |
-| `force_display`        | `false`                                                    | If `true` displays info even if no Scaleway configuration is set. |
-| `disabled`             | `false`                                                    | Disables the `scaleway` module.                                   |
+| `force_display`        | `false`                                                    | If `true` displays info even if no credentials are set.           |
+| `disabled`             | `true`                                                     | Disables the `scaleway` module.                                   |
 
 ### Variables
 
@@ -4672,9 +4674,6 @@ The module will display when any of the following are set:
 | style\*      |                            | Mirrors the value of option `style`          |
 
 *: This variable can only be used as a part of a style string
-
-`organization_name`, `project_name`, `default_zone`, `default_region` and
-`active_profile` are also accepted, mirroring the Scaleway config file keys.
 
 ### Example
 

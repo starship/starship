@@ -11,18 +11,14 @@ use std::collections::HashMap;
 /// The `scaleway` module shows the current Scaleway configuration: active
 /// profile, organization, project, region, zone and API URL.
 ///
-/// The module will display when any of the following environment variables are set:
-/// - `SCW_ACCESS_KEY` and `SCW_SECRET_KEY`
-/// - `SCW_DEFAULT_ORGANIZATION_ID`
-/// - `SCW_DEFAULT_PROJECT_ID`
-/// - `SCW_DEFAULT_REGION`
-/// - `SCW_DEFAULT_ZONE`
-/// - `SCW_PROFILE`
-/// - `SCW_API_URL`
-///
-/// or when one of these settings is present in a Scaleway config file, using
-/// the active profile's values (following the scaleway SDK precedence:
-/// `$SCW_CONFIG_PATH`, `$XDG_CONFIG_HOME`, then `$HOME/.config`).
+/// The module will display when a Scaleway configuration is set (any of
+/// `SCW_DEFAULT_ORGANIZATION_ID`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_REGION`,
+/// `SCW_DEFAULT_ZONE`, `SCW_PROFILE`, `SCW_API_URL`, or the equivalent keys in
+/// a Scaleway config file) and credentials are available (`SCW_ACCESS_KEY` and
+/// `SCW_SECRET_KEY`, or `access_key`/`secret_key` in the config file), unless
+/// `force_display` is enabled. The config file is resolved following the
+/// scaleway SDK precedence: `$SCW_CONFIG_PATH`, `$XDG_CONFIG_HOME`, then
+/// `$HOME/.config`.
 pub struct ScalewayConfig<'a> {
     /// The format for the module.
     pub format: &'a str,
@@ -40,7 +36,7 @@ pub struct ScalewayConfig<'a> {
     pub zone_aliases: HashMap<String, &'a str>,
     /// Table of aliases for API URLs.
     pub api_url_aliases: HashMap<String, &'a str>,
-    /// If true, displays info even if no Scaleway configuration is detected.
+    /// If true, displays info even if no credentials are detected.
     pub force_display: bool,
     /// Disables the `scaleway` module.
     pub disabled: bool,
@@ -49,8 +45,10 @@ pub struct ScalewayConfig<'a> {
 impl Default for ScalewayConfig<'_> {
     fn default() -> Self {
         Self {
-            format: "on [$symbol($profile )($project )(\\($zone\\) )]($style)",
-            symbol: "☁️ ",
+            format: "on [$symbol($profile )(\\($zone\\) )]($style)",
+            // Two trailing spaces match the cloud symbols of the other cloud
+            // provider modules (e.g. `aws`).
+            symbol: "☁️  ",
             style: "purple",
             organization_aliases: HashMap::new(),
             project_aliases: HashMap::new(),
@@ -58,7 +56,7 @@ impl Default for ScalewayConfig<'_> {
             zone_aliases: HashMap::new(),
             api_url_aliases: HashMap::new(),
             force_display: false,
-            disabled: false,
+            disabled: true,
         }
     }
 }

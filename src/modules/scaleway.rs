@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use yaml_rust2::yaml::Hash;
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::config::ModuleConfig;
@@ -12,9 +13,14 @@ use crate::module::Module;
 /// Values resolved from the Scaleway config file.
 struct ScwConfigFile {
     /// Root settings overlaid with the active profile's settings.
-    values: HashMap<String, String>,
+    values: Hash,
     /// The resolved active profile name, if any.
     profile: Option<String>,
+}
+
+/// Look up a string value in a YAML mapping.
+fn hash_str<'a>(hash: &'a Hash, key: &str) -> Option<&'a str> {
+    hash.get(&Yaml::from_str(key)).and_then(Yaml::as_str)
 }
 
 /// Locate the Scaleway config file, following the scaleway SDK precedence:
@@ -33,49 +39,30 @@ fn config_path(context: &Context) -> Option<PathBuf> {
         .find(|path| path.exists())
 }
 
-/// Collect the string values of a YAML mapping into a `HashMap`.
-fn yaml_strings(yaml: &Yaml) -> HashMap<String, String> {
-    let mut values = HashMap::new();
-    if let Some(hash) = yaml.as_hash() {
-        for (key, value) in hash {
-            if let (Some(key), Some(value)) = (key.as_str(), value.as_str()) {
-                values.insert(key.to_string(), value.to_string());
-            }
-        }
-    }
-    values
-}
-
 /// Load the config file, overlaying the active profile's settings on top of the
 /// root settings. The active profile is `$SCW_PROFILE` if set, otherwise the
 /// `active_profile` (or legacy `profile`) key of the config file.
 fn read_config_file(context: &Context, profile_env: Option<&str>) -> Option<ScwConfigFile> {
     let path = config_path(context)?;
     let content = crate::utils::read_file(&path).ok()?;
-    let root = YamlLoader::load_from_str(&content)
-        .ok()?
-        .into_iter()
-        .next()?;
+    let root = YamlLoader::load_from_str(&content).ok()?.remove(0);
 
-    let mut values = yaml_strings(&root);
-
+    let mut values = root.as_hash().cloned().unwrap_or_default();
     let profile = profile_env.map(ToOwned::to_owned).or_else(|| {
-        root.as_hash().and_then(|hash| {
-            hash.get(&Yaml::String("active_profile".into()))
-                .or_else(|| hash.get(&Yaml::String("profile".into())))
-                .and_then(Yaml::as_str)
-                .map(ToOwned::to_owned)
-        })
+        hash_str(&values, "active_profile")
+            .or_else(|| hash_str(&values, "profile"))
+            .map(ToOwned::to_owned)
     });
 
     if let Some(name) = &profile {
-        let active_profile = root
-            .as_hash()
-            .and_then(|hash| hash.get(&Yaml::String("profiles".into())))
+        let active_profile = values
+            .get(&Yaml::from_str("profiles"))
             .and_then(Yaml::as_hash)
-            .and_then(|profiles| profiles.get(&Yaml::String(name.clone())));
+            .and_then(|profiles| profiles.get(&Yaml::from_str(name)))
+            .and_then(Yaml::as_hash)
+            .cloned();
         if let Some(active_profile) = active_profile {
-            values.extend(yaml_strings(active_profile));
+            values.extend(active_profile);
         }
     }
 
@@ -91,51 +78,32 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    const SCW_ACCESS_KEY: &str = "SCW_ACCESS_KEY";
-    const SCW_SECRET_KEY: &str = "SCW_SECRET_KEY";
-    const SCW_DEFAULT_ORGANIZATION_ID: &str = "SCW_DEFAULT_ORGANIZATION_ID";
-    const SCW_DEFAULT_PROJECT_ID: &str = "SCW_DEFAULT_PROJECT_ID";
-    const SCW_DEFAULT_REGION: &str = "SCW_DEFAULT_REGION";
-    const SCW_DEFAULT_ZONE: &str = "SCW_DEFAULT_ZONE";
-    const SCW_API_URL: &str = "SCW_API_URL";
-    const SCW_PROFILE: &str = "SCW_PROFILE";
-
     let profile_env = context
-        .get_env(SCW_PROFILE)
+        .get_env("SCW_PROFILE")
         .filter(|profile| !profile.is_empty());
     let file = read_config_file(context, profile_env.as_deref()).unwrap_or_else(|| ScwConfigFile {
-        values: HashMap::new(),
+        values: Hash::default(),
         profile: profile_env,
     });
-    let values = &file.values;
 
-    // Environment variables override the config file.
-    let access_key = context
-        .get_env(SCW_ACCESS_KEY)
-        .or_else(|| values.get("access_key").cloned());
-    let secret_key = context
-        .get_env(SCW_SECRET_KEY)
-        .or_else(|| values.get("secret_key").cloned());
-    let organization = context
-        .get_env(SCW_DEFAULT_ORGANIZATION_ID)
-        .or_else(|| values.get("default_organization_id").cloned());
-    let project = context
-        .get_env(SCW_DEFAULT_PROJECT_ID)
-        .or_else(|| values.get("default_project_id").cloned());
-    let region = context
-        .get_env(SCW_DEFAULT_REGION)
-        .or_else(|| values.get("default_region").cloned());
-    let zone = context
-        .get_env(SCW_DEFAULT_ZONE)
-        .or_else(|| values.get("default_zone").cloned());
-    let profile = file.profile;
-    let api_url = context.get_env(SCW_API_URL).or_else(|| {
+    // Environment variable names are derived from the Scaleway config file keys
+    // (`default_region` -> `SCW_DEFAULT_REGION`); env vars override the file.
+    let resolve = |key: &str| -> Option<String> {
+        context
+            .get_env(format!("SCW_{}", key.to_uppercase()))
+            .or_else(|| hash_str(&file.values, key).map(ToOwned::to_owned))
+    };
+    let access_key = resolve("access_key");
+    let secret_key = resolve("secret_key");
+    let organization = resolve("default_organization_id");
+    let project = resolve("default_project_id");
+    let region = resolve("default_region");
+    let zone = resolve("default_zone");
+    let api_url = resolve("api_url").or_else(|| {
         // The generated config writes `apiurl` at the root, profiles use `api_url`.
-        values
-            .get("api_url")
-            .or_else(|| values.get("apiurl"))
-            .cloned()
+        hash_str(&file.values, "apiurl").map(ToOwned::to_owned)
     });
+    let profile = file.profile;
 
     let has_credentials = access_key.is_some() && secret_key.is_some();
     let has_config = organization.is_some()
@@ -145,7 +113,9 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         || profile.is_some()
         || api_url.is_some();
 
-    if !config.force_display && !has_credentials && !has_config {
+    // Display when there is a configuration to show, as long as credentials are
+    // available (or `force_display` is set).
+    if !has_config || (!config.force_display && !has_credentials) {
         return None;
     }
 
@@ -173,11 +143,11 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 _ => None,
             })
             .map(|variable| match variable {
-                "organization" | "organization_name" => organization.as_ref().map(Ok),
-                "project" | "project_name" => project.as_ref().map(Ok),
-                "zone" | "default_zone" => zone.as_ref().map(Ok),
-                "region" | "default_region" => region.as_ref().map(Ok),
-                "profile" | "active_profile" => profile.as_ref().map(Ok),
+                "organization" => organization.as_ref().map(Ok),
+                "project" => project.as_ref().map(Ok),
+                "zone" => zone.as_ref().map(Ok),
+                "region" => region.as_ref().map(Ok),
+                "profile" => profile.as_ref().map(Ok),
                 "api_url" => api_url.as_ref().map(Ok),
                 _ => None,
             })
@@ -231,9 +201,31 @@ mod tests {
     #[test]
     fn profile_env() -> io::Result<()> {
         let (module_renderer, dir) = ModuleRenderer::new_with_home("scaleway")?;
-        let actual = module_renderer.env("SCW_PROFILE", "production").collect();
-        let expected = Some(format!("on {}", Color::Purple.paint("☁️ production ")));
+        let actual = module_renderer
+            .env("SCW_PROFILE", "production")
+            .env("SCW_ACCESS_KEY", "dummy")
+            .env("SCW_SECRET_KEY", "dummy")
+            .config(toml::toml! {
+                [scaleway]
+                disabled = false
+            })
+            .collect();
+        let expected = Some(format!("on {}", Color::Purple.paint("☁️  production ")));
         assert_eq!(expected, actual);
+        dir.close()
+    }
+
+    #[test]
+    fn profile_env_without_credentials() -> io::Result<()> {
+        let (module_renderer, dir) = ModuleRenderer::new_with_home("scaleway")?;
+        let actual = module_renderer
+            .env("SCW_PROFILE", "production")
+            .config(toml::toml! {
+                [scaleway]
+                disabled = false
+            })
+            .collect();
+        assert_eq!(None, actual);
         dir.close()
     }
 
@@ -244,10 +236,15 @@ mod tests {
             .env("SCW_DEFAULT_PROJECT_ID", project_id())
             .env("SCW_ACCESS_KEY", "dummy")
             .env("SCW_SECRET_KEY", "dummy")
+            .config(toml::toml! {
+                [scaleway]
+                disabled = false
+                format = "on [$symbol($project )]($style)"
+            })
             .collect();
         let expected = Some(format!(
             "on {}",
-            Color::Purple.paint(format!("☁️ {} ", project_id()))
+            Color::Purple.paint(format!("☁️  {} ", project_id()))
         ));
         assert_eq!(expected, actual);
         dir.close()
@@ -260,8 +257,12 @@ mod tests {
             .env("SCW_DEFAULT_ZONE", "fr-par-1")
             .env("SCW_ACCESS_KEY", "dummy")
             .env("SCW_SECRET_KEY", "dummy")
+            .config(toml::toml! {
+                [scaleway]
+                disabled = false
+            })
             .collect();
-        let expected = Some(format!("on {}", Color::Purple.paint("☁️ (fr-par-1) ")));
+        let expected = Some(format!("on {}", Color::Purple.paint("☁️  (fr-par-1) ")));
         assert_eq!(expected, actual);
         dir.close()
     }
@@ -272,8 +273,11 @@ mod tests {
         let actual = module_renderer
             .env("SCW_DEFAULT_ZONE", "fr-par-1")
             .env("SCW_DEFAULT_REGION", "fr-par")
+            .env("SCW_ACCESS_KEY", "dummy")
+            .env("SCW_SECRET_KEY", "dummy")
             .config(toml::toml! {
                 [scaleway]
+                disabled = false
                 format = "on [$symbol$region $zone]($style)"
                 [scaleway.region_aliases]
                 "fr-par" = "🇫🇷"
@@ -281,7 +285,7 @@ mod tests {
                 "fr-par-1" = "🗼"
             })
             .collect();
-        let expected = Some(format!("on {}", Color::Purple.paint("☁️ 🇫🇷 🗼")));
+        let expected = Some(format!("on {}", Color::Purple.paint("☁️  🇫🇷 🗼")));
         assert_eq!(expected, actual);
         dir.close()
     }
@@ -296,8 +300,11 @@ mod tests {
             .env("SCW_DEFAULT_ZONE", "fr-par-1")
             .env("SCW_DEFAULT_REGION", "fr-par")
             .env("SCW_API_URL", "https://api.scaleway.com")
+            .env("SCW_ACCESS_KEY", "dummy")
+            .env("SCW_SECRET_KEY", "dummy")
             .config(toml::toml! {
                 [scaleway]
+                disabled = false
                 format = "on [$symbol$profile/$organization/$project/$zone/$region/$api_url]($style)"
                 [scaleway.organization_aliases]
                 "11111111-1111-1111-1111-111111111111" = "acme"
@@ -311,35 +318,8 @@ mod tests {
             .collect();
         let expected = Some(format!(
             "on {}",
-            Color::Purple.paint("☁️ production/acme/prod/fr-par-1/paris/prod-api")
+            Color::Purple.paint("☁️  production/acme/prod/fr-par-1/paris/prod-api")
         ));
-        assert_eq!(expected, actual);
-        dir.close()
-    }
-
-    #[test]
-    fn config_key_variable_names() -> io::Result<()> {
-        let (module_renderer, dir) = ModuleRenderer::new_with_home("scaleway")?;
-        let actual = module_renderer
-            .env(
-                "SCW_DEFAULT_ORGANIZATION_ID",
-                "11111111-1111-1111-1111-111111111111",
-            )
-            .env(
-                "SCW_DEFAULT_PROJECT_ID",
-                "22222222-2222-2222-2222-222222222222",
-            )
-            .env("SCW_DEFAULT_ZONE", "fr-par-1")
-            .env("SCW_DEFAULT_REGION", "fr-par")
-            .config(toml::toml! {
-                [scaleway]
-                format = "$organization_name / $project_name | $default_zone | $default_region"
-            })
-            .collect();
-        let expected = Some(
-            "11111111-1111-1111-1111-111111111111 / 22222222-2222-2222-2222-222222222222 | fr-par-1 | fr-par"
-                .to_string(),
-        );
         assert_eq!(expected, actual);
         dir.close()
     }
@@ -355,14 +335,16 @@ mod tests {
         file.sync_all()?;
         let actual = module_renderer
             .env("SCW_CONFIG_PATH", config_path.to_string_lossy().to_string())
+            .env("SCW_ACCESS_KEY", "dummy")
+            .env("SCW_SECRET_KEY", "dummy")
             .config(toml::toml! {
                 [scaleway]
-                format = "on [$symbol($profile )($project )(\\($zone\\) )]($style)"
+                disabled = false
             })
             .collect();
         let expected = Some(format!(
             "on {}",
-            Color::Purple.paint("☁️ hashicorp 00000000-0000-0000-0000-000000000000 (nl-ams-2) ")
+            Color::Purple.paint("☁️  hashicorp (nl-ams-2) ")
         ));
         assert_eq!(expected, actual);
         dir.close()
@@ -377,26 +359,30 @@ mod tests {
         file.sync_all()?;
         let actual = module_renderer
             .env("SCW_CONFIG_PATH", config_path.to_string_lossy().to_string())
+            .env("SCW_ACCESS_KEY", "dummy")
+            .env("SCW_SECRET_KEY", "dummy")
             .config(toml::toml! {
                 [scaleway]
-                format = "on [$symbol($profile )($project )(\\($zone\\) )]($style)"
+                disabled = false
             })
             .collect();
-        let expected = Some(format!("on {}", Color::Purple.paint("☁️ (fr-par-1) ")));
+        let expected = Some(format!("on {}", Color::Purple.paint("☁️  (fr-par-1) ")));
         assert_eq!(expected, actual);
         dir.close()
     }
 
     #[test]
-    fn force_display_no_configuration() -> io::Result<()> {
+    fn force_display_without_credentials() -> io::Result<()> {
         let (module_renderer, dir) = ModuleRenderer::new_with_home("scaleway")?;
         let actual = module_renderer
+            .env("SCW_PROFILE", "production")
             .config(toml::toml! {
                 [scaleway]
+                disabled = false
                 force_display = true
             })
             .collect();
-        let expected = Some(format!("on {}", Color::Purple.paint("☁️ ")));
+        let expected = Some(format!("on {}", Color::Purple.paint("☁️  production ")));
         assert_eq!(expected, actual);
         dir.close()
     }
