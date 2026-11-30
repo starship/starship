@@ -349,7 +349,10 @@ fn parse_global_json_sdk(json: &str) -> Option<GlobalJsonSdk> {
 
 fn resolve_sdk_from_global_json(context: &Context, sdk: &GlobalJsonSdk) -> Option<String> {
     if !sdk.roll_forward_supported {
-        return sdk.version.clone();
+        return sdk
+            .version
+            .clone()
+            .or_else(|| get_latest_sdk_from_cli(context));
     }
 
     let requested = match sdk.version.as_deref() {
@@ -1155,14 +1158,20 @@ mod tests {
     }
 
     #[test]
-    fn roll_forward_falls_back_to_pinned_for_unparseable_version_or_unknown_policy()
-    -> io::Result<()> {
+    fn roll_forward_falls_back_for_unparsable_version_or_unknown_policy() -> io::Result<()> {
         let non_semver = r#"{ "sdk": { "version": "8.0" } }"#;
         expect_global_json_version(non_semver, Some(&["8.0.404"]), "8.0")?;
 
         let unknown_policy =
             r#"{ "sdk": { "version": "8.0.100", "rollForward": "futurePolicy" } }"#;
-        expect_global_json_version(unknown_policy, Some(&["8.0.404"]), "8.0.100")
+        expect_global_json_version(unknown_policy, Some(&["8.0.404"]), "8.0.100")?;
+
+        let unknown_policy_without_version = r#"{ "sdk": { "rollForward": "futurePolicy" } }"#;
+        expect_global_json_version(
+            unknown_policy_without_version,
+            Some(&["8.0.404"]),
+            "8.0.404",
+        )
     }
 
     #[test]
