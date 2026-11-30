@@ -404,6 +404,28 @@ mod tests {
     }
 
     #[test]
+    fn command_output_and_surrounding_text_share_module_style() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+
+        let actual = ModuleRenderer::new("custom.test")
+            .path(dir.path())
+            .config(toml::toml! {
+                [custom.test]
+                format = "[before ]($style)[$output]($style)[ after]($style)"
+                command = "echo output"
+                when = true
+                style = "blue"
+                ignore_timeout = true
+            })
+            .collect();
+        let expected = Some(format!("{}", Color::Blue.paint("before output after")));
+
+        assert_eq!(expected, actual);
+
+        dir.close()
+    }
+
+    #[test]
     #[cfg(not(windows))]
     fn command_ignores_stderr() -> io::Result<()> {
         assert_eq!(render_cmd("echo foo 1>&2; echo bar")?, Some("bar".into()));
