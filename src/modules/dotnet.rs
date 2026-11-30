@@ -1,5 +1,7 @@
 use quick_xml::Reader;
 use quick_xml::events::Event;
+use semver::Version;
+use std::cmp::Ordering;
 use std::ffi::OsStr;
 use std::iter::Iterator;
 use std::path::{Path, PathBuf};
@@ -155,8 +157,11 @@ fn estimate_dotnet_version(
         .or_else(|| files.iter().next())?;
 
     match relevant_file.file_type {
-        FileType::GlobalJson => get_pinned_sdk_version_from_file(relevant_file.path.as_path())
-            .or_else(|| get_latest_sdk_from_cli(context)),
+        FileType::GlobalJson => get_sdk_from_global_json_file(relevant_file.path.as_path())
+            .map_or_else(
+                || get_latest_sdk_from_cli(context),
+                |sdk| resolve_sdk_from_global_json(context, &sdk),
+            ),
         FileType::SolutionFile => {
             // With this heuristic, we'll assume that a "global.json" won't
             // be found in any directory above the solution file.
@@ -166,21 +171,26 @@ fn estimate_dotnet_version(
             // If we see a dotnet project, we'll check a small number of neighboring
             // directories to see if we can find a global.json. Otherwise, assume the
             // latest SDK is in use.
-            try_find_nearby_global_json(current_dir, repo_root)
-                .or_else(|| get_latest_sdk_from_cli(context))
+            try_find_nearby_global_json(current_dir, repo_root).map_or_else(
+                || get_latest_sdk_from_cli(context),
+                |sdk| resolve_sdk_from_global_json(context, &sdk),
+            )
         }
     }
 }
 
 /// Looks for a `global.json` which may exist in one of the parent directories of the current path.
-/// If there is one present, and it contains valid version pinning information, then return that version.
+/// If there is one present, and it contains valid SDK configuration, then return it.
 ///
 /// The following places are scanned:
 ///     - The parent of the current directory
 ///       (Unless there is a git repository, and the parent is above the root of that repository)
 ///     - The root of the git repository
 ///       (If there is one)
-fn try_find_nearby_global_json(current_dir: &Path, repo_root: Option<&Path>) -> Option<String> {
+fn try_find_nearby_global_json(
+    current_dir: &Path,
+    repo_root: Option<&Path>,
+) -> Option<GlobalJsonSdk> {
     let current_dir_is_repo_root = repo_root == Some(current_dir);
     let parent_dir = if current_dir_is_repo_root {
         // Don't scan the parent directory if it's above the root of a git repository
@@ -207,51 +217,163 @@ fn try_find_nearby_global_json(current_dir: &Path, repo_root: Option<&Path>) -> 
         .find_map(|d| check_directory_for_global_json(d))
 }
 
-fn check_directory_for_global_json(path: &Path) -> Option<String> {
+fn check_directory_for_global_json(path: &Path) -> Option<GlobalJsonSdk> {
     let global_json_path = path.join(GLOBAL_JSON_FILE);
     log::debug!(
         "Checking if global.json exists at: {}",
         global_json_path.display()
     );
     if global_json_path.exists() {
-        get_pinned_sdk_version_from_file(&global_json_path)
+        get_sdk_from_global_json_file(&global_json_path)
     } else {
         None
     }
 }
 
-fn get_pinned_sdk_version_from_file(path: &Path) -> Option<String> {
+fn get_sdk_from_global_json_file(path: &Path) -> Option<GlobalJsonSdk> {
     let json_text = crate::utils::read_file(path).ok()?;
     log::debug!(
         "Checking if .NET SDK version is pinned in: {}",
         path.display()
     );
-    get_pinned_sdk_version(&json_text)
+    parse_global_json_sdk(&json_text)
 }
 
-fn get_pinned_sdk_version(json: &str) -> Option<String> {
-    let parsed_json: JValue = serde_json::from_str(json).ok()?;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RollForwardPolicy {
+    Disable,
+    Patch,
+    Feature,
+    Minor,
+    Major,
+    LatestPatch,
+    LatestFeature,
+    LatestMinor,
+    LatestMajor,
+}
 
-    match parsed_json {
-        JValue::Object(root) => {
-            let sdk = root.get("sdk")?;
-            match sdk {
-                JValue::Object(sdk) => {
-                    let version = sdk.get("version")?;
-                    match version {
-                        JValue::String(version_string) => {
-                            let mut buffer = String::with_capacity(version_string.len() + 1);
-                            buffer.push_str(version_string);
-                            Some(buffer)
-                        }
-                        _ => None,
-                    }
-                }
-                _ => None,
+impl RollForwardPolicy {
+    fn parse(value: &str) -> Option<Self> {
+        match value.to_ascii_lowercase().as_str() {
+            "disable" => Some(Self::Disable),
+            "patch" => Some(Self::Patch),
+            "feature" => Some(Self::Feature),
+            "minor" => Some(Self::Minor),
+            "major" => Some(Self::Major),
+            "latestpatch" => Some(Self::LatestPatch),
+            "latestfeature" => Some(Self::LatestFeature),
+            "latestminor" => Some(Self::LatestMinor),
+            "latestmajor" => Some(Self::LatestMajor),
+            _ => None,
+        }
+    }
+
+    fn is_use_latest(self) -> bool {
+        matches!(
+            self,
+            Self::LatestPatch | Self::LatestFeature | Self::LatestMinor | Self::LatestMajor
+        )
+    }
+
+    fn prefers_exact_match(self) -> bool {
+        matches!(self, Self::Disable | Self::Patch)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct GlobalJsonSdk {
+    version: Option<String>,
+    roll_forward: RollForwardPolicy,
+    roll_forward_supported: bool,
+    allow_prerelease: bool,
+}
+
+fn parse_global_json_sdk(json: &str) -> Option<GlobalJsonSdk> {
+    let JValue::Object(root) = serde_json::from_str(json).ok()? else {
+        return None;
+    };
+    let JValue::Object(sdk) = root.get("sdk")? else {
+        return None;
+    };
+
+    let version = match sdk.get("version") {
+        None | Some(JValue::Null) => None,
+        Some(JValue::String(version_string)) if !version_string.is_empty() => {
+            Some(version_string.clone())
+        }
+        Some(JValue::String(_)) => None,
+        Some(_) => return None,
+    };
+
+    let mut roll_forward_supported = true;
+    let roll_forward = match sdk.get("rollForward") {
+        None | Some(JValue::Null) => {
+            if version.is_some() {
+                RollForwardPolicy::Patch
+            } else {
+                RollForwardPolicy::LatestMajor
             }
         }
-        _ => None,
+        Some(JValue::String(policy_str)) => match RollForwardPolicy::parse(policy_str) {
+            Some(policy) => {
+                if version.is_none() && policy != RollForwardPolicy::LatestMajor {
+                    log::debug!(
+                        "Ignoring global.json `sdk.rollForward` (`{policy_str}`) because `sdk.version` is missing."
+                    );
+                    return None;
+                }
+                policy
+            }
+            None => {
+                log::warn!("Unsupported `sdk.rollForward` policy in global.json: `{policy_str}`");
+                roll_forward_supported = false;
+                RollForwardPolicy::Disable
+            }
+        },
+        Some(_) => return None,
+    };
+
+    let allow_prerelease = match sdk.get("allowPrerelease") {
+        None | Some(JValue::Null) => true,
+        Some(JValue::Bool(allow)) => *allow,
+        Some(_) => return None,
+    };
+
+    Some(GlobalJsonSdk {
+        version,
+        roll_forward,
+        roll_forward_supported,
+        allow_prerelease,
+    })
+}
+
+fn resolve_sdk_from_global_json(context: &Context, sdk: &GlobalJsonSdk) -> Option<String> {
+    if !sdk.roll_forward_supported {
+        return sdk.version.clone();
     }
+
+    let requested = match sdk.version.as_deref() {
+        Some(version_str) => match Version::parse(version_str) {
+            Ok(parsed) => Some(parsed),
+            Err(err) => {
+                log::warn!("Unable to parse pinned .NET SDK version `{version_str}`: {err}");
+                return sdk.version.clone();
+            }
+        },
+        None => None,
+    };
+
+    // Per dotnet's sdk_resolver.cpp, specifying a prerelease version implicitly allows prereleases.
+    let allow_prerelease =
+        sdk.allow_prerelease || requested.as_ref().is_some_and(|v| !v.pre.is_empty());
+
+    resolve_installed_sdk(
+        context,
+        requested.as_ref(),
+        sdk.roll_forward,
+        allow_prerelease,
+        sdk.version.as_deref(),
+    )
 }
 
 fn get_local_dotnet_files<'a>(context: &'a Context) -> Result<Vec<DotNetFile>, &'a std::io::Error> {
@@ -298,34 +420,147 @@ fn get_version_from_cli(context: &Context) -> Option<String> {
 }
 
 fn get_latest_sdk_from_cli(context: &Context) -> Option<String> {
+    resolve_installed_sdk(context, None, RollForwardPolicy::LatestMajor, true, None)
+}
+
+fn resolve_installed_sdk(
+    context: &Context,
+    requested: Option<&Version>,
+    policy: RollForwardPolicy,
+    allow_prerelease: bool,
+    fallback_version: Option<&str>,
+) -> Option<String> {
     if let Some(sdks_output) = context.exec_cmd("dotnet", &["--list-sdks"]) {
-        fn parse_failed<T>() -> Option<T> {
-            log::warn!("Unable to parse the output from `dotnet --list-sdks`.");
-            None
+        let installed = parse_installed_sdks(&sdks_output.stdout);
+        if installed.is_empty() {
+            if !sdks_output.stdout.trim().is_empty() {
+                log::warn!("Unable to parse the output from `dotnet --list-sdks`.");
+            }
+            return fallback_version.map(str::to_string);
         }
-        let latest_sdk = sdks_output
-            .stdout
-            .lines()
-            .map(str::trim)
-            .rfind(|l| !l.is_empty())
-            .or_else(parse_failed)?;
-        let take_until = latest_sdk.find('[').or_else(parse_failed)? - 1;
-        if take_until > 1 {
-            let version = &latest_sdk[..take_until];
-            let mut buffer = String::with_capacity(version.len() + 1);
-            buffer.push_str(version);
-            Some(buffer)
-        } else {
-            parse_failed()
-        }
+
+        select_sdk_version(&installed, requested, policy, allow_prerelease)
+            .or_else(|| fallback_version.map(str::to_string))
+    } else if let Some(pinned) = fallback_version {
+        log::debug!(
+            "Received a non-success exit code from `dotnet --list-sdks`. \
+             Falling back to pinned SDK version."
+        );
+        Some(pinned.to_string())
     } else {
         // Older versions of the dotnet cli do not support the --list-sdks command
         // So, if the status code indicates failure, fall back to `dotnet --version`
         log::debug!(
             "Received a non-success exit code from `dotnet --list-sdks`. \
-                 Falling back to `dotnet --version`.",
+             Falling back to `dotnet --version`.",
         );
         get_version_from_cli(context)
+    }
+}
+
+fn parse_installed_sdks(stdout: &str) -> Vec<(Version, &str)> {
+    stdout
+        .lines()
+        .filter_map(|line| {
+            let (version_part, _) = line.trim().split_once('[')?;
+            let version_str = version_part.trim();
+            let version = Version::parse(version_str).ok()?;
+            Some((version, version_str))
+        })
+        .collect()
+}
+
+fn feature_band(version: &Version) -> u64 {
+    version.patch / 100
+}
+
+fn select_sdk_version(
+    installed: &[(Version, &str)],
+    requested: Option<&Version>,
+    policy: RollForwardPolicy,
+    allow_prerelease: bool,
+) -> Option<String> {
+    if let Some(req) = requested
+        && policy.prefers_exact_match()
+        && let Some((_, raw)) = installed
+            .iter()
+            .find(|(ver, _)| ver.cmp(req) == Ordering::Equal)
+    {
+        return Some((*raw).to_string());
+    }
+
+    if policy == RollForwardPolicy::Disable {
+        return None;
+    }
+
+    installed
+        .iter()
+        .filter(|(ver, _)| matches_policy(ver, requested, policy, allow_prerelease))
+        .fold(
+            None,
+            |best: Option<&(Version, &str)>, candidate| match best {
+                None => Some(candidate),
+                Some(prev) => {
+                    if is_better_match(&candidate.0, &prev.0, requested.is_some(), policy) {
+                        Some(candidate)
+                    } else {
+                        Some(prev)
+                    }
+                }
+            },
+        )
+        .map(|(_, raw)| (*raw).to_string())
+}
+
+fn matches_policy(
+    current: &Version,
+    requested: Option<&Version>,
+    policy: RollForwardPolicy,
+    allow_prerelease: bool,
+) -> bool {
+    if !allow_prerelease && !current.pre.is_empty() {
+        return false;
+    }
+
+    let Some(req) = requested else {
+        return true;
+    };
+
+    let same_major_minor = current.major == req.major && current.minor == req.minor;
+    let same_feature = feature_band(current) == feature_band(req);
+
+    match policy {
+        RollForwardPolicy::Disable => false,
+        RollForwardPolicy::Patch | RollForwardPolicy::LatestPatch => {
+            same_major_minor && same_feature && current.cmp(req) != Ordering::Less
+        }
+        RollForwardPolicy::Feature | RollForwardPolicy::LatestFeature => {
+            same_major_minor && current.cmp(req) != Ordering::Less
+        }
+        RollForwardPolicy::Minor | RollForwardPolicy::LatestMinor => {
+            current.major == req.major && current.cmp(req) != Ordering::Less
+        }
+        RollForwardPolicy::Major | RollForwardPolicy::LatestMajor => {
+            current.cmp(req) != Ordering::Less
+        }
+    }
+}
+
+fn is_better_match(
+    current: &Version,
+    previous: &Version,
+    has_requested: bool,
+    policy: RollForwardPolicy,
+) -> bool {
+    if !has_requested
+        || policy.is_use_latest()
+        || (current.major == previous.major
+            && current.minor == previous.minor
+            && feature_band(current) == feature_band(previous))
+    {
+        current > previous
+    } else {
+        current < previous
     }
 }
 
@@ -644,6 +879,51 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
+    fn expect_output_with_sdks(
+        dir: &Path,
+        sdks_cmd: Option<CommandOutput>,
+        expected: Option<String>,
+    ) {
+        let actual = ModuleRenderer::new("dotnet")
+            .path(dir)
+            .cmd("dotnet --list-sdks", sdks_cmd)
+            .collect();
+
+        assert_eq!(actual, expected);
+    }
+
+    fn sdks_output(versions: &[&str]) -> Option<CommandOutput> {
+        let stdout = versions
+            .iter()
+            .map(|v| format!("{v} [/usr/share/dotnet/sdk]"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        Some(CommandOutput {
+            stdout,
+            stderr: String::new(),
+        })
+    }
+
+    fn expect_global_json_version(
+        global_json: &str,
+        installed_sdks: Option<&[&str]>,
+        expected_version: &str,
+    ) -> io::Result<()> {
+        let workspace = create_workspace(false)?;
+        touch_path(&workspace, "global.json", Some(global_json))?;
+        expect_output_with_sdks(
+            workspace.path(),
+            installed_sdks.and_then(sdks_output),
+            Some(format!(
+                "via {}",
+                Color::Blue
+                    .bold()
+                    .paint(format!(".NET v{expected_version} "))
+            )),
+        );
+        workspace.close()
+    }
+
     #[test]
     fn should_parse_version_from_global_json() {
         let json_text = r#"
@@ -654,15 +934,252 @@ mod tests {
         }
     "#;
 
-        let version = get_pinned_sdk_version(json_text).unwrap();
-        assert_eq!("1.2.3", version);
+        let sdk = parse_global_json_sdk(json_text).unwrap();
+        assert_eq!(Some("1.2.3"), sdk.version.as_deref());
+        assert_eq!(RollForwardPolicy::Patch, sdk.roll_forward);
+        assert!(sdk.allow_prerelease);
     }
 
     #[test]
     fn should_ignore_empty_global_json() {
         let json_text = "{}";
 
-        let version = get_pinned_sdk_version(json_text);
-        assert!(version.is_none());
+        let sdk = parse_global_json_sdk(json_text);
+        assert!(sdk.is_none());
+    }
+
+    #[test]
+    fn roll_forward_default_patch_prefers_exact_match() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.100", "8.0.101", "8.0.200"]),
+            "8.0.100",
+        )
+    }
+
+    #[test]
+    fn roll_forward_default_patch_picks_latest_patch_in_feature_band() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.101", "8.0.103", "8.0.200"]),
+            "8.0.103",
+        )
+    }
+
+    #[test]
+    fn roll_forward_default_patch_falls_back_when_feature_band_missing() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100" } }"#;
+        expect_global_json_version(global_json, Some(&["8.0.200", "9.0.100"]), "8.0.100")
+    }
+
+    #[test]
+    fn roll_forward_patch_falls_back_when_only_older_patch_installed() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.105", "rollForward": "patch" } }"#;
+        expect_global_json_version(global_json, Some(&["8.0.100", "8.0.104"]), "8.0.105")
+    }
+
+    #[test]
+    fn roll_forward_disable_requires_exact_match() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "disable" } }"#;
+        expect_global_json_version(global_json, Some(&["8.0.100", "8.0.101"]), "8.0.100")?;
+        expect_global_json_version(global_json, Some(&["8.0.101", "8.0.200"]), "8.0.100")
+    }
+
+    #[test]
+    fn roll_forward_feature_picks_latest_patch_in_lowest_matching_band() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "feature" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.100", "8.0.102", "8.0.200"]),
+            "8.0.102",
+        )?;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.200", "8.0.204", "8.0.301", "8.1.100"]),
+            "8.0.204",
+        )?;
+        expect_global_json_version(global_json, Some(&["8.1.100", "9.0.100"]), "8.0.100")
+    }
+
+    #[test]
+    fn roll_forward_minor_picks_latest_patch_in_lowest_matching_minor_and_band() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "minor" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.1.100", "8.1.102", "8.1.200", "8.2.100", "9.0.100"]),
+            "8.1.102",
+        )?;
+        expect_global_json_version(global_json, Some(&["9.0.100"]), "8.0.100")
+    }
+
+    #[test]
+    fn roll_forward_major_picks_latest_patch_in_lowest_matching_major_minor_band() -> io::Result<()>
+    {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "major" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["7.0.400", "9.0.100", "9.0.105", "9.0.200", "10.0.100"]),
+            "9.0.105",
+        )?;
+        expect_global_json_version(global_json, Some(&["7.0.400"]), "8.0.100")
+    }
+
+    #[test]
+    fn roll_forward_latest_patch_ignores_exact_preference() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "latestPatch" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.100", "8.0.101", "8.0.105", "8.0.200"]),
+            "8.0.105",
+        )
+    }
+
+    #[test]
+    fn roll_forward_latest_feature_picks_highest_feature_band() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "latestFeature" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.100", "8.0.302", "8.0.404", "8.1.100", "9.0.100"]),
+            "8.0.404",
+        )
+    }
+
+    #[test]
+    fn roll_forward_latest_minor_picks_highest_minor_in_major() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "latestMinor" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.404", "8.1.100", "8.2.301", "9.0.100"]),
+            "8.2.301",
+        )
+    }
+
+    #[test]
+    fn roll_forward_latest_major_picks_highest_sdk() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "latestMajor" } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.404", "9.0.201", "10.0.100"]),
+            "10.0.100",
+        )
+    }
+
+    #[test]
+    fn roll_forward_policy_is_case_insensitive() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "LatestFeature" } }"#;
+        expect_global_json_version(global_json, Some(&["8.0.100", "8.0.404"]), "8.0.404")
+    }
+
+    #[test]
+    fn allow_prerelease_defaults_to_true_and_can_be_disabled() -> io::Result<()> {
+        let default_prerelease =
+            r#"{ "sdk": { "version": "8.0.100", "rollForward": "latestMajor" } }"#;
+        expect_global_json_version(
+            default_prerelease,
+            Some(&["8.0.404", "9.0.100-preview.7.24407.12"]),
+            "9.0.100-preview.7.24407.12",
+        )?;
+
+        let disallow_prerelease = r#"{
+            "sdk": {
+                "version": "8.0.100",
+                "rollForward": "latestMajor",
+                "allowPrerelease": false
+            }
+        }"#;
+        expect_global_json_version(
+            disallow_prerelease,
+            Some(&["8.0.404", "9.0.100-preview.7.24407.12"]),
+            "8.0.404",
+        )
+    }
+
+    #[test]
+    fn allow_prerelease_false_is_overridden_when_pinned_version_is_prerelease() -> io::Result<()> {
+        let global_json = r#"{
+            "sdk": {
+                "version": "9.0.100-preview.1",
+                "rollForward": "patch",
+                "allowPrerelease": false
+            }
+        }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.404", "9.0.100-preview.2"]),
+            "9.0.100-preview.2",
+        )
+    }
+
+    #[test]
+    fn global_json_without_version_respects_allow_prerelease_false() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "allowPrerelease": false } }"#;
+        expect_global_json_version(
+            global_json,
+            Some(&["8.0.404", "9.0.100-rc.1.24452.12"]),
+            "8.0.404",
+        )
+    }
+
+    #[test]
+    fn roll_forward_falls_back_to_pinned_when_list_sdks_unavailable_or_empty() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "latestFeature" } }"#;
+        expect_global_json_version(global_json, None, "8.0.100")?;
+
+        let workspace = create_workspace(false)?;
+        touch_path(&workspace, "global.json", Some(global_json))?;
+        expect_output_with_sdks(
+            workspace.path(),
+            Some(CommandOutput {
+                stdout: String::new(),
+                stderr: String::new(),
+            }),
+            Some(format!(
+                "via {}",
+                Color::Blue.bold().paint(".NET v8.0.100 ")
+            )),
+        );
+        expect_output_with_sdks(
+            workspace.path(),
+            Some(CommandOutput {
+                stdout: "invalid output without bracket".to_string(),
+                stderr: String::new(),
+            }),
+            Some(format!(
+                "via {}",
+                Color::Blue.bold().paint(".NET v8.0.100 ")
+            )),
+        );
+        workspace.close()
+    }
+
+    #[test]
+    fn roll_forward_falls_back_to_pinned_for_unparseable_version_or_unknown_policy()
+    -> io::Result<()> {
+        let non_semver = r#"{ "sdk": { "version": "8.0" } }"#;
+        expect_global_json_version(non_semver, Some(&["8.0.404"]), "8.0")?;
+
+        let unknown_policy =
+            r#"{ "sdk": { "version": "8.0.100", "rollForward": "futurePolicy" } }"#;
+        expect_global_json_version(unknown_policy, Some(&["8.0.404"]), "8.0.100")
+    }
+
+    #[test]
+    fn roll_forward_applies_to_nearby_parent_global_json() -> io::Result<()> {
+        let workspace = create_workspace(true)?;
+        let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "latestFeature" } }"#;
+        let csproj = make_csproj_with_tfm("TargetFramework", "net8.0");
+        touch_path(&workspace, "global.json", Some(global_json))?;
+        touch_path(&workspace, "src/app/app.csproj", Some(&csproj))?;
+        expect_output_with_sdks(
+            &workspace.path().join("src/app"),
+            sdks_output(&["8.0.100", "8.0.404", "9.0.100"]),
+            Some(format!(
+                "via {}",
+                Color::Blue.bold().paint(".NET v8.0.404 🎯 net8.0 ")
+            )),
+        );
+        workspace.close()
     }
 }
