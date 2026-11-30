@@ -4647,18 +4647,18 @@ following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
 
 ### Options
 
-| Option                 | Default                                                    | Description                                                       |
-| ---------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"`             | The format for the module.                                        |
-| `symbol`               | `'☁️  '`                                                   | The symbol used before displaying the Scaleway information.       |
-| `style`                | `'purple'`                                                 | The style for the module.                                         |
-| `organization_aliases` |                                                            | Table of aliases for organization IDs.                            |
-| `project_aliases`      |                                                            | Table of aliases for project IDs.                                 |
-| `region_aliases`       |                                                            | Table of aliases for regions.                                     |
-| `zone_aliases`         |                                                            | Table of aliases for zones.                                       |
-| `api_url_aliases`      |                                                            | Table of aliases for API URLs.                                    |
-| `force_display`        | `false`                                                    | If `true` displays info even if no credentials are set.           |
-| `disabled`             | `true`                                                     | Disables the `scaleway` module.                                   |
+| Option                 | Default                                         | Description                                                 |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------- |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"` | The format for the module.                                  |
+| `symbol`               | `'☁️  '`                                        | The symbol used before displaying the Scaleway information. |
+| `style`                | `'purple'`                                      | The style for the module.                                   |
+| `organization_aliases` |                                                 | Table of aliases for organization IDs.                      |
+| `project_aliases`      |                                                 | Table of aliases for project IDs.                           |
+| `region_aliases`       |                                                 | Table of aliases for regions.                               |
+| `zone_aliases`         |                                                 | Table of aliases for zones.                                 |
+| `api_url_aliases`      |                                                 | Table of aliases for API URLs.                              |
+| `force_display`        | `false`                                         | If `true` displays info even if no credentials are set.     |
+| `disabled`             | `true`                                          | Disables the `scaleway` module.                             |
 
 ### Variables
 
