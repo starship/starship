@@ -45,7 +45,10 @@ fn config_path(context: &Context) -> Option<PathBuf> {
 fn read_config_file(context: &Context, profile_env: Option<&str>) -> Option<ScwConfigFile> {
     let path = config_path(context)?;
     let content = crate::utils::read_file(&path).ok()?;
-    let root = YamlLoader::load_from_str(&content).ok()?.remove(0);
+    let root = YamlLoader::load_from_str(&content)
+        .ok()?
+        .into_iter()
+        .next()?;
 
     let mut values = root.as_hash().cloned().unwrap_or_default();
     let profile = profile_env.map(ToOwned::to_owned).or_else(|| {
