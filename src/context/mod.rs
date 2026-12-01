@@ -573,16 +573,10 @@ impl DirContents {
 
         let start = Instant::now();
 
-        let mut folders: HashSet<PathBuf> = HashSet::new();
-        let mut files: HashSet<PathBuf> = HashSet::new();
-        let mut file_names: HashSet<String> = HashSet::new();
-        let mut extensions: HashSet<String> = HashSet::new();
-
-        let base_path = base;
-        let base = Arc::from(base);
         let (tx, rx) = mpsc::channel();
 
         {
+            let base = Arc::from(base);
             let worker = move || {
                 let dir_iter = fs::read_dir(base).unwrap();
                 let _ = dir_iter
@@ -595,18 +589,36 @@ impl DirContents {
                 .spawn(worker)?;
         }
 
+        let timeout = (!cfg!(test)).then_some(timeout);
+        Ok(Self::from_entries(
+            base,
+            rx,
+            start,
+            timeout,
+            follow_symlinks,
+        ))
+    }
+
+    fn from_entries(
+        base: &Path,
+        rx: mpsc::Receiver<fs::DirEntry>,
+        start: Instant,
+        timeout: Option<Duration>,
+        follow_symlinks: bool,
+    ) -> Self {
+        let mut folders: HashSet<PathBuf> = HashSet::new();
+        let mut files: HashSet<PathBuf> = HashSet::new();
+        let mut file_names: HashSet<String> = HashSet::new();
+        let mut extensions: HashSet<String> = HashSet::new();
+
         loop {
-            // TODO: use `recv_deadline` instead once stable
-            let msg = if cfg!(test) {
-                // recv() errors out only when the corresponding sender closes.
-                // See mpsc::RecvError.
-                rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
-            } else {
-                rx.recv_timeout(timeout.saturating_sub(start.elapsed()))
+            let msg = match timeout {
+                Some(timeout) => rx.recv_timeout(timeout.saturating_sub(start.elapsed())),
+                None => rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected),
             };
             match msg {
                 Ok(entry) => {
-                    let path = PathBuf::from(entry.path().strip_prefix(base_path).unwrap());
+                    let path = PathBuf::from(entry.path().strip_prefix(base).unwrap());
 
                     let is_dir = if follow_symlinks {
                         entry.path().is_dir()
@@ -660,12 +672,12 @@ impl DirContents {
             start.elapsed()
         );
 
-        Ok(Self {
+        Self {
             files,
             file_names,
             folders,
             extensions,
-        })
+        }
     }
 
     pub fn files(&self) -> impl Iterator<Item = &PathBuf> {
@@ -1296,39 +1308,35 @@ mod tests {
     }
 
     #[test]
-    fn test_scan_dir_timeout() -> io::Result<()> {
-        let empty = testdir(&[])?;
-        let follow_symlinks = true;
-        let timeout = Duration::new(0, 0);
-        let empty_dc = DirContents::from_path_with_timeout(empty.path(), timeout, follow_symlinks)?;
+    fn test_scan_dir_drains_queued_entries() -> io::Result<()> {
+        let dir = testdir(&["README.md", "Cargo.toml", "src/main.rs"])?;
+        let (tx, rx) = mpsc::channel();
+        for entry in fs::read_dir(dir.path())? {
+            tx.send(entry?).unwrap();
+        }
+        drop(tx);
 
-        assert!(
-            !ScanDir {
-                dir_contents: &empty_dc,
-                files: &["package.json"],
-                extensions: &["js"],
-                folders: &["node_modules"],
-            }
-            .is_match()
+        let contents =
+            DirContents::from_entries(dir.path(), rx, Instant::now(), Some(Duration::ZERO), true);
+        assert!(contents.has_file("README.md"));
+        assert!(contents.has_file("Cargo.toml"));
+        assert!(contents.has_folder("src"));
+        dir.close()
+    }
+
+    #[test]
+    fn test_scan_dir_stalled_sender() {
+        let (tx, rx) = mpsc::channel();
+
+        let contents = DirContents::from_entries(
+            Path::new("."),
+            rx,
+            Instant::now(),
+            Some(Duration::ZERO),
+            true,
         );
-        empty.close()?;
-
-        let rust = testdir(&["README.md", "Cargo.toml", "src/main.rs"])?;
-        let rust_dc = DirContents::from_path_with_timeout(rust.path(), timeout, follow_symlinks)?;
-        assert_eq!(rust_dc.files.len(), 2);
-        assert_eq!(rust_dc.folders.len(), 1);
-        assert!(
-            !ScanDir {
-                dir_contents: &rust_dc,
-                files: &["package.json"],
-                extensions: &["js"],
-                folders: &["node_modules"],
-            }
-            .is_match()
-        );
-        rust.close()?;
-
-        Ok(())
+        assert!(contents.files.is_empty());
+        drop(tx);
     }
 
     #[test]
