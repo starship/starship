@@ -572,7 +572,6 @@ impl DirContents {
         let _ = fs::read_dir(base)?; // Early return if invalid base
 
         let start = Instant::now();
-        let mut remaining_time = timeout;
 
         let mut folders: HashSet<PathBuf> = HashSet::new();
         let mut files: HashSet<PathBuf> = HashSet::new();
@@ -603,7 +602,7 @@ impl DirContents {
                 // See mpsc::RecvError.
                 rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
             } else {
-                rx.recv_timeout(remaining_time)
+                rx.recv_timeout(timeout.saturating_sub(start.elapsed()))
             };
             match msg {
                 Ok(entry) => {
@@ -644,23 +643,13 @@ impl DirContents {
                         }
                         files.insert(path);
                     }
-
-                    if remaining_time <= Duration::from_millis(0) && rx.try_recv().is_err() {
-                        // Timed-out, and rx has been drained.
-                        log::warn!("Scanning current directory timed out.");
-                        log::warn!(
-                            "You can set scan_timeout in your config to a higher value to allow longer-running scans to keep executing."
-                        );
-                        break;
-                    }
-
-                    // recv_deadline is nightly: calculate the remaining time instead.
-                    // after loop break to give chance to drain rx
-                    remaining_time =
-                        timeout.saturating_sub(Instant::now().saturating_duration_since(start));
                 }
-                Err(_) => {
-                    // Timeout or Disconnected occurred
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    log::warn!("Scanning current directory timed out.");
+                    log::warn!(
+                        "You can set scan_timeout in your config to a higher value to allow longer-running scans to keep executing."
+                    );
                     break;
                 }
             }
@@ -1326,6 +1315,8 @@ mod tests {
 
         let rust = testdir(&["README.md", "Cargo.toml", "src/main.rs"])?;
         let rust_dc = DirContents::from_path_with_timeout(rust.path(), timeout, follow_symlinks)?;
+        assert_eq!(rust_dc.files.len(), 2);
+        assert_eq!(rust_dc.folders.len(), 1);
         assert!(
             !ScanDir {
                 dir_contents: &rust_dc,
