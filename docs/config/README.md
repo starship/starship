@@ -383,7 +383,7 @@ If the option `force_display` is set to `true`, all available information will b
 
 When using [aws-vault](https://github.com/99designs/aws-vault) the profile
 is read from the `AWS_VAULT` env var and the credentials expiration date
-is read from the `AWS_SESSION_EXPIRATION` env var.
+is read from the `AWS_CREDENTIAL_EXPIRATION` or `AWS_SESSION_EXPIRATION` env var.
 
 When using [awsu](https://github.com/kreuzwerker/awsu) the profile
 is read from the `AWSU_PROFILE` env var.
@@ -403,7 +403,7 @@ is read from the `AWS_SSO_PROFILE` env var.
 | Option              | Default                                                           | Description                                                                                                 |
 | ------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `format`            | `'on [$symbol($profile )(\($region\) )(\[$duration\] )]($style)'` | The format for the module.                                                                                  |
-| `symbol`            | `'☁️ '`                                                           | The symbol used before displaying the current AWS profile.                                                  |
+| `symbol`            | `'☁️  '`                                                          | The symbol used before displaying the current AWS profile.                                                  |
 | `region_aliases`    | `{}`                                                              | Table of region aliases to display in addition to the AWS name.                                             |
 | `profile_aliases`   | `{}`                                                              | Table of profile aliases to display in addition to the AWS name.                                            |
 | `style`             | `'bold yellow'`                                                   | The style for the module.                                                                                   |
@@ -535,6 +535,7 @@ The module is only visible when the device's battery is below 10%.
 | `discharging_symbol` | `'󰂃 '`                            | The symbol shown when the battery is discharging.   |
 | `unknown_symbol`     | `'󰂑 '`                            | The symbol shown when the battery state is unknown. |
 | `empty_symbol`       | `'󰂎 '`                            | The symbol shown when the battery state is empty.   |
+| `paused_symbol`      | `'󱞜 '`                            | The symbol shown when charging is paused.           |
 | `format`             | `'[$symbol$percentage]($style) '` | The format for the module.                          |
 | `display`            | [link](#battery-display)          | Display threshold and style for the module.         |
 | `disabled`           | `false`                           | Disables the `battery` module.                      |
@@ -2203,6 +2204,7 @@ By default the module will be shown if any of the following conditions are met:
 | `symbol`            | `'⭐ '`                              | A format string representing the symbol of Gleam.                         |
 | `detect_extensions` | `['gleam']`                          | Which extensions should trigger this module.                              |
 | `detect_files`      | `['gleam.toml']`                     | Which filenames should trigger this module.                               |
+| `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                 |
 | `style`             | `'bold #FFAFF3'`                     | The style for the module.                                                 |
 | `disabled`          | `false`                              | Disables the `gleam` module.                                              |
 
@@ -3182,7 +3184,7 @@ The `maven` module indicates the presence of a Maven project in the current dire
 By default the module will be shown if any of the following conditions are met:
 
 - The current directory contains a `pom.xml` file.
-- The current directory contains a `.mvn/wrapper/maven-wrapper.properties` file.
+- The current directory contains a `.mvn` directory.
 
 If you use an alternate POM syntax (for example `pom.hocon`), add its filename to `detect_files`.
 
@@ -3195,7 +3197,7 @@ If you use an alternate POM syntax (for example `pom.hocon`), add its filename t
 | `symbol`            | `'🅼 '`                               | A format string representing the symbol of Maven.                         |
 | `detect_extensions` | `[]`                                 | Which extensions should trigger this module.                              |
 | `detect_files`      | `['pom.xml']`                        | Which filenames should trigger this module.                               |
-| `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                 |
+| `detect_folders`    | `['.mvn']`                           | Which folders should trigger this module.                                 |
 | `style`             | `'bold bright-cyan'`                 | The style for the module.                                                 |
 | `disabled`          | `false`                              | Disables the `maven` module.                                              |
 | `recursive`         | `false`                              | Enables recursive finding for the `.mvn` directory.                       |
@@ -3226,7 +3228,7 @@ By default the swap usage is displayed if the total system swap is non-zero.
 | ----------- | ----------------------------------------- | -------------------------------------------------------- |
 | `threshold` | `75`                                      | Hide the memory usage unless it exceeds this percentage. |
 | `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | The format for the module.                               |
-| `symbol`    | `'🐏'`                                    | The symbol used before displaying the memory usage.      |
+| `symbol`    | `'🐏 '`                                   | The symbol used before displaying the memory usage.      |
 | `style`     | `'bold dimmed white'`                     | The style for the module.                                |
 | `disabled`  | `true`                                    | Disables the `memory_usage` module.                      |
 
@@ -3411,7 +3413,8 @@ The `mise` module shows the current mise health as reported by running `mise doc
 # ~/.config/starship.toml
 
 [mise]
-health = 'ready'
+disabled = false
+healthy_symbol = 'ready'
 ```
 
 ## Mojo
@@ -3563,7 +3566,7 @@ The module will be shown when inside a nix-shell environment.
 | Option        | Default                                      | Description                                                           |
 | ------------- | -------------------------------------------- | --------------------------------------------------------------------- |
 | `format`      | `'via [$symbol$state( \($name\))]($style) '` | The format for the module.                                            |
-| `symbol`      | `'❄️ '`                                      | A format string representing the symbol of nix-shell.                 |
+| `symbol`      | `'❄️  '`                                     | A format string representing the symbol of nix-shell.                 |
 | `style`       | `'bold blue'`                                | The style for the module.                                             |
 | `impure_msg`  | `'impure'`                                   | A format string shown when the shell is impure.                       |
 | `pure_msg`    | `'pure'`                                     | A format string shown when the shell is pure.                         |
@@ -3778,7 +3781,7 @@ to fetch the current project in use.
 | Option     | Default                                       | Description                                                    |
 | ---------- | --------------------------------------------- | -------------------------------------------------------------- |
 | `format`   | `'on [$symbol$cloud(\($project\))]($style) '` | The format for the module.                                     |
-| `symbol`   | `'☁️ '`                                       | The symbol used before displaying the current OpenStack cloud. |
+| `symbol`   | `'☁️  '`                                      | The symbol used before displaying the current OpenStack cloud. |
 | `style`    | `'bold yellow'`                               | The style for the module.                                      |
 | `disabled` | `false`                                       | Disables the `openstack` module.                               |
 
@@ -4248,7 +4251,7 @@ By default, the module will be shown if any of the following conditions are met:
 - The current directory contains a `tox.ini` file
 - The current directory contains a file with the `.py` extension.
 - The current directory contains a file with the `.ipynb` extension.
-- A virtual environment is currently activated
+- The `VIRTUAL_ENV` environment variable is set
 
 ### Options
 
@@ -4264,6 +4267,7 @@ By default, the module will be shown if any of the following conditions are met:
 | `detect_extensions`  | `['py', 'ipynb']`                                                                                            | Which extensions should trigger this module                                           |
 | `detect_files`       | `['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', 'requirements.txt', 'setup.py', 'tox.ini']` | Which filenames should trigger this module                                            |
 | `detect_folders`     | `[]`                                                                                                         | Which folders should trigger this module                                              |
+| `detect_env_vars`    | `['VIRTUAL_ENV']`                                                                                            | Which environment variable(s) should trigger this module                              |
 | `generic_venv_names` | `[]`                                                                                                         | Which venv names should be replaced with the parent directory name.                   |
 | `disabled`           | `false`                                                                                                      | Disables the `python` module.                                                         |
 
@@ -4776,7 +4780,7 @@ The module will be shown if any of the following conditions are met:
 | `format`            | `'via [$symbol($version)]($style)'` | The format for the module.                                                |
 | `version_format`    | `'v${major}.${minor}.${patch}'`     | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'S '`                              | A format string representing the symbol of Solidity                       |
-| `compiler           | ['solc']                            | The default compiler for Solidity.                                        |
+| `compiler`          | `['solc']`                          | The default compiler for Solidity.                                        |
 | `detect_extensions` | `['sol']`                           | Which extensions should trigger this module.                              |
 | `detect_files`      | `[]`                                | Which filenames should trigger this module.                               |
 | `detect_folders`    | `[]`                                | Which folders should trigger this module.                                 |
@@ -4810,7 +4814,7 @@ The `spack` module shows the current [Spack](https://spack.readthedocs.io/en/lat
 | Option              | Default                                | Description                                                                                                                                    |
 | ------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `truncation_length` | `1`                                    | The number of directories the environment path should be truncated to. `0` means no truncation. Also see the [`directory`](#directory) module. |
-| `symbol`            | `'🅢  '`                                | The symbol used before the environment name.                                                                                                   |
+| `symbol`            | `'🅢 '`                                 | The symbol used before the environment name.                                                                                                   |
 | `style`             | `'bold blue'`                          | The style for the module.                                                                                                                      |
 | `format`            | `'via [$symbol$environment]($style) '` | The format for the module.                                                                                                                     |
 | `disabled`          | `false`                                | Disables the `spack` module.                                                                                                                   |
@@ -5006,7 +5010,7 @@ By default the module will be shown if any of the following conditions are met:
 | ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol$workspace]($style) '`                    | The format string for the module.                                         |
 | `version_format`    | `'v${raw}'`                                             | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'💠'`                                                  | A format string shown before the terraform workspace.                     |
+| `symbol`            | `'💠 '`                                                 | A format string shown before the terraform workspace.                     |
 | `detect_extensions` | `['tf', 'tofu', 'tfplan', 'tfstate']`                   | Which extensions should trigger this module.                              |
 | `detect_files`      | `[]`                                                    | Which filenames should trigger this module.                               |
 | `detect_folders`    | `['.terraform']`                                        | Which folders should trigger this module.                                 |
@@ -5352,7 +5356,7 @@ the module will be activated if any of the following conditions are met:
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | The format for the module.                                                |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'△ '`                               | The symbol used before the version of cmake.                              |
+| `symbol`            | `'△ '`                               | The symbol used before the version of xmake.                              |
 | `detect_extensions` | `[]`                                 | Which extensions should trigger this module                               |
 | `detect_files`      | `['xmake.lua']`                      | Which filenames should trigger this module                                |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module                                  |
@@ -5453,7 +5457,7 @@ These modules will be shown if any of the following conditions are met:
 | `when`              | `false`                         | Either a boolean value (`true` or `false`, without quotes) or a string shell command used as a condition to show the module. In case of a string, the module will be shown if the `shell` returns a `0` status code from executing it.                                                        |
 | `require_repo`      | `false`                         | If `true`, the module will only be shown in paths containing a (git) repository. This option alone is not sufficient display condition in absence of other options.                                                                                                                           |
 | `shell`             |                                 | [See below](#custom-command-shell)                                                                                                                                                                                                                                                            |
-| `description`       | `'<custom module>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                  |
+| `description`       | `'<custom config>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                  |
 | `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell.                                                                                                                                                                                                 |
 | `detect_files`      | `[]`                            | The files that will be searched in the working directory for a match.                                                                                                                                                                                                                         |
 | `detect_folders`    | `[]`                            | The directories that will be searched in the working directory for a match.                                                                                                                                                                                                                   |
