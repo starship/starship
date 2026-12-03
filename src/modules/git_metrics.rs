@@ -97,7 +97,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                                     ..
                                 } => {
                                     diff.added += count_lines(
-                                        location,
+                                        location.as_ref(),
                                         Some(id.as_ref().into()),
                                         *entry_mode,
                                         tree_index_cache,
@@ -111,7 +111,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                                     ..
                                 } => {
                                     diff.deleted += count_lines(
-                                        location,
+                                        location.as_ref(),
                                         Some(id.as_ref().into()),
                                         *entry_mode,
                                         tree_index_cache,
@@ -306,9 +306,7 @@ fn diff_two_opt(
             find,
         )
         .ok()?;
-    let mut diff_platform = gix::object::blob::diff::Platform {
-        resource_cache: cache,
-    };
+    let mut diff_platform = gix::object::blob::diff::Platform::new(cache);
     diff_platform.line_counts().ok().flatten()
 }
 

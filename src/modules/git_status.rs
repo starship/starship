@@ -370,7 +370,24 @@ fn get_repo_status(
             (repo_status.ahead, repo_status.behind) = ahead_behind_from_git(context, repo).unzip();
         }
     } else {
-        let gix_repo = repo.open();
+        let mut gix_repo = repo.open();
+        // Keep configured fsmonitor hooks from running in the prompt.
+        if repo.trust != gix::sec::Trust::Full
+            || gix_repo
+                .config_snapshot()
+                .plumbing()
+                .boolean_filter(
+                    gix::config::tree::Core::FS_MONITOR,
+                    gix::config::section::is_trusted,
+                )
+                .is_err()
+        {
+            let mut git_config = gix_repo.config_snapshot_mut();
+            git_config
+                .append_config(["core.fsmonitor=false"], gix::config::Source::Api)
+                .ok()?;
+            git_config.commit().ok()?;
+        }
         let git_config = gix_repo.config_snapshot();
         let is_interrupted = Arc::new(AtomicBool::new(false));
         std::thread::Builder::new()
@@ -430,7 +447,10 @@ fn get_repo_status(
                         .unwrap_or_default(),
                 ))
             })
-            .should_interrupt_owned(is_interrupted.clone());
+            .should_interrupt({
+                let is_interrupted = is_interrupted.clone();
+                move || is_interrupted.load(std::sync::atomic::Ordering::Relaxed)
+            });
 
         // This will start the status machinery, collecting status items in the background.
         // Thus, we can do some work in this thread without blocking, before starting to count status items.
