@@ -371,17 +371,14 @@ fn get_repo_status(
         }
     } else {
         let mut gix_repo = repo.open();
+        let fsmonitor = gix_repo.config_snapshot().plumbing().boolean_filter(
+            gix::config::tree::Core::FS_MONITOR,
+            gix::config::section::is_trusted,
+        );
+        let trusted = repo.trust == gix::sec::Trust::Full;
+        let use_fsmonitor = trusted && matches!(fsmonitor, Ok(Some(true)));
         // Keep configured fsmonitor hooks from running in the prompt.
-        if repo.trust != gix::sec::Trust::Full
-            || gix_repo
-                .config_snapshot()
-                .plumbing()
-                .boolean_filter(
-                    gix::config::tree::Core::FS_MONITOR,
-                    gix::config::section::is_trusted,
-                )
-                .is_err()
-        {
+        if !trusted || fsmonitor.is_err() {
             let mut git_config = gix_repo.config_snapshot_mut();
             git_config
                 .append_config(["core.fsmonitor=false"], gix::config::Source::Api)
@@ -408,6 +405,7 @@ fn get_repo_status(
         let status = gix_repo
             .status(gix::progress::Discard)
             .ok()?
+            .skip_tree_index_if_unchanged(true)
             .index_worktree_submodules(if config.ignore_submodules {
                 Submodule::Given {
                     ignore: gix::submodule::config::Ignore::Dirty,
@@ -427,13 +425,13 @@ fn get_repo_status(
                 } else {
                     Some(num_rayon_threads())
                 };
-                if config.untracked.is_empty() {
+                if !has_untracked {
                     opts.dirwalk_options.take();
                 } else if let Some(opts) = opts.dirwalk_options.as_mut() {
-                    opts.set_emit_untracked(gix::dir::walk::EmissionMode::Matching)
-                        .set_emit_ignored(None)
+                    opts.set_emit_ignored(None)
                         .set_emit_pruned(false)
                         .set_emit_empty_directories(false);
+                    *opts = opts.allow_untyped_untracked(true);
                 }
             })
             .tree_index_track_renames(if config.renamed.is_empty() {
@@ -454,14 +452,14 @@ fn get_repo_status(
 
         // This will start the status machinery, collecting status items in the background.
         // Thus, we can do some work in this thread without blocking, before starting to count status items.
-        let status = status.into_iter(None).ok()?;
+        let mut status = status.into_iter(None).ok()?;
 
         if has_branch_status && let Some((ahead, behind)) = ahead_behind(&gix_repo) {
             repo_status.ahead = Some(ahead);
             repo_status.behind = Some(behind);
         }
 
-        for change in status.filter_map(Result::ok) {
+        for change in status.by_ref().filter_map(Result::ok) {
             use gix::status;
             match &change {
                 status::Item::TreeIndex(change) => {
@@ -561,6 +559,12 @@ fn get_repo_status(
                 behind: repo_status.behind,
                 ..Default::default()
             };
+        } else if use_fsmonitor
+            && let Some(Err(err)) = status
+                .outcome_mut()
+                .and_then(|outcome| outcome.write_changes())
+        {
+            log::debug!("Failed to save Git status index updates: {err}");
         }
     }
 

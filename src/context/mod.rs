@@ -1050,7 +1050,7 @@ mod tests {
                 .path(repo_dir.path())
                 .into();
 
-            for (trust, expected) in [(Trust::Full, true), (Trust::Reduced, false)] {
+            for (trust, expected) in [(Trust::Full, reftable || sparse), (Trust::Reduced, false)] {
                 context.set_git_trust(trust);
                 context
                     .git_repo
