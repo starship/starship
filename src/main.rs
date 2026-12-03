@@ -5,6 +5,8 @@ use std::io;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+mod fsmonitor_daemon;
+
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use clap_complete::generate;
 use rand::RngExt;
@@ -82,6 +84,23 @@ enum Commands {
     },
     /// Explains the currently showing modules
     Explain(Properties),
+    #[clap(hide = true)]
+    FsmonitorDaemon {
+        #[clap(long)]
+        idle_timeout: u64,
+        #[clap(long, default_value_t)]
+        journal_max_age: u64,
+        #[clap(long)]
+        ready_file: Option<PathBuf>,
+    },
+    #[clap(hide = true)]
+    FsmonitorRefresh { journal_max_age: u64 },
+    #[clap(hide = true)]
+    FsmonitorQuery {
+        version: u8,
+        #[clap(allow_hyphen_values = true)]
+        token: std::ffi::OsString,
+    },
     ///  Prints the shell function used to execute starship
     Init {
         shell: String,
@@ -169,15 +188,6 @@ fn main() {
     // Configure the current terminal on windows to support ANSI escape sequences.
     #[cfg(windows)]
     let _ = nu_ansi_term::enable_ansi_support();
-    logger::init();
-    init_global_threadpool();
-
-    // Delete old log files
-    rayon::spawn(|| {
-        let log_dir = logger::get_log_dir();
-        logger::cleanup_log_files(log_dir);
-    });
-
     let args = match Cli::try_parse() {
         Ok(args) => args,
         Err(e) => {
@@ -211,9 +221,36 @@ fn main() {
             std::process::exit(exit_code);
         }
     };
+    if !matches!(
+        args.command,
+        Commands::FsmonitorDaemon { .. }
+            | Commands::FsmonitorRefresh { .. }
+            | Commands::FsmonitorQuery { .. }
+    ) {
+        logger::init();
+        init_global_threadpool();
+        rayon::spawn(|| logger::cleanup_log_files(logger::get_log_dir()));
+    }
     log::trace!("Parsed arguments: {args:#?}");
 
     match args.command {
+        Commands::FsmonitorDaemon {
+            idle_timeout,
+            journal_max_age,
+            ready_file,
+        } => {
+            fsmonitor_daemon::report_error(fsmonitor_daemon::serve(
+                idle_timeout,
+                journal_max_age,
+                ready_file.as_deref(),
+            ));
+        }
+        Commands::FsmonitorRefresh { journal_max_age } => {
+            fsmonitor_daemon::report_error(fsmonitor_daemon::refresh(journal_max_age));
+        }
+        Commands::FsmonitorQuery { version, token } => {
+            fsmonitor_daemon::report_error(fsmonitor_daemon::query(version, &token));
+        }
         Commands::Init {
             shell,
             print_full_init,

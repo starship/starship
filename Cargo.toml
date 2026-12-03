@@ -43,6 +43,7 @@ dirs = "7.0.0"
 dunce = "1.0.5"
 # default feature restriction addresses https://github.com/starship/starship/issues/4251
 gix = { path = "/Users/byron/dev/github.com/GitoxideLabs/gitoxide.fsmonitor-support/gix", default-features = false, features = [
+  "fsmonitor-daemon",
   "max-performance",
   "revision",
   "status",

@@ -765,7 +765,9 @@
         "index_typechanged": "",
         "ignore_submodules": false,
         "disabled": false,
-        "use_git_executable": false
+        "use_git_executable": false,
+        "start_fsmonitor": true,
+        "fsmonitor_journal_max_age": 0
       }
     },
     "gleam": {
@@ -3976,6 +3978,16 @@
         "use_git_executable": {
           "type": "boolean",
           "default": false
+        },
+        "start_fsmonitor": {
+          "type": "boolean",
+          "default": true
+        },
+        "fsmonitor_journal_max_age": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
         },
         "windows_starship": {
           "type": [
