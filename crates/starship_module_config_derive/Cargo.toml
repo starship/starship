@@ -1,0 +1,13 @@
+[package]
+name = "starship_module_config_derive"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Internal configuration derive macro for Starship"
+license = "ISC"
+repository = "https://github.com/starship/starship"
+
+[lib]
+proc-macro = true
+
+[dependencies]

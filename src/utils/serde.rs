@@ -1,10 +1,41 @@
+use crate::config::ModuleConfig;
 use crate::module::ALL_MODULES;
-use serde::de::{
-    self, Deserializer, Error, IntoDeserializer, Visitor,
-    value::{Error as ValueError, MapDeserializer, SeqDeserializer},
+use serde::{
+    Deserialize, Serialize,
+    de::{
+        self, Deserializer, Error, IntoDeserializer, Visitor,
+        value::{Error as ValueError, MapDeserializer, SeqDeserializer},
+    },
 };
-use std::{cmp::Ordering, fmt};
+pub use starship_module_config_derive::StarshipConfig;
+use std::{borrow::Cow, cmp::Ordering, fmt};
 use toml::Value;
+
+/// Format a configuration deserialization error with the struct display name and key.
+pub(crate) fn format_config_error(struct_name: &str, key: &str, msg: impl fmt::Display) -> String {
+    let display_name = struct_name.strip_suffix("Config").unwrap_or(struct_name);
+    format!("Error in '{display_name}' at '{key}': {msg}")
+}
+
+/// Compute a `" (Did you mean '<field>'?)"` suggestion using Jaro-Winkler similarity.
+pub(crate) fn did_you_mean_suggestion(
+    key: &str,
+    visit_fields: impl FnOnce(&mut dyn FnMut(&'static str)),
+) -> String {
+    let mut best: Option<(f64, &'static str)> = None;
+    visit_fields(&mut |field| {
+        let score = strsim::jaro_winkler(key, field);
+        if score > 0.8
+            && best.is_none_or(|(best_score, _)| {
+                score.partial_cmp(&best_score).unwrap_or(Ordering::Equal) == Ordering::Greater
+            })
+        {
+            best = Some((score, field));
+        }
+    });
+    best.map(|(_, field)| format!(" (Did you mean '{field}'?)"))
+        .unwrap_or_default()
+}
 
 /// A `toml::Value` that borrows its contents instead of owning them.
 #[derive(Debug, Clone, Copy)]
@@ -92,9 +123,7 @@ impl ValueDeserializer<'_> {
     fn error<T: fmt::Display>(&self, msg: T) -> ValueError {
         match (self.current_key, self.info) {
             (Some(key), Some(StructInfo { name, .. })) => {
-                // Prettify name of struct
-                let display_name = name.strip_suffix("Config").unwrap_or(name);
-                ValueError::custom(format!("Error in '{display_name}' at '{key}': {msg}"))
+                ValueError::custom(format_config_error(name, key, msg))
             }
             // Handling other cases leads to duplicates in the error message.
             _ => ValueError::custom(msg),
@@ -200,20 +229,13 @@ impl<'de> Deserializer<'de> for ValueDeserializer<'de> {
         }
 
         let did_you_mean = match (self.current_key, self.info) {
-            (Some(key), Some(StructInfo { fields, .. })) => fields
-                .iter()
-                .filter_map(|field| {
-                    let score = strsim::jaro_winkler(key, field);
-                    (score > 0.8).then_some((score, field))
-                })
-                .max_by(|(score_a, _field_a), (score_b, _field_b)| {
-                    score_a.partial_cmp(score_b).unwrap_or(Ordering::Equal)
-                }),
-            _ => None,
+            (Some(key), Some(StructInfo { fields, .. })) => did_you_mean_suggestion(key, |visit| {
+                for &field in fields {
+                    visit(field);
+                }
+            }),
+            _ => String::new(),
         };
-        let did_you_mean = did_you_mean
-            .map(|(_score, field)| format!(" (Did you mean '{field}'?)"))
-            .unwrap_or_default();
 
         Err(self.error(format!("Unknown key{did_you_mean}")))
     }
@@ -255,12 +277,353 @@ impl<'de> Deserializer<'de> for ValueDeserializer<'de> {
     }
 }
 
+/// Seed wrapper that delegates to `Deserialize::deserialize_in_place` so nested
+/// config structs and flattened fragments can mutate `&mut T` in place across layers.
+pub struct InPlaceSeed<'a, T>(pub &'a mut T);
+
+impl<'de, T: Deserialize<'de>> de::DeserializeSeed<'de> for InPlaceSeed<'_, T> {
+    type Value = ();
+
+    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        T::deserialize_in_place(deserializer, self.0)
+    }
+}
+
+/// A Visitor that consumes and discards any Serde value via `deserialize_any`
+/// without invoking `deserialize_ignored_any`.
+// TODO: Replace with serde::de::IgnoredAny once ValueDeserializer is removed or
+// no longer reports unknown-key errors from deserialize_ignored_any.
+struct SkipValue;
+
+impl<'de> Deserialize<'de> for SkipValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        deserializer.deserialize_any(Self)
+    }
+}
+
+impl<'de> Visitor<'de> for SkipValue {
+    type Value = Self;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("any value")
+    }
+
+    fn visit_bool<E>(self, _v: bool) -> Result<Self::Value, E> {
+        Ok(Self)
+    }
+    fn visit_i64<E>(self, _v: i64) -> Result<Self::Value, E> {
+        Ok(Self)
+    }
+    fn visit_u64<E>(self, _v: u64) -> Result<Self::Value, E> {
+        Ok(Self)
+    }
+    fn visit_f64<E>(self, _v: f64) -> Result<Self::Value, E> {
+        Ok(Self)
+    }
+    fn visit_str<E>(self, _v: &str) -> Result<Self::Value, E> {
+        Ok(Self)
+    }
+    fn visit_none<E>(self) -> Result<Self::Value, E> {
+        Ok(Self)
+    }
+    fn visit_some<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Self::deserialize(deserializer)
+    }
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(Self)
+    }
+    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+    where
+        A: de::SeqAccess<'de>,
+    {
+        while seq.next_element::<Self>()?.is_some() {}
+        Ok(Self)
+    }
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: de::MapAccess<'de>,
+    {
+        while map.next_entry::<Self, Self>()?.is_some() {}
+        Ok(Self)
+    }
+}
+
+/// Trait implemented by `#[derive(StarshipConfig)]` for in-place streaming deserialization
+/// and zero-overhead field flattening that preserves per-module defaults.
+pub trait ConfigFragment<'de>: Sized {
+    const STRUCT_NAME: &'static str;
+    const OWN_FIELDS: &'static [&'static str];
+
+    fn visit_field_names(f: &mut dyn FnMut(&'static str)) {
+        for &field in Self::OWN_FIELDS {
+            f(field);
+        }
+    }
+
+    /// Deserializes a single field matching `key`, returning `Ok(Some(canonical_field_name))`
+    /// if matched or `Ok(None)` if `key` is unknown.
+    fn deserialize_field<A: de::MapAccess<'de>>(
+        &mut self,
+        key: &str,
+        map: &mut A,
+    ) -> Result<Option<&'static str>, A::Error>;
+
+    fn deserialize_in_place<D: Deserializer<'de>>(
+        &mut self,
+        deserializer: D,
+    ) -> Result<(), D::Error> {
+        struct InPlaceVisitor<'a, T>(&'a mut T);
+
+        impl<'de, T: ConfigFragment<'de>> Visitor<'de> for InPlaceVisitor<'_, T> {
+            type Value = ();
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a configuration table")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: de::MapAccess<'de>,
+            {
+                let mut seen_fields: Vec<&'static str> = Vec::new();
+                while let Some(key) = map.next_key::<Cow<'de, str>>()? {
+                    match self.0.deserialize_field(&key, &mut map) {
+                        Ok(Some(canonical_field)) => {
+                            if seen_fields.contains(&canonical_field) {
+                                return Err(A::Error::custom(format_config_error(
+                                    T::STRUCT_NAME,
+                                    &key,
+                                    format_args!("duplicate field `{canonical_field}`"),
+                                )));
+                            }
+                            seen_fields.push(canonical_field);
+                        }
+                        Ok(None) => {
+                            let did_you_mean = did_you_mean_suggestion(&key, T::visit_field_names);
+                            log::warn!(
+                                "{}",
+                                format_config_error(
+                                    T::STRUCT_NAME,
+                                    &key,
+                                    format_args!("Unknown key{did_you_mean}")
+                                )
+                            );
+                            map.next_value::<SkipValue>()?;
+                        }
+                        Err(err) => {
+                            let msg = err.to_string();
+                            if msg.starts_with("Error in '") {
+                                return Err(err);
+                            }
+                            return Err(A::Error::custom(format_config_error(
+                                T::STRUCT_NAME,
+                                &key,
+                                msg,
+                            )));
+                        }
+                    }
+                }
+                Ok(())
+            }
+        }
+
+        deserializer.deserialize_map(InPlaceVisitor(self))
+    }
+
+    /// Parse a single TOML string directly into `Self` without building `toml::Value`.
+    fn from_toml_str(toml_str: &'de str) -> Result<Self, toml::de::Error>
+    where
+        Self: Default,
+    {
+        let mut config = Self::default();
+        config.merge_toml_str(toml_str)?;
+        Ok(config)
+    }
+
+    /// Layer a TOML string in-place onto `&mut self` without building `toml::Value`.
+    fn merge_toml_str(&mut self, toml_str: &'de str) -> Result<(), toml::de::Error> {
+        let deserializer = toml::Deserializer::parse(toml_str)?;
+        self.deserialize_in_place(deserializer)
+    }
+
+    /// Layer multiple TOML documents (e.g. presets followed by user config) in order.
+    fn from_toml_layers(layers: impl IntoIterator<Item = &'de str>) -> Result<Self, toml::de::Error>
+    where
+        Self: Default,
+    {
+        let mut config = Self::default();
+        for layer in layers {
+            config.merge_toml_str(layer)?;
+        }
+        Ok(config)
+    }
+
+    /// Borrow the static default when `config` is `None`, or load an owned instance when configured.
+    fn try_load_cow(config: Option<&Value>) -> Cow<'static, Self>
+    where
+        Self: StaticDefault + Clone + for<'a> ModuleConfig<'a, ValueError>,
+    {
+        match config {
+            Some(val) => Cow::Owned(Self::load(val)),
+            None => Cow::Borrowed(Self::static_default()),
+        }
+    }
+}
+
+/// Provides a process-wide lazily initialized default reference for unconfigured modules.
+pub trait StaticDefault: Default + 'static {
+    fn static_default() -> &'static Self;
+}
+
+/// Niche-optimized lazy wrapper for module configs in `FullConfig`.
+/// Unconfigured modules take 8 bytes and 0 heap allocations until accessed or deserialized.
+#[derive(Clone, Debug)]
+pub struct LazyConfig<T>(Option<Box<T>>);
+
+impl<T> Default for LazyConfig<T> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<T: Default> LazyConfig<T> {
+    pub fn get_or_init_mut(&mut self) -> &mut T {
+        self.0.get_or_insert_with(|| Box::new(T::default()))
+    }
+
+    pub const fn is_configured(&self) -> bool {
+        self.0.is_some()
+    }
+}
+
+impl<T: StaticDefault> std::ops::Deref for LazyConfig<T> {
+    type Target = T;
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        match &self.0 {
+            Some(v) => v,
+            None => T::static_default(),
+        }
+    }
+}
+
+impl<T: StaticDefault> std::ops::DerefMut for LazyConfig<T> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.get_or_init_mut()
+    }
+}
+
+impl<T: StaticDefault + PartialEq> PartialEq for LazyConfig<T> {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl<T: StaticDefault + Serialize> Serialize for LazyConfig<T> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        (**self).serialize(serializer)
+    }
+}
+
+impl<'de, T: Default + Deserialize<'de>> Deserialize<'de> for LazyConfig<T> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        T::deserialize(deserializer).map(|v| Self(Some(Box::new(v))))
+    }
+
+    fn deserialize_in_place<D>(deserializer: D, place: &mut Self) -> Result<(), D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        T::deserialize_in_place(deserializer, place.get_or_init_mut())
+    }
+}
+
+#[cfg(feature = "config-schema")]
+impl<T> schemars::JsonSchema for LazyConfig<T>
+where
+    T: schemars::JsonSchema + Sized,
+{
+    fn schema_name() -> Cow<'static, str> {
+        T::schema_name()
+    }
+
+    fn schema_id() -> Cow<'static, str> {
+        T::schema_id()
+    }
+
+    fn json_schema(generator: &mut schemars::generate::SchemaGenerator) -> schemars::Schema {
+        T::json_schema(generator)
+    }
+}
+
+/// Injects per-module default values onto flattened properties in a `schemars::Schema`.
+#[cfg(feature = "config-schema")]
+pub fn populate_flattened_defaults<T: Default + Serialize>(schema: &mut schemars::Schema) {
+    if let Some(obj) = schema.as_object_mut() {
+        obj.remove("required");
+        if let Some(props) = obj
+            .get_mut("properties")
+            .and_then(serde_json::Value::as_object_mut)
+            && let Ok(serde_json::Value::Object(defaults)) = serde_json::to_value(T::default())
+        {
+            for (key, default_val) in defaults {
+                if let Some(prop) = props
+                    .get_mut(&key)
+                    .and_then(serde_json::Value::as_object_mut)
+                {
+                    prop.insert("default".to_string(), default_val);
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod test {
     use crate::configs::StarshipRootConfig;
 
     use super::*;
     use serde::Deserialize;
+
+    #[test]
+    fn test_skip_value_consumes_nested_unknown_values() {
+        use crate::configs::rust::RustConfig;
+
+        let input = r#"
+            unknown = { nested = [ { value = true }, { value = false } ] }
+            style = "red"
+        "#;
+        let value: Value = toml::from_str(input).unwrap();
+        // IgnoredAny enters the strict unknown-key path even without struct metadata.
+        assert!(
+            de::IgnoredAny::deserialize(ValueDeserializer::new(&value["unknown"]))
+                .unwrap_err()
+                .to_string()
+                .contains("Unknown key")
+        );
+
+        let from_value = RustConfig::deserialize(ValueDeserializer::new(&value)).unwrap();
+        let from_stream = RustConfig::from_toml_str(input).unwrap();
+        assert_eq!(&*from_value.style, "red");
+        assert_eq!(from_value, from_stream);
+    }
 
     #[test]
     fn test_deserialize_bool() {

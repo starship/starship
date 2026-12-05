@@ -260,16 +260,16 @@ impl<'a> Context<'a> {
     }
 
     /// Returns true when a negated environment variable is defined in `env_vars` and is present
-    fn has_negated_env_var(&self, env_vars: &'a [&'a str]) -> bool {
+    fn has_negated_env_var<S: AsRef<str>>(&self, env_vars: &[S]) -> bool {
         env_vars
             .iter()
-            .filter_map(|env_var| env_var.strip_prefix('!'))
+            .filter_map(|env_var| env_var.as_ref().strip_prefix('!'))
             .any(|env_var| self.get_env(env_var).is_some())
     }
 
     /// Returns true if `detect_env_vars` is empty,
     /// or if at least one environment variable is set and no negated environment variable is set
-    pub fn detect_env_vars(&'a self, env_vars: &'a [&'a str]) -> bool {
+    pub fn detect_env_vars<S: AsRef<str>>(&self, env_vars: &[S]) -> bool {
         if env_vars.is_empty() {
             return true;
         }
@@ -281,6 +281,7 @@ impl<'a> Context<'a> {
         // Returns true if at least one environment variable is set
         let mut iter = env_vars
             .iter()
+            .map(AsRef::as_ref)
             .filter(|env_var| !env_var.starts_with('!'))
             .peekable();
 
@@ -288,7 +289,7 @@ impl<'a> Context<'a> {
     }
 
     /// Returns an enum indicating if `detect_env_vars` contains negated or non-negated variables
-    pub fn detect_env_vars2(&'a self, env_vars: &'a [&'a str]) -> Detected {
+    pub fn detect_env_vars2<S: AsRef<str>>(&self, env_vars: &[S]) -> Detected {
         if env_vars.is_empty() {
             return Detected::Empty;
         }
@@ -299,6 +300,7 @@ impl<'a> Context<'a> {
 
         let mut iter = env_vars
             .iter()
+            .map(AsRef::as_ref)
             .filter(|env_var| !env_var.starts_with('!'))
             .peekable();
 
@@ -475,10 +477,15 @@ impl<'a> Context<'a> {
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
-    pub fn exec_cmds_return_first(&self, commands: &[Vec<&str>]) -> Option<CommandOutput> {
-        commands
-            .iter()
-            .find_map(|attempt| self.exec_cmd(attempt[0], &attempt[1..]))
+    pub fn exec_cmds_return_first<S: AsRef<str>>(
+        &self,
+        commands: &[Vec<S>],
+    ) -> Option<CommandOutput> {
+        commands.iter().find_map(|attempt| {
+            let cmd = attempt.first()?.as_ref();
+            let args: Vec<&str> = attempt[1..].iter().map(AsRef::as_ref).collect();
+            self.exec_cmd(cmd, &args)
+        })
     }
 
     /// Returns the string contents of a file from the current working directory
@@ -699,39 +706,61 @@ impl DirContents {
         self.extensions.contains(ext)
     }
 
-    pub fn has_any_positive_file_name(&self, names: &[&str]) -> bool {
+    pub fn has_any_positive_file_name<S: AsRef<str>>(&self, names: &[S]) -> bool {
         names
             .iter()
+            .map(AsRef::as_ref)
             .any(|name| !name.starts_with('!') && self.has_file_name(name))
     }
 
-    pub fn has_any_positive_folder(&self, paths: &[&str]) -> bool {
+    pub fn has_any_positive_folder<S: AsRef<str>>(&self, paths: &[S]) -> bool {
         paths
             .iter()
+            .map(AsRef::as_ref)
             .any(|path| !path.starts_with('!') && self.has_folder(path))
     }
 
-    pub fn has_any_positive_extension(&self, exts: &[&str]) -> bool {
+    pub fn has_any_positive_extension<S: AsRef<str>>(&self, exts: &[S]) -> bool {
         exts.iter()
+            .map(AsRef::as_ref)
             .any(|ext| !ext.starts_with('!') && self.has_extension(ext))
     }
 
-    pub fn has_no_negative_file_name(&self, names: &[&str]) -> bool {
+    pub fn has_no_negative_file_name<S: AsRef<str>>(&self, names: &[S]) -> bool {
         !names
             .iter()
+            .map(AsRef::as_ref)
             .any(|name| name.starts_with('!') && self.has_file_name(&name[1..]))
     }
 
-    pub fn has_no_negative_folder(&self, paths: &[&str]) -> bool {
+    pub fn has_no_negative_folder<S: AsRef<str>>(&self, paths: &[S]) -> bool {
         !paths
             .iter()
+            .map(AsRef::as_ref)
             .any(|path| path.starts_with('!') && self.has_folder(&path[1..]))
     }
 
-    pub fn has_no_negative_extension(&self, exts: &[&str]) -> bool {
+    pub fn has_no_negative_extension<S: AsRef<str>>(&self, exts: &[S]) -> bool {
         !exts
             .iter()
+            .map(AsRef::as_ref)
             .any(|ext| ext.starts_with('!') && self.has_extension(&ext[1..]))
+    }
+
+    /// Returns whether this directory matches the given extension, file, and folder rules.
+    pub fn matches<E, F, D>(&self, extensions: &[E], files: &[F], folders: &[D]) -> bool
+    where
+        E: AsRef<str>,
+        F: AsRef<str>,
+        D: AsRef<str>,
+    {
+        // If there exists a file/folder/ext we've said we don't want, fail the match straight away.
+        self.has_no_negative_extension(extensions)
+            && self.has_no_negative_file_name(files)
+            && self.has_no_negative_folder(folders)
+            && (self.has_any_positive_extension(extensions)
+                || self.has_any_positive_file_name(files)
+                || self.has_any_positive_folder(folders))
     }
 }
 
@@ -766,16 +795,8 @@ impl<'a> ScanDir<'a> {
     /// based on the current `PathBuf` check to see
     /// if any of this criteria match or exist and returning a boolean
     pub fn is_match(&self) -> bool {
-        // if there exists a file with a file/folder/ext we've said we don't want,
-        // fail the match straight away
-        self.dir_contents.has_no_negative_extension(self.extensions)
-            && self.dir_contents.has_no_negative_file_name(self.files)
-            && self.dir_contents.has_no_negative_folder(self.folders)
-            && (self
-                .dir_contents
-                .has_any_positive_extension(self.extensions)
-                || self.dir_contents.has_any_positive_file_name(self.files)
-                || self.dir_contents.has_any_positive_folder(self.folders))
+        self.dir_contents
+            .matches(self.extensions, self.files, self.folders)
     }
 }
 

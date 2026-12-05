@@ -1,37 +1,39 @@
+use crate::config::{DetectConfig, StarshipConfig, VersionDisplayConfig};
 use crate::configs::cc::CcConfig;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, StarshipConfig)]
 #[cfg_attr(
     feature = "config-schema",
     derive(schemars::JsonSchema),
-    schemars(deny_unknown_fields)
+    schemars(
+        deny_unknown_fields,
+        transform = crate::config::populate_flattened_defaults::<Self>
+    )
 )]
-pub struct CConfigMarker;
+#[serde(default)]
+pub struct CConfig {
+    #[serde(flatten)]
+    #[config(deref)]
+    pub cc: CcConfig,
+}
 
-pub type CConfig<'a> = CcConfig<'a, CConfigMarker>;
-
-impl Default for CConfig<'_> {
+impl Default for CConfig {
     fn default() -> Self {
         Self {
-            marker: std::marker::PhantomData::<CConfigMarker>,
-
-            format: "via [$symbol($version(-$name) )]($style)",
-            version_format: "v${raw}",
-            style: "149 bold",
-            symbol: "C ",
-            disabled: false,
-            detect_extensions: vec!["c", "h"],
-            detect_files: vec![],
-            detect_folders: vec![],
-            commands: vec![
-                // the compiler is usually cc, and --version works on gcc and clang
-                vec!["cc", "--version"],
-                // but on some platforms gcc is installed as *gcc*, not cc
-                vec!["gcc", "--version"],
-                // for completeness, although I've never seen a clang that wasn't cc
-                vec!["clang", "--version"],
-            ],
+            cc: CcConfig {
+                display: VersionDisplayConfig::new("C ", "149 bold")
+                    .with_format("via [$symbol($version(-$name) )]($style)"),
+                detect: DetectConfig::new(&["c", "h"], &[], &[]),
+                commands: CcConfig::box_commands(&[
+                    // the compiler is usually cc, and --version works on gcc and clang
+                    &["cc", "--version"],
+                    // but on some platforms gcc is installed as *gcc*, not cc
+                    &["gcc", "--version"],
+                    // for completeness, although I've never seen a clang that wasn't cc
+                    &["clang", "--version"],
+                ]),
+            },
         }
     }
 }
