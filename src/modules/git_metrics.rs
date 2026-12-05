@@ -97,7 +97,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                                     ..
                                 } => {
                                     diff.added += count_lines(
-                                        location,
+                                        location.as_ref(),
                                         Some(id.as_ref().into()),
                                         *entry_mode,
                                         tree_index_cache,
@@ -111,7 +111,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                                     ..
                                 } => {
                                     diff.deleted += count_lines(
-                                        location,
+                                        location.as_ref(),
                                         Some(id.as_ref().into()),
                                         *entry_mode,
                                         tree_index_cache,
@@ -306,9 +306,7 @@ fn diff_two_opt(
             find,
         )
         .ok()?;
-    let mut diff_platform = gix::object::blob::diff::Platform {
-        resource_cache: cache,
-    };
+    let mut diff_platform = gix::object::blob::diff::Platform::new(cache);
     diff_platform.line_counts().ok().flatten()
 }
 
@@ -466,6 +464,22 @@ mod tests {
             repo_dir.close()?;
         }
         Ok(())
+    }
+
+    #[test]
+    fn shows_staged_addition_with_fsmonitor_and_untracked_cache() -> io::Result<()> {
+        let repo_dir = create_repo_with_commit(COMMON_GIT_PROVIDERS[0])?;
+        let path = repo_dir.path();
+
+        std::fs::write(path.join("new-file"), "new line")?;
+        run_git_cmd(["add", "new-file"], Some(path), true)?;
+        for key in ["core.fsmonitor", "core.untrackedCache"] {
+            run_git_cmd(["config", key, "true"], Some(path), true)?;
+        }
+
+        let expected = Some(format!("{} ", Color::Green.bold().paint("+1")));
+        assert_eq!(expected, render_metrics(path));
+        repo_dir.close()
     }
 
     #[test]
