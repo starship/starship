@@ -3,7 +3,7 @@ use std::{borrow::Cow, ops::Deref, sync::LazyLock};
 use semver::Version;
 
 use crate::{
-    config::ModuleConfig,
+    config::ConfigFragment,
     configs::fortran::FortranConfig,
     formatter::{StringFormatter, VersionFormatter},
 };
@@ -12,29 +12,22 @@ use super::{Context, Module};
 
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("fortran");
-    let config = FortranConfig::try_load(module.config);
+    let config = FortranConfig::try_load_cow(module.config);
 
-    let is_fortran_project = context
-        .try_begin_scan()?
-        .set_files(&config.detect_files)
-        .set_extensions(&config.detect_extensions)
-        .set_folders(&config.detect_folders)
-        .is_match();
-
-    if !is_fortran_project {
+    if !config.detect.is_match(context) {
         return None;
     }
 
-    let parsed = StringFormatter::new(config.format).and_then(|formatter| {
+    let parsed = StringFormatter::new(&config.format).and_then(|formatter| {
         let compiler_info = LazyLock::new(|| context.exec_cmds_return_first(&config.commands));
 
         formatter
             .map_meta(|var, _| match var {
-                "symbol" => Some(config.symbol),
+                "symbol" => Some(config.symbol.as_ref()),
                 _ => None,
             })
             .map_style(|variable| match variable {
-                "style" => Some(Ok(config.style)),
+                "style" => Some(Ok(config.style.as_ref())),
                 _ => None,
             })
             .map(|variable| match variable {
@@ -59,7 +52,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                         compiler_info
                             .split_whitespace()
                             .find(|word| Version::parse(word).is_ok())?,
-                        config.version_format,
+                        &config.version_format,
                     )
                     .map(Cow::Owned)
                     .map(Ok)

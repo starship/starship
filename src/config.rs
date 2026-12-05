@@ -1,8 +1,13 @@
 use crate::configs::Palette;
-use crate::context::Context;
+use crate::context::{Context, Detected};
 
 use crate::utils;
-use crate::utils::serde::{ValueDeserializer, ValueRef};
+#[cfg(feature = "config-schema")]
+pub use crate::utils::serde::populate_flattened_defaults;
+pub use crate::utils::serde::{
+    ConfigFragment, InPlaceSeed, LazyConfig, StarshipConfig, StaticDefault, ValueDeserializer,
+    ValueRef,
+};
 use nu_ansi_term::Color;
 use serde::{
     Deserialize, Deserializer, Serialize, de::Error as SerdeError, de::value::Error as ValueError,
@@ -15,6 +20,118 @@ use std::ffi::OsStr;
 use std::io::ErrorKind;
 
 use toml::Value;
+
+/// Shared base display options flattened into standard module configs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, StarshipConfig)]
+#[cfg_attr(feature = "config-schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct CommonConfig {
+    pub format: Box<str>,
+    pub symbol: Box<str>,
+    pub style: Box<str>,
+    pub disabled: bool,
+}
+
+/// Shared display and version formatting options flattened into toolchain version modules.
+/// Supplies the common `via [$symbol($version )]($style)` format and `v${raw}` version_format once.
+#[derive(Clone, Debug, PartialEq, Serialize, StarshipConfig)]
+#[cfg_attr(feature = "config-schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct VersionDisplayConfig {
+    pub format: Box<str>,
+    pub version_format: Box<str>,
+    pub symbol: Box<str>,
+    pub style: Box<str>,
+    pub disabled: bool,
+}
+
+impl Default for VersionDisplayConfig {
+    fn default() -> Self {
+        Self {
+            format: "via [$symbol($version )]($style)".into(),
+            version_format: "v${raw}".into(),
+            symbol: Box::default(),
+            style: Box::default(),
+            disabled: false,
+        }
+    }
+}
+
+impl VersionDisplayConfig {
+    pub fn new(symbol: &str, style: &str) -> Self {
+        Self {
+            symbol: symbol.into(),
+            style: style.into(),
+            ..Self::default()
+        }
+    }
+
+    #[must_use]
+    pub fn with_format(mut self, format: &str) -> Self {
+        self.format = format.into();
+        self
+    }
+
+    #[must_use]
+    pub fn with_version_format(mut self, version_format: &str) -> Self {
+        self.version_format = version_format.into();
+        self
+    }
+
+    #[must_use]
+    pub fn with_disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+}
+
+/// Shared file/extension/folder/env-var detection options flattened into module configs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, StarshipConfig)]
+#[cfg_attr(feature = "config-schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct DetectConfig {
+    pub detect_extensions: Vec<Box<str>>,
+    pub detect_files: Vec<Box<str>>,
+    pub detect_folders: Vec<Box<str>>,
+    pub detect_env_vars: Vec<Box<str>>,
+}
+
+impl DetectConfig {
+    pub fn new(extensions: &[&str], files: &[&str], folders: &[&str]) -> Self {
+        Self {
+            detect_extensions: extensions.iter().copied().map(Box::from).collect(),
+            detect_files: files.iter().copied().map(Box::from).collect(),
+            detect_folders: folders.iter().copied().map(Box::from).collect(),
+            detect_env_vars: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn with_env_vars(mut self, env_vars: &[&str]) -> Self {
+        self.detect_env_vars = env_vars.iter().copied().map(Box::from).collect();
+        self
+    }
+
+    /// Returns whether the current directory in `context` matches the file, extension, and folder rules.
+    pub fn is_dir_match(&self, context: &Context) -> bool {
+        context.dir_contents().is_ok_and(|dir| {
+            dir.matches(
+                &self.detect_extensions,
+                &self.detect_files,
+                &self.detect_folders,
+            )
+        })
+    }
+
+    /// Returns whether the current directory or environment in `context` matches these detection rules.
+    pub fn is_match(&self, context: &Context) -> bool {
+        match context.detect_env_vars2(&self.detect_env_vars) {
+            Detected::Negated => false,
+            Detected::Yes => true,
+            Detected::Empty | Detected::No => self.is_dir_match(context),
+        }
+    }
+}
 
 /// Root config of a module.
 pub trait ModuleConfig<'a, E>
@@ -1071,5 +1188,296 @@ mod tests {
             VecOr::<VecOr<&str>>::schema_name(),
             VecOr::<&str>::schema_name(),
         );
+    }
+
+    #[test]
+    fn test_starship_config_flattened_preserves_module_defaults() {
+        use crate::configs::{
+            c::CConfig, cpp::CppConfig, fortran::FortranConfig, go::GoConfig, nodejs::NodejsConfig,
+            rust::RustConfig, zig::ZigConfig,
+        };
+
+        let rust_cfg = RustConfig::from_toml_str(r#"style = "bold yellow""#).unwrap();
+        assert_eq!(&*rust_cfg.symbol, "🦀 ");
+        assert_eq!(&*rust_cfg.style, "bold yellow");
+        assert_eq!(&*rust_cfg.version_format, "v${raw}");
+        assert_eq!(rust_cfg.detect.detect_files, vec![Box::from("Cargo.toml")]);
+
+        let zig_cfg = ZigConfig::from_toml_str(r#"disabled = true"#).unwrap();
+        assert_eq!(&*zig_cfg.symbol, "↯ ");
+        assert!(zig_cfg.disabled);
+        assert_eq!(zig_cfg.detect.detect_extensions, vec![Box::from("zig")]);
+
+        let go_cfg = GoConfig::from_toml_str(r#"not_capable_style = "bold purple""#).unwrap();
+        assert_eq!(&*go_cfg.symbol, "🐹 ");
+        assert_eq!(&*go_cfg.not_capable_style, "bold purple");
+        assert_eq!(go_cfg.detect.detect_folders, vec![Box::from("Godeps")]);
+
+        let node_cfg = NodejsConfig::from_toml_str(r#"symbol = "N ""#).unwrap();
+        assert_eq!(&*node_cfg.symbol, "N ");
+        assert_eq!(&*node_cfg.style, "bold green");
+        assert_eq!(
+            node_cfg.detect.detect_folders,
+            vec![Box::from("node_modules")]
+        );
+
+        let c_cfg = CConfig::from_toml_str(r#"symbol = "cc ""#).unwrap();
+        assert_eq!(&*c_cfg.symbol, "cc ");
+        assert!(!c_cfg.disabled);
+        assert_eq!(
+            c_cfg.detect.detect_extensions,
+            vec![Box::from("c"), Box::from("h")]
+        );
+
+        let cpp_cfg = CppConfig::from_toml_str(r#"disabled = false"#).unwrap();
+        assert_eq!(&*cpp_cfg.symbol, "C++ ");
+        assert!(!cpp_cfg.disabled);
+        assert_eq!(
+            cpp_cfg.commands[0],
+            vec![Box::from("c++"), Box::from("--version")]
+        );
+
+        let fortran_cfg = FortranConfig::from_toml_str(r#"style = "bold blue""#).unwrap();
+        assert_eq!(&*fortran_cfg.symbol, "🅵  ");
+        assert_eq!(&*fortran_cfg.style, "bold blue");
+        assert_eq!(fortran_cfg.detect.detect_files, vec![Box::from("fpm.toml")]);
+    }
+
+    #[test]
+    fn test_starship_config_in_place_layering_without_toml_value() {
+        use crate::configs::rust::RustConfig;
+
+        // Layer 1: Preset overrides symbol
+        let preset_layer = r#"symbol = " ""#;
+        // Layer 2: User config overrides style and detect_files
+        let user_layer = r#"
+            style = "bold yellow"
+            detect_files = ["Cargo.toml", "rust-toolchain.toml"]
+        "#;
+
+        let merged = RustConfig::from_toml_layers([preset_layer, user_layer]).unwrap();
+        // Built-in default preserved:
+        assert_eq!(&*merged.format, "via [$symbol($version )]($style)");
+        assert_eq!(&*merged.version_format, "v${raw}");
+        assert_eq!(merged.detect.detect_extensions, vec![Box::from("rs")]);
+        // Preset layer preserved:
+        assert_eq!(&*merged.symbol, " ");
+        // User layer applied:
+        assert_eq!(&*merged.style, "bold yellow");
+        assert_eq!(
+            merged.detect.detect_files,
+            vec![Box::from("Cargo.toml"), Box::from("rust-toolchain.toml")]
+        );
+    }
+
+    #[cfg(feature = "config-schema")]
+    fn validate_object_against_schema(
+        schema: &serde_json::Value,
+        doc: &serde_json::Value,
+    ) -> Result<(), String> {
+        let obj = doc.as_object().ok_or("document is not a JSON object")?;
+        if let Some(required) = schema.get("required").and_then(serde_json::Value::as_array) {
+            for req in required {
+                let key = req.as_str().unwrap();
+                if !obj.contains_key(key) {
+                    return Err(format!("missing required property '{key}'"));
+                }
+            }
+        }
+        let props = schema
+            .get("properties")
+            .and_then(serde_json::Value::as_object)
+            .ok_or("schema missing properties object")?;
+        let disallow_additional =
+            schema.get("additionalProperties") == Some(&serde_json::Value::Bool(false));
+
+        for (k, v) in obj {
+            let Some(prop_schema) = props.get(k) else {
+                if disallow_additional {
+                    return Err(format!("unexpected additional property '{k}'"));
+                }
+                continue;
+            };
+            if prop_schema.get("default").is_none() {
+                return Err(format!(
+                    "property '{k}' is missing default annotation in schema"
+                ));
+            }
+            if let Some(expected_type) = prop_schema.get("type").and_then(serde_json::Value::as_str)
+            {
+                let type_ok = match expected_type {
+                    "string" => v.is_string(),
+                    "boolean" => v.is_boolean(),
+                    "integer" => v.is_i64() || v.is_u64(),
+                    "number" => v.is_number(),
+                    "array" => v.is_array(),
+                    "object" => v.is_object(),
+                    _ => true,
+                };
+                if !type_ok {
+                    return Err(format!(
+                        "property '{k}' expected type '{expected_type}', got {v}"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "config-schema")]
+    fn assert_module_schema_valid<T>()
+    where
+        T: Default + Serialize + schemars::JsonSchema,
+    {
+        let schema = serde_json::to_value(schemars::schema_for!(T)).unwrap();
+        assert_eq!(schema["additionalProperties"], false);
+        assert!(
+            schema
+                .get("required")
+                .and_then(serde_json::Value::as_array)
+                .is_none_or(Vec::is_empty),
+            "schema for {} should have no required fields, got: {:?}",
+            T::schema_name(),
+            schema.get("required")
+        );
+
+        // 1. Validate empty table `{}`
+        validate_object_against_schema(&schema, &serde_json::json!({})).unwrap();
+        // 2. Validate one-field override `{"style": "red"}`
+        validate_object_against_schema(&schema, &serde_json::json!({"style": "red"})).unwrap();
+        // 3. Validate serialized defaults
+        let serialized_defaults = serde_json::to_value(T::default()).unwrap();
+        validate_object_against_schema(&schema, &serialized_defaults).unwrap();
+
+        // Ensure every schema property is present in serialized defaults with matching default
+        let props = schema["properties"].as_object().unwrap();
+        let default_obj = serialized_defaults.as_object().unwrap();
+        assert_eq!(props.len(), default_obj.len());
+        for (k, prop) in props {
+            assert_eq!(
+                prop.get("default"),
+                default_obj.get(k),
+                "schema default mismatch for {}.{}",
+                T::schema_name(),
+                k
+            );
+        }
+
+        // 4. Reject unknown property `files` on standard modules
+        assert!(
+            validate_object_against_schema(&schema, &serde_json::json!({"files": ["a"]})).is_err()
+        );
+    }
+
+    #[cfg(feature = "config-schema")]
+    #[test]
+    fn test_starship_config_schema_preserves_flattened_defaults() {
+        use crate::configs::{
+            c::CConfig, cpp::CppConfig, fortran::FortranConfig, go::GoConfig, nodejs::NodejsConfig,
+            rust::RustConfig, zig::ZigConfig,
+        };
+
+        assert_module_schema_valid::<RustConfig>();
+        assert_module_schema_valid::<ZigConfig>();
+        assert_module_schema_valid::<GoConfig>();
+        assert_module_schema_valid::<NodejsConfig>();
+        assert_module_schema_valid::<CConfig>();
+        assert_module_schema_valid::<CppConfig>();
+        assert_module_schema_valid::<FortranConfig>();
+    }
+
+    #[test]
+    fn test_detect_config_rejects_unscoped_aliases_and_diagnoses_duplicate_aliases_in_one_layer() {
+        use crate::configs::rust::RustConfig;
+
+        // `files` is not accepted on RustConfig (remains scoped to modules that declare it)
+        let rust_cfg = RustConfig::from_toml_str(r#"files = ["other.rs"]"#).unwrap();
+        assert_eq!(rust_cfg.detect.detect_files, vec![Box::from("Cargo.toml")]);
+
+        // A config struct that explicitly declares an alias diagnoses two spellings in the same layer
+        #[derive(Clone, Debug, Default, PartialEq, Serialize, StarshipConfig)]
+        #[serde(default)]
+        struct AliasedDetectConfig {
+            #[serde(alias = "files")]
+            pub detect_files: Vec<Box<str>>,
+        }
+
+        let err = AliasedDetectConfig::from_toml_str(
+            r#"
+            files = ["a.txt"]
+            detect_files = ["b.txt"]
+            "#,
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("duplicate field `detect_files`"),
+            "unexpected error: {err}"
+        );
+
+        // Across separate layers (e.g. preset then user config), overriding via either spelling succeeds
+        let layered = AliasedDetectConfig::from_toml_layers([
+            r#"files = ["a.txt"]"#,
+            r#"detect_files = ["b.txt"]"#,
+        ])
+        .unwrap();
+        assert_eq!(layered.detect_files, vec![Box::from("b.txt")]);
+    }
+
+    #[test]
+    fn test_detect_config_env_vars() {
+        use crate::configs::rust::RustConfig;
+        use crate::test::default_context;
+
+        let mut context = default_context();
+        // Positive env var triggers match even in an empty directory
+        let cfg = RustConfig::from_toml_str(r#"detect_env_vars = ["RUST_ACTIVE"]"#).unwrap();
+        assert!(!cfg.detect.is_match(&context));
+        context.env.insert("RUST_ACTIVE", "1".to_string());
+        assert!(cfg.detect.is_match(&context));
+
+        // Negated env var suppresses match
+        let neg_cfg = RustConfig::from_toml_str(r#"detect_env_vars = ["!NO_RUST"]"#).unwrap();
+        context.env.insert("NO_RUST", "1".to_string());
+        assert!(!neg_cfg.detect.is_match(&context));
+    }
+
+    #[test]
+    fn test_starship_config_borrowed_struct_with_owned_detect_and_explicit_deref() {
+        #[derive(Clone, Debug, PartialEq, Serialize, StarshipConfig)]
+        #[serde(default)]
+        struct BorrowedPythonLikeConfig<'a> {
+            pub pyenv_prefix: &'a str,
+            pub generic_venv_names: Vec<&'a str>,
+            #[serde(flatten)]
+            #[config(deref)]
+            pub display: VersionDisplayConfig,
+            #[serde(flatten)]
+            pub detect: DetectConfig,
+        }
+
+        impl Default for BorrowedPythonLikeConfig<'_> {
+            fn default() -> Self {
+                Self {
+                    pyenv_prefix: "pyenv ",
+                    generic_venv_names: vec![],
+                    display: VersionDisplayConfig::new("🐍 ", "yellow bold"),
+                    detect: DetectConfig::new(&["py"], &["pyproject.toml"], &[])
+                        .with_env_vars(&["VIRTUAL_ENV"]),
+                }
+            }
+        }
+
+        let toml_input = r#"
+            pyenv_prefix = "venv "
+            generic_venv_names = [".venv"]
+            style = "green bold"
+        "#;
+        let cfg = BorrowedPythonLikeConfig::from_toml_str(toml_input).unwrap();
+        assert_eq!(cfg.pyenv_prefix, "venv ");
+        assert_eq!(cfg.generic_venv_names, vec![".venv"]);
+        assert_eq!(&*cfg.symbol, "🐍 ");
+        assert_eq!(&*cfg.style, "green bold");
+        assert_eq!(cfg.detect.detect_files, vec![Box::from("pyproject.toml")]);
+        assert_eq!(cfg.detect.detect_env_vars, vec![Box::from("VIRTUAL_ENV")]);
     }
 }

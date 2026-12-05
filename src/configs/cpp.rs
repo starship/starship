@@ -1,34 +1,41 @@
+use crate::config::{DetectConfig, StarshipConfig, VersionDisplayConfig};
 use crate::configs::cc::CcConfig;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, StarshipConfig)]
 #[cfg_attr(
     feature = "config-schema",
     derive(schemars::JsonSchema),
-    schemars(deny_unknown_fields)
+    schemars(
+        deny_unknown_fields,
+        transform = crate::config::populate_flattened_defaults::<Self>
+    )
 )]
-pub struct CppConfigMarker;
+#[serde(default)]
+pub struct CppConfig {
+    #[serde(flatten)]
+    #[config(deref)]
+    pub cc: CcConfig,
+}
 
-pub type CppConfig<'a> = CcConfig<'a, CppConfigMarker>;
-
-impl Default for CppConfig<'_> {
+impl Default for CppConfig {
     fn default() -> Self {
         Self {
-            marker: std::marker::PhantomData::<CppConfigMarker>,
-
-            format: "via [$symbol($version(-$name) )]($style)",
-            version_format: "v${raw}",
-            style: "149 bold",
-            symbol: "C++ ",
-            disabled: true,
-            detect_extensions: vec!["cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "tcc"],
-            detect_files: vec![],
-            detect_folders: vec![],
-            commands: vec![
-                vec!["c++", "--version"],
-                vec!["g++", "--version"],
-                vec!["clang++", "--version"],
-            ],
+            cc: CcConfig {
+                display: VersionDisplayConfig::new("C++ ", "149 bold")
+                    .with_format("via [$symbol($version(-$name) )]($style)")
+                    .with_disabled(true),
+                detect: DetectConfig::new(
+                    &["cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "tcc"],
+                    &[],
+                    &[],
+                ),
+                commands: CcConfig::box_commands(&[
+                    &["c++", "--version"],
+                    &["g++", "--version"],
+                    &["clang++", "--version"],
+                ]),
+            },
         }
     }
 }
