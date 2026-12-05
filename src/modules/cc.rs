@@ -1,8 +1,9 @@
-use super::{Context, Module, ModuleConfig};
+use super::{Context, Module};
 
-use crate::configs::c::{CConfig, CConfigMarker};
+use crate::config::ConfigFragment;
+use crate::configs::c::CConfig;
 use crate::configs::cc::CcConfig;
-use crate::configs::cpp::{CppConfig, CppConfigMarker};
+use crate::configs::cpp::CppConfig;
 use crate::formatter::StringFormatter;
 use crate::formatter::VersionFormatter;
 
@@ -19,33 +20,22 @@ pub enum Lang {
     Cpp,
 }
 
-fn is_cc_project<T>(config: &CcConfig<T>, context: &Context) -> Option<bool> {
-    Some(
-        context
-            .try_begin_scan()?
-            .set_extensions(&config.detect_extensions)
-            .set_files(&config.detect_files)
-            .set_folders(&config.detect_folders)
-            .is_match(),
-    )
-}
-
-fn parse_module<T>(
+fn parse_module(
     context: &Context,
     module: &mut Module,
-    config: CcConfig<T>,
+    config: &CcConfig,
     compilers: [(&str, &str); 2],
 ) -> Result<Vec<Segment>, crate::formatter::string_formatter::StringFormatterError> {
-    StringFormatter::new(config.format).and_then(|formatter| {
+    StringFormatter::new(&config.format).and_then(|formatter| {
         let cc_compiler_info = LazyLock::new(|| context.exec_cmds_return_first(&config.commands));
 
         formatter
             .map_meta(|var, _| match var {
-                "symbol" => Some(config.symbol),
+                "symbol" => Some(config.symbol.as_ref()),
                 _ => None,
             })
             .map_style(|variable| match variable {
-                "style" => Some(Ok(config.style)),
+                "style" => Some(Ok(config.style.as_ref())),
                 _ => None,
             })
             .map(|variable| match variable {
@@ -70,7 +60,7 @@ fn parse_module<T>(
                         cc_compiler_info
                             .split_whitespace()
                             .find(|word| Version::parse(word).is_ok())?,
-                        config.version_format,
+                        &config.version_format,
                     )
                     .map(Cow::Owned)
                     .map(Ok)
@@ -81,18 +71,14 @@ fn parse_module<T>(
     })
 }
 
-fn create_module<'a, T>(
+fn create_module<'a>(
     context: &'a Context,
     lang: &str,
     compilers: [(&str, &str); 2],
     mut module: Module<'a>,
-    config: CcConfig<T>,
+    config: &CcConfig,
 ) -> Option<Module<'a>> {
-    if config.disabled {
-        return None;
-    }
-
-    if !is_cc_project(&config, context)? {
+    if config.disabled || !config.detect.is_match(context) {
         return None;
     }
 
@@ -115,17 +101,17 @@ pub fn module<'a>(context: &'a Context, lang: Lang) -> Option<Module<'a>> {
             let lang = "c";
             let compilers = [("clang", "clang"), ("gcc", "Free Software Foundation")];
             let module = context.new_module(lang);
-            let config = CConfig::try_load(module.config);
+            let config = CConfig::try_load_cow(module.config);
 
-            create_module::<CConfigMarker>(context, lang, compilers, module, config)
+            create_module(context, lang, compilers, module, &config)
         }
         Lang::Cpp => {
             let lang = "cpp";
             let compilers = [("clang++", "clang"), ("g++", "Free Software Foundation")];
             let module = context.new_module(lang);
-            let config = CppConfig::try_load(module.config);
+            let config = CppConfig::try_load_cow(module.config);
 
-            create_module::<CppConfigMarker>(context, lang, compilers, module, config)
+            create_module(context, lang, compilers, module, &config)
         }
     }
 }
