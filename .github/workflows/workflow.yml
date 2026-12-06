@@ -153,6 +153,16 @@ jobs:
     name: Test Suite
     runs-on: ${{ matrix.os }}
     needs: cargo_check # First check then run expansive tests
+    permissions:
+      contents: read
+    # Matrix outputs are combined; empty values do not overwrite another run's ID.
+    outputs:
+      coverage-ubuntu-latest-stable: ${{ matrix.os == 'ubuntu-latest' && matrix.rust == 'stable' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-ubuntu-latest-nightly: ${{ matrix.os == 'ubuntu-latest' && matrix.rust == 'nightly' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-macOS-latest-stable: ${{ matrix.os == 'macOS-latest' && matrix.rust == 'stable' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-macOS-latest-nightly: ${{ matrix.os == 'macOS-latest' && matrix.rust == 'nightly' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-windows-latest-stable: ${{ matrix.os == 'windows-latest' && matrix.rust == 'stable' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-windows-latest-nightly: ${{ matrix.os == 'windows-latest' && matrix.rust == 'nightly' && steps.coverage.outputs.artifact-id || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -272,9 +282,47 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: target/debug
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - name: Upload coverage artifact
+        id: coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.repository == 'starship/starship'
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: lcov.info
+          name: coverage-${{ matrix.os }}-${{ matrix.rust }}
+          path: lcov.info
+          if-no-files-found: error
+
+  # Keep OIDC access away from project build scripts and tests.
+  codecov:
+    name: Upload coverage to Codecov
+    needs: test
+    if: github.repository == 'starship/starship'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup | Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download coverage artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: >-
+            ${{ format('{0},{1},{2},{3},{4},{5}',
+              needs.test.outputs.coverage-ubuntu-latest-stable,
+              needs.test.outputs.coverage-ubuntu-latest-nightly,
+              needs.test.outputs.coverage-macOS-latest-stable,
+              needs.test.outputs.coverage-macOS-latest-nightly,
+              needs.test.outputs.coverage-windows-latest-stable,
+              needs.test.outputs.coverage-windows-latest-nightly) }}
+          path: coverage
+          merge-multiple: false
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: coverage/coverage-ubuntu-latest-stable/lcov.info,coverage/coverage-ubuntu-latest-nightly/lcov.info,coverage/coverage-macOS-latest-stable/lcov.info,coverage/coverage-macOS-latest-nightly/lcov.info,coverage/coverage-windows-latest-stable/lcov.info,coverage/coverage-windows-latest-nightly/lcov.info
+          disable_search: true
