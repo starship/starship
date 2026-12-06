@@ -61,10 +61,8 @@ impl GitRepo {
     /// Select the Git executable for status and metrics only in fully trusted repositories.
     pub(crate) fn use_git_executable(&self, enabled: bool) -> Option<bool> {
         // TODO: remove the sparse-index fallback once gitoxide supports tree-index comparisons.
-        let use_git = enabled
-            || self.fs_monitor_value_is_true
-            || self.uses_reftables()
-            || self.open().index_or_empty().ok()?.is_sparse();
+        let use_git =
+            enabled || self.uses_reftables() || self.open().index_or_empty().ok()?.is_sparse();
         if use_git && self.trust != TrustLevel::Full {
             log::info!(
                 "Not using the Git executable for status or metrics because repository trust is reduced."
