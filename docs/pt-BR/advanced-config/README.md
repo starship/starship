@@ -224,7 +224,7 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## Ativando o Prompt Direito
+## Enable Right Prompt {#enable-right-prompt}
 
 Alguns shells suportam um prompt direito que é renderizado na mesma linha que a entrada. Starship pode definir o conteúdo do prompt correto usando a opção `right_format`. Qualquer módulo que pode ser usado no `format` também é compatível com `right_format`. A variável `$all` conterá apenas módulos não usado explicitamente em `format` ou `right_format`.
 
@@ -232,7 +232,7 @@ Nota: O prompt direito é uma única linha após o local de entrada. Para alinha
 
 `right_format` é atualmente suportado para os seguintes shells: elvish, fish, zsh, xonsh, cmd, nushell, bash.
 
-Nota: O framework [Ble.sh](https://github.com/akinomyoga/ble.sh) na versão 0.4 ou superior deve estar instalado para utilizar o prompt direito no bash.
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### Exemplo
 
@@ -271,6 +271,7 @@ Nota: os prompts de continuação estão disponíveis apenas nos seguintes shell
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### Exemplo
 
@@ -304,35 +305,35 @@ Para usar o Starship como sua linha de estado do Claude Code:
 
 2. Customize the statusline appearance in your `~/.config/starship.toml` (see [Configuration](#configuration) below)
 
-### Overview
+### Visão Geral
 
 When invoked with `starship statusline claude-code`, Starship receives Claude Code session data via stdin and renders a statusline using a dedicated profile named `claude-code`.
 
-The profile includes three specialized modules:
+O perfil inclui três módulos especializados:
 
 - `claude_model`: Displays the current Claude model being used
 - `claude_context`: Shows context window usage with a visual gauge
 - `claude_cost`: Displays session cost and statistics
 
-The default profile format is:
+O formato de perfil padrão é:
 
 ```toml
 [profiles]
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### Configuração
+### Configuration {#configuration}
 
 You can customize the Claude Code statusline by modifying the `claude-code` profile and individual module configurations in your `~/.config/starship.toml`:
 
 ```toml
 # ~/.config/starship.toml
 
-# Customize the claude-code profile
+# Personalizar o perfil claude-code
 [profiles]
 claude-code = "$claude_model$claude_context$claude_cost"
 
-# Configure individual modules
+# Configurar módulos individuais
 [claude_model]
 format = "[$symbol$model]($style) "
 symbol = "🤖 "
@@ -347,28 +348,29 @@ format = "[$symbol$cost]($style) "
 symbol = "💰 "
 ```
 
-### Claude Model
+### Modelo Claude
 
 The `claude_model` module displays the current Claude model being used in the session.
 
 #### Variáveis
 
-| Variável        | Padrão                       | Descrição                                                                                                                 |
-| --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `format`        | `'[$symbol$model]($style) '` | O formato do módulo.                                                                                      |
-| `símbolo`       | `'🤖 '`                      | The symbol shown before the model name.                                                                   |
-| `style`         | `'bold blue'`                | O estilo do módulo.                                                                                       |
-| `model_aliases` | `{}`                         | Map of model IDs or display names to shorter aliases. Checks ID first, then display name. |
-| `disabled`      | `false`                      | Disables the `claude_model` module.                                                                       |
+| Variável        | Padrão                       | Descrição                                                                                                                                           |
+| --------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `'[$symbol$model]($style) '` | O formato do módulo.                                                                                                                |
+| `símbolo`       | `'🤖 '`                      | O símbolo mostrado antes do nome do modelo.                                                                                         |
+| `style`         | `'bold blue'`                | O estilo do módulo.                                                                                                                 |
+| `model_aliases` | `{}`                         | Mapa de IDs de modelo ou nomes de exibição para apelidos mais curtos. Verifica o ID primeiro, e então exibe o nome. |
+| `disabled`      | `false`                      | Disables the `claude_model` module.                                                                                                 |
 
 #### Variáveis
 
-| Variável                      | Exemplo             | Descrição                             |
-| ----------------------------- | ------------------- | ------------------------------------- |
-| model                         | `Claude 3.5 Sonnet` | The display name of the current model |
-| model_id | `claude-3-5-sonnet` | The model ID                          |
-| symbol                        |                     | Espelha o valor da opção `symbol`     |
-| style\*                       |                     | Espelha o valor da opção `style`      |
+| Variável                      | Exemplo             | Descrição                               |
+| ----------------------------- | ------------------- | --------------------------------------- |
+| model                         | `Claude 3.5 Sonnet` | O nome de exibição do modelo atual      |
+| model_id | `claude-3-5-sonnet` | O ID do modelo                          |
+| effort                        | `high`              | The reasoning effort level, if reported |
+| symbol                        |                     | Espelha o valor da opção `symbol`       |
+| style\*                       |                     | Espelha o valor da opção `style`        |
 
 \*: Essa variável só pode ser usada como parte de uma string de estilo
 
@@ -377,18 +379,18 @@ The `claude_model` module displays the current Claude model being used in the se
 ```toml
 # ~/.config/starship.toml
 
-# Basic customization
+# Personalização básica
 [claude_model]
 format = "on [$symbol$model]($style) "
 symbol = "🧠 "
 style = "bold cyan"
 
-# Using model aliases for vendor-specific model names
-# You can alias by model ID or display name
+# Utilizando aliases de modelo para nomes de modelo específicos do fornecedor.
+# Você pode criar um alias usando o ID do modelo ou o nome de exibição
 [claude_model.model_aliases]
-# Alias by vendor model ID (e.g. AWS Bedrock)
+# Alias ​​pelo ID do modelo do fornecedor (por exemplo, AWS Bedrock)
 "global.anthropic.claude-sonnet-4-5-20250929-v1:0" = "Sonnet 4.5"
-# Alias by display name
+# Alias ​​pelo nome de exibição
 "Claude Sonnet 4.5 (Vendor Proxy)" = "Sonnet"
 ```
 
@@ -585,13 +587,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
+
+```toml
+# ~/.config/starship.toml
 
 # Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## Estilo dos textos
+## Style Strings {#style-strings}
 
 As strings de estilo são uma lista de palavras, separadas por espaços em branco. As palavras não diferenciam maiúsculas de minúsculas (ou seja, `bold` e `BoLd` são considerados a mesma string). Cada palavra pode ser as seguintes:
 
@@ -609,7 +615,7 @@ As strings de estilo são uma lista de palavras, separadas por espaços em branc
 - `none`
 
 onde `<color>` é um especificador de cor (discutido abaixo). `fg:<color>` e `<color>` atualmente fazem a mesma coisa, embora isso possa mudar no futuro.
-`<color>` também pode ser configurado para `prev_fg` ou `prev_bg`, que avaliam a cor de primeiro plano ou de fundo do item anterior, respectivamente, se disponível, ou `none` caso contrário.
+`<color>` também pode ser configurado para `prev_fg` ou `prev_bg`, que avaliam a cor de primeiro plano ou de fundo do item anterior, respectivamente, se disponível, ou `none` caso contrário. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` troca as cores de fundo e primeiro plano. A ordem das palavras na string não importa.
 
 O token `none` substitui todos os outros tokens em uma string se não fizer parte de um especificador `bg:`, de modo que, ex., `fg:red none fg:blue` ainda criará uma string sem estilo. `bg:none` define o plano de fundo para a cor padrão para que `fg:red bg:none` seja equivalente a `red` ou `fg:red` e `bg:green fg:red bg:none` também é equivalente a `fg:red` ou `red`. Pode ser um erro usar `none` em conjunto com outros tokens no futuro.

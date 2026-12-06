@@ -1,12 +1,12 @@
 # 高度な設定
 
-Starship は汎用性の高いシェルですが、時には特定の処理を行うために `starship.toml` を編集する以上のことをする必要があります。 このページでは starship で使用される、より高度な設定の一部を詳しく説明していきます。 このページでは starship で使用される、より高度な設定の一部を詳しく説明していきます。
+Starship は汎用性の高いシェルですが、時には特定の処理を行うために `starship.toml` を編集する以上のことをする必要があります。 このページでは starship で使用される、より高度な設定の一部を詳しく説明していきます。このページでは starship で使用される、より高度な設定の一部を詳しく説明していきます。
 
 > [!WARNING] The configurations in this section are subject to change in future releases of Starship.
 
 ## PowerShell の TransientPrompt
 
-直前に出力されたプロンプトを置き換えることができます。 プロンプトの内容全てが常に必要ではない時に役立ちます。 To enable
+直前に出力されたプロンプトを置き換えることができます。プロンプトの内容全てが常に必要ではない時に役立ちます。 To enable
 this, run `Enable-TransientPrompt` in the shell session. To make it permanent, put
 this statement in your `$PROFILE`. Transience can be disabled on-the-fly with
 `Disable-TransientPrompt`.
@@ -27,13 +27,13 @@ Enable-TransientPrompt
 
 ## Cmd の TransientPrompt と TransientRightPrompt
 
-Clink を使うと直前に出力したプロント文字列をカスタマイズできます。 プロンプトの内容全てが常に必要ではない時に役立ちます。 Clink を使うと直前に出力したプロント文字列をカスタマイズできます。 全ての情報が必要では無い時に役に立ちます。 有効化するには次のコマンドを実行します。 `clink set prompt.transient <value>` 。 \<value\> には次のいずれかの値を指定します。
+Clink を使うと直前に出力したプロント文字列をカスタマイズできます。プロンプトの内容全てが常に必要ではない時に役立ちます。 Clink を使うと直前に出力したプロント文字列をカスタマイズできます。 全ての情報が必要では無い時に役に立ちます。 有効化するには次のコマンドを実行します。 `clink set prompt.transient <value>` 。 \<value\> には次のいずれかの値を指定します。
 
 - `always`: 直前に出力したプロンプト文字列を常に置換します。
 - `same_dir`: 作業ディレクトリが同じなら、直前に出力したプロンプト文字列を置換します。
 - `off`: プロンプト文字列を置換しません(無効化します)。
 
-この操作が必要なのは1度だけです。 この操作が必要なのは1度だけです。 自分の `starship.lua` を次のように編集すると、プロンプト文字列の左側や右側に出力する文字列を変更できます。
+この操作が必要なのは1度だけです。この操作が必要なのは1度だけです。 自分の `starship.lua` を次のように編集すると、プロンプト文字列の左側や右側に出力する文字列を変更できます。
 
 - By default, the left side of input gets replaced with `>`. To customize this,
   define a new function called `starship_transient_prompt_func`. This function
@@ -63,7 +63,7 @@ load(io.popen('starship init cmd'):read("*a"))()
 
 ## Fish の TransientPrompt と TransientRightPrompt
 
-直前に出力されたプロンプトを置き換えることができます。 プロンプトの内容全てが常に必要ではない時に役立ちます。 To enable
+直前に出力されたプロンプトを置き換えることができます。プロンプトの内容全てが常に必要ではない時に役立ちます。 To enable
 this, run `enable_transience` in the shell session. To make it permanent, put
 this statement in your `~/.config/fish/config.fish`. Transience can be disabled on-the-fly with
 `disable_transience`.
@@ -97,7 +97,7 @@ enable_transience
 ## Bash の TransientPrompt と TransientRightPrompt
 
 The [Ble.sh](https://github.com/akinomyoga/ble.sh) framework at v0.4 or higher allows you to replace
-the previous-printed prompt with custom strings. プロンプトの内容全てが常に必要ではない時に役立ちます。 バージョン 0.4 以降の [ble.sh](https://github.com/akinomyoga/ble.sh) の枠組みを用いると、直前に表示されたプロンプトを指定の文字列に置き換えることができます。 プロンプトの内容全てが常に必要ではない時に役立ちます。 有効にするには、 `~/.bashrc` に `bleopt prompt_ps1_transient=<value>` を記述してください。
+the previous-printed prompt with custom strings. プロンプトの内容全てが常に必要ではない時に役立ちます。バージョン 0.4 以降の [ble.sh](https://github.com/akinomyoga/ble.sh) の枠組みを用いると、直前に表示されたプロンプトを指定の文字列に置き換えることができます。 プロンプトの内容全てが常に必要ではない時に役立ちます。 有効にするには、 `~/.bashrc` に `bleopt prompt_ps1_transient=<value>` を記述してください。
 
 The \<value\> here is a colon-separated list of `always`, `same-dir` and `trim`.
 When `prompt_ps1_final` is empty and the option `prompt_ps1_transient` has a non-empty \<value\>,
@@ -200,7 +200,7 @@ function Invoke-Starship-PreCommand {
 
 ## ウィンドウタイトルの変更
 
-いくつかのシェルプロンプトはあなたのためにウィンドウのタイトルを自動的に変更します(例えば、カレントディレクトリを反映するために)。 特に Fish はデフォルトで変更を行います。 Starship はこれに対応しませんが、この機能を `bash`, `zsh`, `cmd`, `powershell` に追加することは簡単です。 特に Fish はデフォルトで変更を行います。
+いくつかのシェルプロンプトはあなたのためにウィンドウのタイトルを自動的に変更します(例えば、カレントディレクトリを反映するために)。 特に Fish はデフォルトで変更を行います。 Starship はこれに対応しませんが、この機能を `bash`, `zsh`, `cmd`, `powershell` に追加することは簡単です。特に Fish はデフォルトで変更を行います。
 Starship does not do this, but it's fairly straightforward to add this
 functionality to `bash`, `zsh`, `cmd` or `powershell`.
 
@@ -258,17 +258,17 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## 右プロンプトの有効化
+## Enable Right Prompt {#enable-right-prompt}
 
 シェルによっては、入力と同じ行にレンダリングされる右プロンプトをサポートしています。 Starship can
 set the content of the right prompt using the `right_format` option. シェルによっては、入力と同じ行にレンダリングされる右プロンプトをサポートしています。 Starship では `right_format` オプションを使って右プロンプトの内容を設定できます。 `format`で使用できるモジュールはすべて`right_format`でも使用できます。 変数`$all`には、`format`や`right_format`で明示的に使用されていないモジュールのみが格納されます。 The `$all` variable will only contain modules
 not explicitly used in either `format` or `right_format`.
 
-注意: 右プロンプトは入力の場所に続く単一の行です。 注意: 右プロンプトは入力の場所に続く単一の行です。 複数行プロンプトで入力行の上にあるモジュールを右寄せしたいときは、 [`fill` module](../config/#fill) を参照してください。
+注意: 右プロンプトは入力の場所に続く単一の行です。注意: 右プロンプトは入力の場所に続く単一の行です。 複数行プロンプトで入力行の上にあるモジュールを右寄せしたいときは、 [`fill` module](../config/#fill) を参照してください。
 
 `right_format` は現在、次のシェルでサポートされています: elvish, fish, zsh, xonsh, cmd, nushell, bash
 
-注意: 右プロンプトを Bash で利用するには [ble.sh](https://github.com/akinomyoga/ble.sh) のバージョン 0.4 以降をインストールする必要があります。
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### 設定例
 
@@ -296,7 +296,7 @@ ZLE_RPROMPT_INDENT=0
 
 ## 継続プロンプト (Continuation Prompt)
 
-一部のシェルは、通常のプロンプトの他に継続プロンプトをサポートしています。 このプロンプトは、ユーザーが不完全な文 (単一の左括弧や引用符など) を確定したときに通常のプロンプトの代わりに表示されます。
+一部のシェルは、通常のプロンプトの他に継続プロンプトをサポートしています。このプロンプトは、ユーザーが不完全な文 (単一の左括弧や引用符など) を確定したときに通常のプロンプトの代わりに表示されます。
 
 Starship では、 `contination_prompt` オプションを使用して継続プロンプトを設定できます。 既定の継続プロンプトは `'[∙](bright-black) '` です。 The default prompt is `'[∙](bright-black) '`.
 
@@ -307,6 +307,7 @@ Starship では、 `contination_prompt` オプションを使用して継続プ�
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### 設定例
 
@@ -357,7 +358,7 @@ The default profile format is:
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### 設定
+### Configuration {#configuration}
 
 You can customize the Claude Code statusline by modifying the `claude-code` profile and individual module configurations in your `~/.config/starship.toml`:
 
@@ -399,12 +400,13 @@ The `claude_model` module displays the current Claude model being used in the se
 
 #### 変数
 
-| 変数                            | 設定例                 | 説明                                    |
-| ----------------------------- | ------------------- | ------------------------------------- |
-| model                         | `Claude 3.5 Sonnet` | The display name of the current model |
-| model_id | `claude-3-5-sonnet` | The model ID                          |
-| symbol                        |                     | オプション `symbol` の値をミラーする               |
-| style\*                       |                     | オプション `style` の値をミラーする                |
+| 変数                            | 設定例                 | 説明                                      |
+| ----------------------------- | ------------------- | --------------------------------------- |
+| model                         | `Claude 3.5 Sonnet` | The display name of the current model   |
+| model_id | `claude-3-5-sonnet` | The model ID                            |
+| effort                        | `high`              | The reasoning effort level, if reported |
+| symbol                        |                     | オプション `symbol` の値をミラーする                 |
+| style\*                       |                     | オプション `style` の値をミラーする                  |
 
 \*: この変数はスタイル文字列の一部としてのみ使用できます
 
@@ -621,13 +623,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
+
+```toml
+# ~/.config/starship.toml
 
 # Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## スタイルの設定
+## Style Strings {#style-strings}
 
 スタイル文字列は空白で区切られた単語のリストです。 大文字小文字を区別しません（例えば、 `bold` と`BoLd` は同じだとみなされます）。 それぞれ以下のいずれか一つが該当します。 The words are not case sensitive (i.e. `bold` and `BoLd` are considered the same string). それぞれ以下のいずれか一つが該当します。
 
@@ -645,7 +651,7 @@ format = "[$symbol$cost ($duration)]($style) "
 - `none`
 
 where `<color>` is a color specifier (discussed below). `fg:<color>` and `<color>` currently do the same thing, though this may change in the future.
-`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise.
+`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` swaps the background and foreground colors. 文字列中の単語の順序は関係ありません。
 
 `none` トークンは、文字列中の`bg:` 指定子の一部でない場合、他のすべてのトークンをオーバーライドします。そのため、たとえば、`fg:red none fg:blue` と指定した場合、スタイルなしの文字列が作られます。 `bg:none` は背景色をデフォルトの色にセットするので、`fg:red bg:none` は `red` や `fg:red` と同じ意味になり、`bg:green fg:red bg:none` も `fg:red` や `red` と同じ意味になります。 将来 `none` を他の単語と一緒に使用することはエラーになるかもしれません。 `bg:none` sets the background to the default color so `fg:red bg:none` is equivalent to `red` or `fg:red` and `bg:green fg:red bg:none` is also equivalent to `fg:red` or `red`. It may become an error to use `none` in conjunction with other tokens in the future.
@@ -660,7 +666,7 @@ where `<color>` is a color specifier (discussed below). `fg:<color>` and `<color
 
 複数の色が文字色/背景色に指定された際には、最後の指定が優先して選ばれます。
 
-すべてのスタイル文字列がすべての端末で正しく表示できるわけではありません。 特に、端末の変な動作として以下のようなものが知られています。 特に、端末の変な動作として以下のようなものが知られています。
+すべてのスタイル文字列がすべての端末で正しく表示できるわけではありません。 特に、端末の変な動作として以下のようなものが知られています。特に、端末の変な動作として以下のようなものが知られています。
 
 - 多くの端末はデフォルトで `blink` のサポートを無効にしています。
 - `hidden` は [iTerm ではサポートされていません](https://gitlab.com/gnachman/iterm2/-/issues/4564)。
