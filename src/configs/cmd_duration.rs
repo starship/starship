@@ -41,12 +41,51 @@ impl Default for CmdDurationConfig<'_> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "config-schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum DurationFormat {
     Preset(DurationFormatPreset),
     Custom(FriendlyDurationConfig),
+}
+
+impl<'de> Deserialize<'de> for DurationFormat {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct DurationFormatVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for DurationFormatVisitor {
+            type Value = DurationFormat;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str(
+                    "a duration format preset string or a table of friendly duration options",
+                )
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                DurationFormatPreset::deserialize(serde::de::value::StrDeserializer::new(value))
+                    .map(DurationFormat::Preset)
+            }
+
+            fn visit_map<M>(self, map: M) -> Result<Self::Value, M::Error>
+            where
+                M: serde::de::MapAccess<'de>,
+            {
+                FriendlyDurationConfig::deserialize(serde::de::value::MapAccessDeserializer::new(
+                    map,
+                ))
+                .map(DurationFormat::Custom)
+            }
+        }
+
+        deserializer.deserialize_any(DurationFormatVisitor)
+    }
 }
 
 impl Default for DurationFormat {
@@ -71,7 +110,7 @@ pub enum DurationFormatPreset {
     derive(schemars::JsonSchema),
     schemars(deny_unknown_fields)
 )]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct FriendlyDurationConfig {
     pub designator: DurationDesignator,
     pub spacing: DurationSpacing,
@@ -81,6 +120,7 @@ pub struct FriendlyDurationConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fractional: Option<DurationFractionalUnit>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "config-schema", schemars(range(max = 9)))]
     pub precision: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub padding: Option<u8>,

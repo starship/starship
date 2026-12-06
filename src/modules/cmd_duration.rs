@@ -315,4 +315,24 @@ mod tests {
         let expected = Some(format!("took {} ", Color::Yellow.bold().paint("00ms")));
         assert_eq!(expected, actual);
     }
+
+    #[test]
+    fn config_unknown_duration_format_key_preserves_rest_of_module_config() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                format = "underwent [$duration]($style) "
+                [cmd_duration.duration_format]
+                spacing = "between_units"
+                unknown_nested_key = true
+            })
+            .cmd_duration(90_000)
+            .collect();
+
+        let expected = Some(format!(
+            "underwent {} ",
+            Color::Yellow.bold().paint("1m 30s")
+        ));
+        assert_eq!(expected, actual);
+    }
 }

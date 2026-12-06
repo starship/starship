@@ -2685,7 +2685,7 @@
           ],
           "format": "uint8",
           "minimum": 0,
-          "maximum": 255
+          "maximum": 9
         },
         "padding": {
           "type": [
