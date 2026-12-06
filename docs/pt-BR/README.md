@@ -127,7 +127,7 @@ onMounted(() => {
 
    > [!WARNING] Only elvish v0.18 or higher is supported.
 
-   Add the following to the end of `~/.config/elvish/rc.elv` (`%AppData%\elvish\rc.elv` on Windows):
+   Adicione o seguinte ao final de `~/.config/elvish/rc.elv` (`%AppData%\elvish\rc.elv` no Windows):
 
    ```sh
    # ~/.elvish/rc.elv
@@ -135,7 +135,7 @@ onMounted(() => {
    eval (starship init elvish)
    ```
 
-   For elvish versions prior to v0.21.0 the config file might instead be `~/.elvish/rc.elv`
+   Para versões de elvish anteriores à v0.21.0 o arquivo de configuração pode ser `~/.elvish/rc.elv`
 
    #### Tcsh
 
@@ -152,7 +152,7 @@ onMounted(() => {
    > [!WARNING] This will change in the future.
    > Somente Nushell v0.96+ é suportado.
 
-   Add the following to the end of your Nushell configuration (find it by running `$nu.config-path` in Nushell):
+   Adicione o seguinte no final da sua configuração Nushell (encontre-a executando `$nu.config-path` no Nushell):
 
    ```sh
    mkdir ($nu.data-dir | path join "vendor/autoload")

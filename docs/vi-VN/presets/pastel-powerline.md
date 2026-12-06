@@ -1,9 +1,9 @@
-[Return to Presets](./#pastel-powerline)
+[Trở lại Mẫu thiết lập](./#pastel-powerline)
 
 # Pastel Powerline Preset
 
 This preset is inspired by [M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json).
-It also shows how path substitution works in starship.
+Nó cũng minh họa cách thức hoạt động của tính năng thay thế đường dẫn (path substitution) trong Starship.
 
 ![Screenshot of Pastel Powerline preset](/presets/img/pastel-powerline.png)
 
