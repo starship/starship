@@ -1,7 +1,7 @@
 # 프리셋
 
 커뮤니티가 제공한 Starship 설정 프리셋의 모음집입니다.
-공유할 프리셋이 있다면 이 파일을 [수정하는 PR을 제출](https://github.com/starship/starship/edit/main/docs/presets/README.md)해 주세요! 😊
+공유할 프리셋이 있다면, 이 파일을 업데이트하는 [PR을 제출](https://github.com/starship/starship/edit/main/docs/presets/README.md)해 주세요! 😊
 
 프리셋 사용 방법에 대한 자세한 내용을 보려면 이미지를 클릭하기만 하면 됩니다.
 
@@ -13,27 +13,27 @@
 
 ## [No Nerd Fonts](./no-nerd-font.md)
 
-This preset changes the symbols for several modules so that no Nerd Font symbols are used anywhere in the prompt.
+이 프리셋은 프롬프트 어디에서도 Nerd Font 심볼이 사용되지 않도록 여러 모듈의 심볼을 변경합니다.
 
-> [!TIP] This preset will become the default preset [in a future release of starship](https://github.com/starship/starship/pull/3544).
+> [!TIP] 이 프리셋은 [향후 Starship 릴리스](https://github.com/starship/starship/pull/3544)에서 기본 프리셋이 될 예정입니다.
 
 [클릭하여 No Nerd Font 프리셋 보기](./no-nerd-font)
 
 ## [Bracketed Segments](./bracketed-segments.md)
 
-This preset changes the format of all the built-in modules to show their segment in brackets instead of using the default Starship wording ("via", "on", etc.).
+이 프리셋은 모든 내장 모듈의 형식을 변경하여, 기본 Starship 문구("via", "on" 등) 대신 대괄호 안에 해당 세그먼트를 표시하도록 합니다.
 
 [![Screenshot of Bracketed Segments preset](/presets/img/bracketed-segments.png "Click to view Bracketed Segments preset")](./bracketed-segments)
 
 ## [Plain Text Symbols](./plain-text.md)
 
-This preset changes the symbols for each module into plain text. Great if you don't have access to Unicode.
+이 프리셋은 각 모듈의 기호를 일반 텍스트로 변경합니다. 유니코드를 사용할 수 없는 경우에 아주 유용합니다.
 
 [![Screenshot of Plain Text Symbols preset](/presets/img/plain-text-symbols.png "Click to view Plain Text Symbols preset")](./plain-text)
 
 ## [No Runtime Versions](./no-runtimes.md)
 
-This preset hides the version of language runtimes. If you work in containers or virtualized environments, this one is for you!
+이 프리셋은 언어 런타임의 버전을 숨깁니다. 컨테이너나 가상화 환경에서 작업하신다면, 이 내용이 바로 여러분을 위한 것입니다!
 
 [![Screenshot of Hide Runtime Versions preset](/presets/img/no-runtime-versions.png "Click to view No Runtime Versions preset")](./no-runtimes)
 
@@ -51,8 +51,8 @@ This preset hides the version of language runtimes. If you work in containers or
 
 ## [Pastel Powerline](./pastel-powerline.md)
 
-This preset is inspired by [M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json).
-It also shows how path substitution works in starship.
+이 프리셋은 [M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json)에서 영감을 받았습니다.
+또한 Starship에서 경로 대체(path substitution)가 어떻게 작동하는지 보여줍니다.
 
 [![Screenshot of Pastel Powerline preset](/presets/img/pastel-powerline.png "Click to view Pure Prompt preset")](./pastel-powerline)
 
@@ -70,7 +70,7 @@ It also shows how path substitution works in starship.
 
 ## [Jetpack](./jetpack.md)
 
-This is a pseudo minimalist preset inspired by the [geometry](https://github.com/geometry-zsh/geometry) and [spaceship](https://github.com/spaceship-prompt/spaceship-prompt) prompts.
+이것은 [geometry](https://github.com/geometry-zsh/geometry)와 [spaceship](https://github.com/spaceship-prompt/spaceship-prompt) 프롬프트에서 영감을 받은, 미니멀리즘 스타일을 표방하는 프리셋입니다.
 
 [![Screenshot of Jetpack preset](/presets/img/jetpack.png "Click to view Jetpack preset")](./jetpack)
 

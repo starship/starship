@@ -1,7 +1,6 @@
 # プリセット
 
-以下は、Starship用にコミュニティに提供された構成プリセットのコレクションです。
-以下は、Starship用にコミュニティに提供された構成プリセットのコレクションです。 共有するプリセットがある場合は、このファイルを更新して[PR](https://github.com/starship/starship/edit/main/docs/presets/README.md)を送信してください！ 😊 😊
+以下は、Starship用にコミュニティに提供された構成プリセットのコレクションです。以下は、Starship用にコミュニティに提供された構成プリセットのコレクションです。 共有するプリセットがある場合は、このファイルを更新して[PR](https://github.com/starship/starship/edit/main/docs/presets/README.md)を送信してください！ 😊 😊
 
 プリセットの使い方を確認するには画像をクリックしてください。
 
@@ -33,7 +32,7 @@
 
 ## [No Runtime Versions](./no-runtimes.md)
 
-このプリセットは言語ランタイムのバージョンを非表示にします。 コンテナまたは仮想環境で作業している場合は、これはあなたのためのものです。 コンテナまたは仮想環境で作業している場合は、これはあなたのためのものです。
+このプリセットは言語ランタイムのバージョンを非表示にします。 コンテナまたは仮想環境で作業している場合は、これはあなたのためのものです。コンテナまたは仮想環境で作業している場合は、これはあなたのためのものです。
 
 [![Hide Runtime Versionsプリセットのスクリーンショット](/presets/img/no-runtime-versions.png "No Runtime Versionsプリセットを表示するにはクリックしてください")](./no-runtimes)
 
@@ -51,8 +50,7 @@
 
 ## [Pastel Powerline](./pastel-powerline.md)
 
-このプリセットは[M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json)にインスパイアされています。 また、starshipでパス置換がどのように機能するかを示しています。
-また、starshipでパス置換がどのように機能するかを示しています。
+このプリセットは[M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json)にインスパイアされています。 また、starshipでパス置換がどのように機能するかを示しています。また、starshipでパス置換がどのように機能するかを示しています。
 
 [![Pastel Powerlineプリセットのスクリーンショット](/presets/img/pastel-powerline.png "Pure Promptプリセットを表示するにはクリックしてください")](./pastel-powerline)
 

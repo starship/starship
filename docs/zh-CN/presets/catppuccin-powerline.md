@@ -16,12 +16,21 @@
 starship preset catppuccin-powerline -o ~/.config/starship.toml
 ```
 
-默认情况下，此预设使用 Catppuccin 的 Mocha 风格，但你可以通过修改 `palette` 的值来指定任意风格：
+By default this preset uses the Mocha flavour of Catppuccin, but you can specify any of the flavours by modifying the value of `palette`:
 
 - `catppuccin_mocha`
 - `catppuccin_frappe`
 - `catppuccin_macchiato`
 - `catppuccin_latte`
+
+The [Ayu](https://github.com/ayu-theme/ayu-colors) color palette is also included, in all three of its official flavors:
+
+- `ayu_mirage`
+- `ayu_dark`
+- `ayu_light`
+
+> [!NOTE]
+> [Ghostty](https://ghostty.org)'s built-in terminal theme named plain `Ayu` is the **Dark** flavor of Ayu, not Mirage. Ghostty ships `Ayu Mirage` and `Ayu Light` as separately named themes. Match `palette` to whichever one your terminal is using.
 
 [点击下载TOM](/presets/toml/catppuccin-powerline.toml)
 

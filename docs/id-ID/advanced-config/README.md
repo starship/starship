@@ -272,7 +272,7 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## Mengaktifkan Right Prompt
+## Enable Right Prompt {#enable-right-prompt}
 
 Sebagian shells mendukung right prompt yang mana dirender di baris yang sama sesuai dengan masukannya. Starship can
 set the content of the right prompt using the `right_format` option. Any module that can be used
@@ -284,7 +284,7 @@ the input line in a multi-line prompt, see the [`fill` module](../config/#fill).
 
 `right_format` is currently supported for the following shells: elvish, fish, zsh, xonsh, cmd, nushell, bash.
 
-Note: The [Ble.sh](https://github.com/akinomyoga/ble.sh) framework v0.4 or higher should be installed in order to use right prompt in bash.
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### Contoh
 
@@ -323,6 +323,7 @@ Catatan: Continuation prompts hanya tersedia pada beberapa shells berikut:
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### Contoh
 
@@ -373,7 +374,7 @@ The default profile format is:
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### Konfigurasi
+### Configuration {#configuration}
 
 You can customize the Claude Code statusline by modifying the `claude-code` profile and individual module configurations in your `~/.config/starship.toml`:
 
@@ -415,12 +416,13 @@ The `claude_model` module displays the current Claude model being used in the se
 
 #### Variabel
 
-| Variabel                      | Contoh              | Deskripsi                             |
-| ----------------------------- | ------------------- | ------------------------------------- |
-| model                         | `Claude 3.5 Sonnet` | The display name of the current model |
-| model_id | `claude-3-5-sonnet` | The model ID                          |
-| symbol                        |                     | Menyalin nilai dari opsi `style`      |
-| style\*                       |                     | Menyalin nilai dari opsi `style`      |
+| Variabel                      | Contoh              | Deskripsi                               |
+| ----------------------------- | ------------------- | --------------------------------------- |
+| model                         | `Claude 3.5 Sonnet` | The display name of the current model   |
+| model_id | `claude-3-5-sonnet` | The model ID                            |
+| effort                        | `high`              | The reasoning effort level, if reported |
+| symbol                        |                     | Menyalin nilai dari opsi `style`        |
+| style\*                       |                     | Menyalin nilai dari opsi `style`        |
 
 \*: Variabel tersebut hanya dapat digunakan sebagai bagian dari penataan string
 
@@ -637,13 +639,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
+
+```toml
+# ~/.config/starship.toml
 
 # Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## Penataan String
+## Style Strings {#style-strings}
 
 Penataan string adalah kumpulan kata-kata, yang dipisahkan oleh ruang kosong. The words are not case sensitive (i.e. `bold` and `BoLd` are considered the same string). Tiap-tiap kata berikut adalah opsinya:
 
@@ -661,7 +667,7 @@ Penataan string adalah kumpulan kata-kata, yang dipisahkan oleh ruang kosong. Th
 - `none`
 
 where `<color>` is a color specifier (discussed below). `fg:<color>` and `<color>` currently do the same thing, though this may change in the future.
-`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise.
+`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` swaps the background and foreground colors. Urutan kata pada string tidak jadi masalah.
 
 The `none` token overrides all other tokens in a string if it is not part of a `bg:` specifier, so that e.g. `fg:red none fg:blue` will still create a string with no styling. `bg:none` sets the background to the default color so `fg:red bg:none` is equivalent to `red` or `fg:red` and `bg:green fg:red bg:none` is also equivalent to `fg:red` or `red`. It may become an error to use `none` in conjunction with other tokens in the future.

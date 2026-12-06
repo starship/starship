@@ -130,7 +130,7 @@ line2
 """
 ```
 
-### Форматирование строк
+### Format Strings {#format-strings}
 
 Формат строк - это формат, с которым модуль печатает все переменные.
 Большинство модулей имеют запись `формата`, который настраивает формат отображения модуля.
@@ -162,7 +162,7 @@ The name of a variable can only contain letters, numbers and `_`.
 - `'[⌘ $version](bold green)'` will print a symbol `⌘` followed by the content of variable `version`, with bold text colored green.
 - `'[a [b](red) c](green)'` will print `a b c` with `b` red, and `a` and `c` green.
 
-#### Строки стиля
+#### Style Strings {#style-strings}
 
 В Starship, большинство модулей позволяют настроить стили отображения. Это делается записью (обычно называется `style`), которая представляет собой строку, определяющую конфигурацию. Ниже приведены несколько примеров стилей строк, а также, их действия. For details on the full syntax, consult the [advanced config guide](../advanced-config/).
 
@@ -245,7 +245,7 @@ blue = '21'
 mustard = '#af8700'
 ```
 
-### Формат оболочки по умолчанию
+### Default Prompt Format {#default-prompt-format}
 
 Формат по умолчанию `format` используется для определения формата подсказки (prompt), если `format` пустой или отсутствует. Значение по умолчанию:
 
@@ -338,6 +338,7 @@ $aws\
 $gcloud\
 $openstack\
 $azure\
+$scaleway\
 $direnv\
 $env_var\
 $mise\
@@ -369,10 +370,14 @@ format = '$all$directory$character'
 The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.
 The output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.
 
-The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.
+The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice, as will the `AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` env var set by a credential server.
 If the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.
 
-When using [aws-vault](https://github.com/99designs/aws-vault) the profile is read from the `AWS_VAULT` env var and the credentials expiration date is read from the `AWS_SESSION_EXPIRATION` env var.
+When using [aws-vault](https://github.com/99designs/aws-vault) the profile
+is read from the `AWS_VAULT` env var and the credentials expiration date
+is read from the `AWS_CREDENTIAL_EXPIRATION` or `AWS_SESSION_EXPIRATION` env var.
+With `aws-vault exec --server` the profile is still read from `AWS_VAULT`,
+and the module is displayed while the credential server is in use.
 
 When using [awsu](https://github.com/kreuzwerker/awsu) the profile is read from the `AWSU_PROFILE` env var.
 
@@ -387,7 +392,7 @@ When using [aws-sso-cli](https://github.com/synfinatic/aws-sso-cli) the profile 
 | Параметр            | По умолчанию                                                          | Описание                                                                                                                    |
 | ------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'on [$symbol($profile )(\($region\) )(\[$duration\] )]($style)'` | Формат модуля.                                                                                              |
-| `symbol`            | `'☁️ '`                                                               | Символ перед отображением текущего профиля AWS.                                                             |
+| `symbol`            | `'☁️  '`                                                              | Символ перед отображением текущего профиля AWS.                                                             |
 | `region_aliases`    | `{}`                                                                  | Таблица региона псевдонимов, отображаемая вместе с именем AWS.                                              |
 | `profile_aliases`   | `{}`                                                                  | Table of profile aliases to display in addition to the AWS name.                                            |
 | `style`             | `'bold yellow'`                                                       | Стиль модуля.                                                                                               |
@@ -518,6 +523,7 @@ very-long-subscription-name = 'vlsn'
 | `discharging_symbol` | `'󰂃 '`                           | Символ, показываемый при разрядке аккумулятора.         |
 | `unknown_symbol`     | `'󰂑 '`                           | Символ, отображаемый при неизвестном состоянии батареи. |
 | `empty_symbol`       | `'󰂎 '`                           | Символ, отображаемый при пустом состоянии батареи.      |
+| `paused_symbol`      | `'󱞜 '`                           | The symbol shown when charging is paused.               |
 | `format`             | `'[$symbol$percentage]($style) '` | Формат модуля.                                          |
 | `display`            | [ссылка](#battery-display)        | Порог отображения и стиль для модуля.                   |
 | `disabled`           | `false`                           | Отключает модуль `battery`.                             |
@@ -533,7 +539,7 @@ charging_symbol = '⚡️ '
 discharging_symbol = '💀 '
 ```
 
-### Отображение батареи
+### Battery Display {#battery-display}
 
 The `display` configuration option is used to define when the battery indicator should be shown (threshold), which symbol would be used (symbol), and what it would like (style).
 Если `display` не предоставлено. Значение по умолчанию:
@@ -778,7 +784,7 @@ By default it only changes color. If you also want to change its shape take a lo
 
 ### Примеры
 
-#### With custom error shape
+#### With custom error shape {#with-custom-error-shape}
 
 ```toml
 # ~/.config/starship.toml
@@ -1139,7 +1145,7 @@ By default the module will be shown if any of the following conditions are met:
 format = 'via [🦕 $version](green bold) '
 ```
 
-## Каталог
+## Directory {#directory}
 
 Модуль `directory` показывает путь к вашей текущей директории, усеченной до трех родительских папок. Ваш каталог также будет отсечен до корня git репозитория, в котором вы находитесь.
 
@@ -1161,7 +1167,7 @@ When using the `fish_style_pwd_dir_length` option, instead of hiding the path th
 | `truncation_symbol`      | `''`                                                                                                                         | The symbol to prefix to truncated paths. eg: '…/'                                                          |
 | `before_repo_root_style` |                                                                                                                              | The style for the path segment above the root of the git repo. The default value is equivalent to `style`. |
 | `repo_root_style`        |                                                                                                                              | The style for the root of the git repo. The default value is equivalent to `style`.                        |
-| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` and `repo_root_style` is defined.                                   |
+| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                                    |
 | `home_symbol`            | `'~'`                                                                                                                        | The symbol indicating home directory.                                                                                      |
 | `use_os_path_sep`        | `true`                                                                                                                       | Use the OS specific path separator instead of always using `/` (e.g. `\` on Windows)   |
 
@@ -1252,7 +1258,7 @@ The `direnv` module shows the status of the current rc file if one is present. T
 | ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `format`            | `'[$symbol$loaded/$allowed]($style) '` | Формат модуля.                                                             |
 | `symbol`            | `'direnv '`                            | The symbol used before displaying the direnv context.                      |
-| `style`             | `'bold orange'`                        | Стиль модуля.                                                              |
+| `style`             | `'bold bright-yellow'`                 | Стиль модуля.                                                              |
 | `disabled`          | `true`                                 | Disables the `direnv` module.                                              |
 | `detect_extensions` | `[]`                                   | Which extensions should trigger this module.                               |
 | `detect_files`      | `['.envrc']`                           | Which filenames should trigger this module.                                |
@@ -1544,7 +1550,7 @@ By default the module will be shown if any of the following conditions are met:
 | `symbol`            | `' '`                               | The symbol used before displaying the version of erlang.                                      |
 | `style`             | `'bold red'`                         | Стиль модуля.                                                                                 |
 | `detect_extensions` | `[]`                                 | Which extensions should trigger this module.                                                  |
-| `detect_files`      | `['rebar.config', 'elang.mk']`       | Which filenames should trigger this module.                                                   |
+| `detect_files`      | `['rebar.config', 'erlang.mk']`      | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                                     |
 | `disabled`          | `false`                              | Disables the `erlang` module.                                                                 |
 
@@ -1585,7 +1591,7 @@ By default the module will be shown if any of the following conditions are met:
 | `detect_extensions` | `['fnl']`                            | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `[]`                                 | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                                     |
-| `disabled`          | `false`                              | Disables the `fennel` module.                                                                 |
+| `disabled`          | `true`                               | Disables the `fennel` module.                                                                 |
 
 ### Переменные
 
@@ -1643,8 +1649,8 @@ The `fortran` module shows the current compiler version of Fortran.
 
 | Параметр            | По умолчанию                                                                                                                | Описание                                                                                                      |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `symbol`            | `' '`                                                                                                                      | The symbol used before displaying the version of Fortran.                                     |
-| `format`            | `'via [$symbol($version )]($style)'`                                                                                        | Формат модуля.                                                                                |
+| `symbol`            | `'🅵  '`                                                                                                                    | The symbol used before displaying the version of Fortran.                                     |
+| `format`            | `'via [$symbol($version(-$name) )]($style)'`                                                                                | Формат модуля.                                                                                |
 | `version_format`    | `'${raw}'`                                                                                                                  | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `style`             | `'bold purple'`                                                                                                             | Стиль модуля.                                                                                 |
 | `detect_extensions` | `['f', 'F', 'for', 'FOR', 'ftn', 'FTN', 'f77', 'F77', 'f90', 'F90', 'f95', 'F95','f03', 'F03', 'f08', 'F08', 'f18', 'F18']` | Which extensions should trigger this module.                                                  |
@@ -1843,6 +1849,7 @@ very-long-project-name = 'vlpn'
 | `truncation_symbol`  | `'…'`                                             | Символ, используемый для обозначения усечения названия ветки. You can use `''` for no symbol. |
 | `only_attached`      | `false`                                           | Only show the branch name when not in a detached `HEAD` state.                                                |
 | `ignore_branches`    | `[]`                                              | A list of names to avoid displaying. Useful for 'master' or 'main'.                           |
+| `ignore_remotes`     | `[]`                                              | A list of remotes to avoid displaying. Useful for 'origin' or fetch-only remotes.             |
 | `ignore_bare_repo`   | `false`                                           | Do not show when in a bare repo.                                                                              |
 | `disabled`           | `false`                                           | Отключает модуль `git_branch`.                                                                                |
 
@@ -1868,6 +1875,7 @@ symbol = '🌱 '
 truncation_length = 4
 truncation_symbol = ''
 ignore_branches = ['master', 'main']
+ignore_remotes = ['origin', 'upstream']
 ```
 
 ## Коммит Git
@@ -2121,6 +2129,7 @@ By default the module will be shown if any of the following conditions are met:
 | `symbol`            | `'⭐ '`                               | A format string representing the symbol of Gleam.                                             |
 | `detect_extensions` | `['gleam']`                          | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `['gleam.toml']`                     | Which filenames should trigger this module.                                                   |
+| `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                                     |
 | `style`             | `'bold #FFAFF3'`                     | Стиль модуля.                                                                                 |
 | `disabled`          | `false`                              | Disables the `gleam` module.                                                                  |
 
@@ -2307,22 +2316,22 @@ By default the module will be shown if any of the following conditions are met:
 The `haxe` module shows the currently installed version of [Haxe](https://haxe.org/).
 By default the module will be shown if any of the following conditions are met:
 
-- The current directory contains a `project.xml`, `Project.xml`, `application.xml`, `haxelib.json`, `hxformat.json` or `.haxerc` file
+- The current directory contains a `haxelib.json`, `hxformat.json` or `.haxerc` file
 - The current directory contains a `.haxelib` or a `haxe_libraries` directory
 - The current directory contains a file with the `.hx` or `.hxml` extension
 
 ### Опции
 
-| Параметр            | По умолчанию                                                                                    | Описание                                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                                                            | Формат модуля.                                                                                |
-| `version_format`    | `'v${raw}'`                                                                                     | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['hx', 'hxml']`                                                                                | Which extensions should trigger this module.                                                  |
-| `detect_files`      | `['project.xml', 'Project.xml', 'application.xml', 'haxelib.json', 'hxformat.json', '.haxerc']` | Which filenames should trigger this module.                                                   |
-| `detect_folders`    | `['.haxelib', 'haxe_libraries']`                                                                | Which folders should trigger this module.                                                     |
-| `symbol`            | `'⌘ '`                                                                                          | A format string representing the symbol of Haxe.                                              |
-| `style`             | `'bold fg:202'`                                                                                 | Стиль модуля.                                                                                 |
-| `disabled`          | `false`                                                                                         | Disables the `haxe` module.                                                                   |
+| Параметр            | По умолчанию                                   | Описание                                                                                                      |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`           | Формат модуля.                                                                                |
+| `version_format`    | `'v${raw}'`                                    | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `detect_extensions` | `['hx', 'hxml']`                               | Which extensions should trigger this module.                                                  |
+| `detect_files`      | `['haxelib.json', 'hxformat.json', '.haxerc']` | Which filenames should trigger this module.                                                   |
+| `detect_folders`    | `['.haxelib', 'haxe_libraries']`               | Which folders should trigger this module.                                                     |
+| `symbol`            | `'⌘ '`                                         | A format string representing the symbol of Haxe.                                              |
+| `style`             | `'bold fg:202'`                                | Стиль модуля.                                                                                 |
+| `disabled`          | `false`                                        | Disables the `haxe` module.                                                                   |
 
 ### Переменные
 
@@ -2457,7 +2466,7 @@ By default the module will be shown if any of the following conditions are met:
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [${symbol}(${version} )]($style)'`                                                                              | Формат модуля.                                                                                |
 | `version_format`    | `'v${raw}'`                                                                                                           | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['java', 'class', 'gradle', 'jar', 'cljs', 'cljc']`                                                                  | Which extensions should trigger this module.                                                  |
+| `detect_extensions` | `['java', 'class', 'jar', 'gradle', 'clj', 'cljc']`                                                                   | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `['pom.xml', 'build.gradle.kts', 'build.sbt', '.java-version', 'deps.edn', 'project.clj', 'build.boot', '.sdkmanrc']` | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `[]`                                                                                                                  | Which folders should trigger this module.                                                     |
 | `symbol`            | `'☕ '`                                                                                                                | A format string representing the symbol of Java                                                               |
@@ -2481,6 +2490,233 @@ By default the module will be shown if any of the following conditions are met:
 
 [java]
 symbol = '🌟 '
+```
+
+## JJ Bookmark
+
+The `jj_bookmark` module shows the [Jujutsu](https://docs.jj-vcs.dev/) bookmark when the current directory is in a Jujutsu repository.
+
+It looks at `@ | @-` to find bookmarks and will prioritize displaying those of `@` (after filtering has been applied).
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Опции
+
+| Параметр            | По умолчанию                                                                              | Описание                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `"on [$symbol$bookmark(@$remote)$diverged( \\(+$overflow_count others\\))]($style) "` | Формат модуля.                                                                                                |
+| `symbol`            | `" "`                                                                                    | The symbol used in the `$symbol` variable.                                                                    |
+| `style`             | `"bold purple"`                                                                           | Стиль модуля.                                                                                                 |
+| `truncation_length` | `2^16-1`                                                                                  | Truncates the bookmark's name and remote to `N` graphemes.                                                    |
+| `truncation_symbol` | `"…"`                                                                                     | Символ, используемый для обозначения усечения названия ветки. You can use `''` for no symbol. |
+| `diverged_symbol`   | `"*"`                                                                                     | Symbol used in the `$diverged` variable in the local bookmark diverged from its remote.                       |
+| `ignore_names`      | `[]`                                                                                      | A list of bookmark names to avoid displaying. Useful for `'master'` or `'main'`.              |
+| `ignore_remotes`    | `[]`                                                                                      | A list of bookmark remotes to avoid displaying. Useful for `'upstream'` or `'fork'`.          |
+| `disabled`          | `false`                                                                                   | Disables the `jj_bookmark` module.                                                                            |
+
+### Переменные
+
+| Переменная                            | Пример   | Описание                                                                 |
+| ------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| bookmark                              | `main`   | The bookmark's name                                                      |
+| remote                                | `origin` | The bookmark's remote, if any                                            |
+| diverged\*                            | `*`      | Set when the bookmark is tracked and divergent from its remote           |
+| overflow_count\* | `3`      | How many other bookmarks were found (and not ignored) |
+| symbol                                |          | Отражает значение параметра `symbol`                                     |
+| style\*\*                             |          | Отражает значение параметра `style`                                      |
+
+- \*: These variables are only set if there is cause: a tracked and divergent bookmark / a non-zero overflow count
+- \*\*: Эта переменная может использоваться только в качестве части строки style
+
+### Пример
+
+```toml
+# ~/.config/starship.toml
+
+[jj_bookmark]
+ignore_names = ["main", "master"]
+diverged_symbol = "⇕"
+```
+
+## JJ Change
+
+The `jj_change` module shows the current [Jujutsu](https://docs.jj-vcs.dev/) change and optionally the underlying commit when the current directory is in a Jujutsu repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Опции
+
+| Параметр               | По умолчанию | Описание                                                                  |
+| ---------------------- | ------------ | ------------------------------------------------------------------------- |
+| `format`               | `"$change "` | Format string for the module                                              |
+| `prefix_style`         | `bold green` | Value of the `$prefix_style` variable in the format string                |
+| `suffix_style`         | `dimmed`     | Value of the `$suffix_style` variable in the format string                |
+| `change_offset_style`  | `bold`       | Value of the `$change_offset_style` variable in the format string         |
+| `change_hash_length`\* | `7`          | The length of the displayed change hash, when combining prefix and suffix |
+| `commit_hash_length`\* | `7`          | The length of the displayed commit hash, when combining prefix and suffix |
+| `disabled`             | `false`      | Disable the module                                                        |
+
+\*: The length of `$<id>_prefix` will be `max(<id>_prefix.len(), <id>_hash_length)`, to ensure the shortest unique
+prefix is always correctly displayed
+
+### Переменные
+
+| Переменная                                                      | Пример | Описание                                                                                                                                                  |
+| --------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| change                                                          |        | The full styled change at once: `[$change_prefix]($prefix_style)[$change_suffix]($suffix_style)([/$change_offset]($change_offset_style))` |
+| change_prefix                              | `vpo`  | Current change hash shortest unique prefix                                                                                                                |
+| change_suffix                              | `vrqx` | Current change hash, truncated to `change_hash_length` and after removing `change_prefix`                                                                 |
+| change_offset                              | `2`    | Offset of the current change, if it is divergent                                                                                                          |
+| commit                                                          |        | The full styled commit at once: `[$commit_prefix]($prefix_style)[$commit_suffix]($suffix_style)`                                          |
+| commit_prefix                              | `303`  | Current commit hash shortest unique prefix                                                                                                                |
+| commit_suffix                              | `63e4` | Current commit hash, truncated to `commit_hash_length` and after removing `commit_prefix`                                                                 |
+| prefix_style\*                             |        | Mirrors the value of option `prefix_style`                                                                                                                |
+| suffix_style\*                             |        | Mirrors the value of option `suffix_style`                                                                                                                |
+| change_offset_style\* |        | Mirrors the value of option `change_offset_style`                                                                                                         |
+
+\*: Эта переменная может использоваться только в качестве части строки style
+
+### Пример
+
+```toml
+# ~/.config/starship.toml
+
+[jj_change]
+format = "($change:$commit) "
+```
+
+## JJ Metrics
+
+The `jj_metrics` module shows the number of added and deleted lines in the current [Jujutsu](https://docs.jj-vcs.dev/) repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Опции
+
+| Параметр             | По умолчанию                                                 | Описание                                              |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | The style for the added count.        |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.      |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items. |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Формат модуля.                        |
+| `disabled`           | `false`                                                      | Disables the `jj_metrics` module.     |
+
+### Переменные
+
+| Переменная                           | Пример | Описание                                    |
+| ------------------------------------ | ------ | ------------------------------------------- |
+| added                                | `1`    | The current number of added lines           |
+| deleted                              | `2`    | The current number of deleted lines         |
+| added_style\*   |        | Mirrors the value of option `added_style`   |
+| deleted_style\* |        | Mirrors the value of option `deleted_style` |
+
+\*: Эта переменная может использоваться только в качестве части строки style
+
+### Пример
+
+```toml
+# ~/.config/starship.toml
+
+[jj_metrics]
+added_style = 'bold blue'
+format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+```
+
+## JJ Status
+
+The `jj_status` module shows symbols representing the state of the [Jujutsu](https://docs.jj-vcs.dev/) repo in your current directory.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Опции
+
+| Параметр              | По умолчанию                | Описание                                                                                   |
+| --------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| `format`              | `'([\[$all\]]($style) )'` | The default format for `jj_status`.                                        |
+| `conflicted`          | `'!'`                       | The format shown when the current change or a parent has merge conflicts.  |
+| `description_empty`   | `'◌'`                       | The format shown when the current change has no description.               |
+| `description_present` | `''`                        | The format shown when the current change has a description.                |
+| `hidden`              | `''`                        | The format shown when the current change is hidden.                        |
+| `immutable`           | `'◆'`                       | The format shown when the current change is immutable.                     |
+| `added`               | `'+'`                       | The format shown when a new file has been added in the working directory.  |
+| `copied`              | `'='`                       | The format shown when a new file has been copied in the working directory. |
+| `deleted`             | `'✘'`                       | The format shown when a file has been deleted in the working directory.    |
+| `modified`            | `'~'`                       | The format shown when a file has been modified in the working directory.   |
+| `renamed`             | `'»'`                       | The format shown when a file has been renamed in the working directory.    |
+| `style`               | `'bold red'`                | Стиль модуля.                                                              |
+| `disabled`            | `false`                     | Disables the `jj_status` module.                                           |
+
+### Переменные
+
+The following variables can be used in `format`:
+
+| Переменная   | Описание                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `all`        | Shortcut for `$conflicted$description$hidden$immutable$added$copied$deleted$modified$renamed`. |
+| `conflicted` | Displays `conflicted` when the current change or a parent has merge conflicts.                 |
+| `описание`   | Displays `description_empty` or `description_present` accordingly.                             |
+| `hidden`     | Displays `hidden` when the current change is hidden.                                           |
+| `immutable`  | Displays `immutable` when the current change is immutable.                                     |
+| `added`      | Displays `added` when a file has been added in the working directory.                          |
+| `copied`     | Displays `copied` when a file has been copied in the working directory.                        |
+| `deleted`    | Displays `deleted` when a file has been deleted in the working directory.                      |
+| `modified`   | Displays `modified` when a file has been modified in the working directory.                    |
+| `renamed`    | Displays `renamed` when a file has been renamed in the working directory.                      |
+| style\*      | Отражает значение параметра `style`.                                                           |
+
+\*: Эта переменная может использоваться только в качестве части строки style
+
+The following variable can be used in `added`, `copied`, `deleted`, `modified` and `renamed`:
+
+| Переменная | Описание                   |
+| ---------- | -------------------------- |
+| `count`    | Показать количество файлов |
+
+### Пример
+
+Show symbols:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+conflicted = '🏳'
+description_present = ""
+hidden = '🥷'
+immutable = '🔒'
+added = '📦'
+deleted = '🗑'
+modified = '📝'
+renamed = '👅'
+```
+
+Add `count` to symbols supporting it:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+added = "+$count"
+copied = "=$count"
+deleted = "✘$count"
+modified = "~$count"
+renamed = "»$count"
 ```
 
 ## Работы
@@ -2849,7 +3085,7 @@ The `maven` module indicates the presence of a Maven project in the current dire
 By default the module will be shown if any of the following conditions are met:
 
 - Текущий каталог содержит файл `pom.xml`.
-- The current directory contains a `.mvn/wrapper/maven-wrapper.properties` file.
+- The current directory contains a `.mvn` directory.
 
 If you use an alternate POM syntax (for example `pom.hocon`), add its filename to `detect_files`.
 
@@ -2888,13 +3124,13 @@ If you use an alternate POM syntax (for example `pom.hocon`), add its filename t
 
 ### Опции
 
-| Параметр    | По умолчанию                                   | Описание                                                                           |
-| ----------- | ---------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `threshold` | `75`                                           | Скрывать использование памяти, если она не превышает этот процент. |
-| `format`    | `'via $symbol [${ram}( \| ${swap})]($style) '` | Формат модуля.                                                     |
-| `symbol`    | `'🐏'`                                         | Символ, используемый перед отображением использования памяти.      |
-| `style`     | `'bold dimmed white'`                          | Стиль модуля.                                                      |
-| `disabled`  | `true`                                         | Отключает модуль `memory_usage`.                                   |
+| Параметр    | По умолчанию                              | Описание                                                                           |
+| ----------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| `threshold` | `75`                                      | Скрывать использование памяти, если она не превышает этот процент. |
+| `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | Формат модуля.                                                     |
+| `symbol`    | `'🐏 '`                                   | Символ, используемый перед отображением использования памяти.      |
+| `style`     | `'bold dimmed white'`                     | Стиль модуля.                                                      |
+| `disabled`  | `true`                                    | Отключает модуль `memory_usage`.                                   |
 
 ### Переменные
 
@@ -3071,7 +3307,8 @@ The `mise` module shows the current mise health as reported by running `mise doc
 # ~/.config/starship.toml
 
 [mise]
-health = 'ready'
+disabled = false
+healthy_symbol = 'ready'
 ```
 
 ## Mojo
@@ -3115,12 +3352,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### Опции
 
-| Параметр   | По умолчанию               | Описание                                                                                        |
-| ---------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `symbol`   | `'✉️ '`                    | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`            | Стиль модуля.                                                                   |
-| `format`   | `'[$symbol$name]($style)'` | Формат модуля.                                                                  |
-| `disabled` | `false`                    | Disables the `nats` module.                                                     |
+| Параметр   | По умолчанию                  | Описание                                                                                        |
+| ---------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `symbol`   | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
+| `style`    | `'bold purple'`               | Стиль модуля.                                                                   |
+| `format`   | `'[$symbol($name )]($style)'` | Формат модуля.                                                                  |
+| `disabled` | `true`                        | Disables the `nats` module.                                                     |
 
 ### Переменные
 
@@ -3223,7 +3460,7 @@ The `nix_shell` module shows the [nix-shell](https://nixos.org/guides/nix-pills/
 | Параметр      | По умолчанию                                   | Описание                                                                              |
 | ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `format`      | `'via [$symbol$state( \($name\))]($style) '` | Формат модуля.                                                        |
-| `symbol`      | `'❄️ '`                                        | A format string representing the symbol of nix-shell.                 |
+| `symbol`      | `'❄️  '`                                       | A format string representing the symbol of nix-shell.                 |
 | `style`       | `'bold blue'`                                  | Стиль модуля.                                                         |
 | `impure_msg`  | `'impure'`                                     | A format string shown when the shell is impure.                       |
 | `pure_msg`    | `'pure'`                                       | A format string shown when the shell is pure.                         |
@@ -3272,17 +3509,17 @@ Additionally, the module will be hidden by default if the directory contains a `
 
 ### Опции
 
-| Параметр            | По умолчанию                                  | Описание                                                                                                                                              |
-| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`          | Формат модуля.                                                                                                                        |
-| `version_format`    | `'v${raw}'`                                   | The version format. Available vars are `raw`, `major`, `minor`, & `patch`                                         |
-| `symbol`            | `' '`                                        | A format string representing the symbol of Node.js.                                                                   |
-| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`    | Which extensions should trigger this module.                                                                                          |
-| `detect_files`      | `['package.json', '.node-version', '.nvmrc']` | Which filenames should trigger this module.                                                                                           |
-| `detect_folders`    | `['node_modules']`                            | Which folders should trigger this module.                                                                                             |
-| `style`             | `'bold green'`                                | Стиль модуля.                                                                                                                         |
-| `disabled`          | `false`                                       | Отключает модуль `nodejs`.                                                                                                            |
-| `not_capable_style` | `'bold red'`                                  | The style for the module when an engines property in package.json does not match the Node.js version. |
+| Параметр            | По умолчанию                                                                                                                        | Описание                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`                                                                                                | Формат модуля.                                                                                                                        |
+| `version_format`    | `'v${raw}'`                                                                                                                         | The version format. Available vars are `raw`, `major`, `minor`, & `patch`                                         |
+| `symbol`            | `' '`                                                                                                                              | A format string representing the symbol of Node.js.                                                                   |
+| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`                                                                                          | Which extensions should trigger this module.                                                                                          |
+| `detect_files`      | `['package.json', '.node-version', '.nvmrc', '!bunfig.toml', '!bun.lock', '!bun.lockb', '!deno.json', '!deno.jsonc', '!deno.lock']` | Which filenames should trigger this module.                                                                                           |
+| `detect_folders`    | `['node_modules']`                                                                                                                  | Which folders should trigger this module.                                                                                             |
+| `style`             | `'bold green'`                                                                                                                      | Стиль модуля.                                                                                                                         |
+| `disabled`          | `false`                                                                                                                             | Отключает модуль `nodejs`.                                                                                                            |
+| `not_capable_style` | `'bold red'`                                                                                                                        | The style for the module when an engines property in package.json does not match the Node.js version. |
 
 ### Переменные
 
@@ -3436,7 +3673,7 @@ to fetch the current project in use.
 | Параметр   | По умолчанию                                    | Описание                                                                       |
 | ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`   | `'on [$symbol$cloud(\($project\))]($style) '` | Формат модуля.                                                 |
-| `symbol`   | `'☁️ '`                                         | The symbol used before displaying the current OpenStack cloud. |
+| `symbol`   | `'☁️  '`                                        | The symbol used before displaying the current OpenStack cloud. |
 | `style`    | `'bold yellow'`                                 | Стиль модуля.                                                  |
 | `disabled` | `false`                                         | Disables the `openstack` module.                               |
 
@@ -3583,7 +3820,8 @@ Arch = "Arch is the best! "
 
 ## Версия пакета
 
-Модуль `package` отображается, когда текущий каталог является репозиторием для пакета и показывает его текущую версию. The module currently supports `npm`, `nimble`, `cargo`, `poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml` and `dart` packages.
+Модуль `package` отображается, когда текущий каталог является репозиторием для пакета и показывает его текущую версию. The module currently supports `npm`, `nimble`, `cargo`,
+`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml`, `dart` and `zig` packages.
 
 - [**npm**](https://docs.npmjs.com/cli/commands/npm) – The `npm` package version is extracted from the `package.json` present in the current directory
 - [**JSR**](https://jsr.io/) – The `jsr` package version is extracted from the `jsr.json`/`jsr.jsonc` or `deno.json`/`deno.jsonc` present in the current directory
@@ -3592,7 +3830,7 @@ Arch = "Arch is the best! "
 - [**Poetry**](https://python-poetry.org/) – The `poetry` package version is extracted from the `pyproject.toml` present in the current directory
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory
 - [**Composer**](https://getcomposer.org/) – The `composer` package version is extracted from the `composer.json` present in the current directory
-- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` present in the current directory
+- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` or `build.gradle.kts` present in the current directory
 - [**Julia**](https://docs.julialang.org/en/v1/stdlib/Pkg/) - The package version is extracted from the `Project.toml` present in the current directory
 - [**Mix**](https://hexdocs.pm/mix/) - The `mix` package version is extracted from the `mix.exs` present in the current directory
 - [**Helm**](https://helm.sh/docs/helm/helm_package/) - The `helm` chart version is extracted from the `Chart.yaml` present in the current directory
@@ -3604,6 +3842,7 @@ Arch = "Arch is the best! "
 - [**SBT**](https://scala-sbt.org) - The `sbt` package version is extracted from the `build.sbt` present in the current directory
 - [**Daml**](https://www.digitalasset.com/developers) - The `daml` package version is extracted from the `daml.yaml` present in the current directory
 - [**Dart**](https://pub.dev/) - The `dart` package version is extracted from the `pubspec.yaml` present in the current directory
+- [**Zig**](https://ziglang.org) - The `zig` package version is extracted from the `build.zig.zon` present in the current directory
 
 > ⚠ Показана версия пакета, исходный код которого находится в текущем каталоге, а не в менеджере пакетов.
 
@@ -3743,9 +3982,9 @@ The `pixi` module shows the installed [pixi](https://pixi.sh) version as well as
 
 > [!TIP] This does not suppress pixi's own prompt modifier, you may want to run `pixi config set shell.change-ps1 false`.
 
-### Опции
+### Параметр
 
-| Параметр                   | По умолчанию                                              | Описание                                                                                                                       |
+| Опции                      | По умолчанию                                              | Описание                                                                                                                       |
 | -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `format`                   | `'via [$symbol($version )(\($environment\) )]($style)'` | Формат модуля.                                                                                                 |
 | `version_format`           | `'v${raw}'`                                               | The version format. Available vars are `raw`, `major`, `minor`, & `patch`. |
@@ -3754,7 +3993,7 @@ The `pixi` module shows the installed [pixi](https://pixi.sh) version as well as
 | `show_default_environment` | `true`                                                    | Whether to indicate that the `default` environment of your project is activated.                               |
 | `pixi_binary`              | `['pixi']`                                                | Configures the pixi binary that Starship should execute when getting the version.                              |
 | `detect_extensions`        | `[]`                                                      | Which extensions should trigger this module.                                                                   |
-| `detect_files`             | `['pixi.toml']`                                           | Which filenames should trigger this module.                                                                    |
+| `detect_files`             | `['pixi.toml', 'pixi.lock']`                              | Which filenames should trigger this module.                                                                    |
 | `detect_folders`           | `[]`                                                      | Which folders should trigger this module.                                                                      |
 | `disabled`                 | `false`                                                   | Disables the `pixi` module.                                                                                    |
 
@@ -3789,9 +4028,9 @@ By default the module will be shown if any of the following conditions are met:
 - The current directory contains either `Pulumi.yaml` or `Pulumi.yml`
 - A parent directory contains either `Pulumi.yaml` or `Pulumi.yml` unless `search_upwards` is set to `false`
 
-### Опции
+### Параметр
 
-| Параметр         | По умолчанию                                 | Описание                                                                                                      |
+| Опции            | По умолчанию                                 | Описание                                                                                                      |
 | ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`         | `'via [$symbol($username@)$stack]($style) '` | The format string for the module.                                                             |
 | `version_format` | `'v${raw}'`                                  | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -3814,7 +4053,7 @@ By default the module will be shown if any of the following conditions are met:
 
 ### Пример
 
-#### With Pulumi Version
+#### With Pulumi Version {#with-pulumi-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -3842,9 +4081,9 @@ By default the module will be shown if any of the following conditions are met:
 - Текущий каталог содержит файл `spago.lock`
 - The current directory contains a file with the `.purs` extension
 
-### Опции
+### Параметр
 
-| Параметр            | По умолчанию                                  | Описание                                                                                                      |
+| Опции               | По умолчанию                                  | Описание                                                                                                      |
 | ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'`          | Формат модуля.                                                                                |
 | `version_format`    | `'v${raw}'`                                   | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -3891,22 +4130,23 @@ By default, the module will be shown if any of the following conditions are met:
 - Текущий каталог содержит файл `tox.ini`
 - Текущий каталог содержит файл с расширением `.py`.
 - The current directory contains a file with the `.ipynb` extension.
-- Виртуальная среда в данный момент активирована
+- The `VIRTUAL_ENV` environment variable is set
 
-### Опции
+### Параметр
 
-| Параметр             | По умолчанию                                                                                                 | Описание                                                                                                      |
+| Опции                | По умолчанию                                                                                                 | Описание                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`             | `'via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)'`                                  | Формат модуля.                                                                                |
 | `version_format`     | `'v${raw}'`                                                                                                  | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`             | `'🐍 '`                                                                                                      | A format string representing the symbol of Python                                                             |
 | `style`              | `'yellow bold'`                                                                                              | Стиль модуля.                                                                                 |
 | `pyenv_version_name` | `false`                                                                                                      | Использовать pyenv для получения версии Python                                                                |
-| `pyenv_prefix`       | `'pyenv'`                                                                                                    | Prefix before pyenv version display, only used if pyenv is used                                               |
+| `pyenv_prefix`       | `'pyenv '`                                                                                                   | Prefix before pyenv version display, only used if pyenv is used                                               |
 | `python_binary`      | `['python', 'python3', 'python2']`                                                                           | Configures the python binaries that Starship should execute when getting the version.         |
 | `detect_extensions`  | `['py', 'ipynb']`                                                                                            | Which extensions should trigger this module                                                                   |
 | `detect_files`       | `['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', 'requirements.txt', 'setup.py', 'tox.ini']` | Which filenames should trigger this module                                                                    |
 | `detect_folders`     | `[]`                                                                                                         | Which folders should trigger this module                                                                      |
+| `detect_env_vars`    | `['VIRTUAL_ENV']`                                                                                            | Which environment variable(s) should trigger this module                                   |
 | `generic_venv_names` | `[]`                                                                                                         | Which venv names should be replaced with the parent directory name.                           |
 | `disabled`           | `false`                                                                                                      | Disables the `python` module.                                                                 |
 
@@ -3991,7 +4231,7 @@ By default, the module will be shown if any of the following conditions are met:
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'⨁ '`                               | A format string representing the symbol of Quarto                                                             |
 | `style`             | `'bold #75AADB'`                     | Стиль модуля.                                                                                 |
-| `detect_extensions` | `['.qmd']`                           | Which extensions should trigger this module.                                                  |
+| `detect_extensions` | `['qmd']`                            | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `['_quarto.yml']`                    | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                                     |
 | `disabled`          | `false`                              | Disables the `quarto` module.                                                                 |
@@ -4061,7 +4301,7 @@ By default the module will be shown if any of the following conditions are met:
 | Опции               | По умолчанию                                     | Описание                                                                                                      |
 | ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version-$vm_version )]($style)'` | The format string for the module.                                                             |
-| `version_format`    | `'v${raw}'`                                      | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `version_format`    | `'${raw}'`                                       | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'🦋 '`                                          | The symbol used before displaying the version of Raku                                                         |
 | `detect_extensions` | `['p6', 'pm6', 'pod6', 'raku', 'rakumod']`       | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `['META6.json']`                                 | Which filenames should trigger this module.                                                   |
@@ -4101,7 +4341,7 @@ By default the `red` module shows the currently installed version of [Red](https
 | `format`            | `'via [$symbol($version )]($style)'` | Формат модуля.                                                                                |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'🔺 '`                              | A format string representing the symbol of Red.                                               |
-| `detect_extensions` | `['red']`                            | Which extensions should trigger this module.                                                  |
+| `detect_extensions` | `['red', 'reds']`                    | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `[]`                                 | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                                     |
 | `style`             | `'red bold'`                         | Стиль модуля.                                                                                 |
@@ -4233,7 +4473,7 @@ By default the module will be shown if any of the following conditions are met:
 | `detect_files`      | `['.scalaenv', '.sbtenv', 'build.sbt']`  | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `['.metals']`                            | Which folders should trigger this module.                                                     |
 | `symbol`            | `'🆂 '`                                  | A format string representing the symbol of Scala.                                             |
-| `style`             | `'red dimmed'`                           | Стиль модуля.                                                                                 |
+| `style`             | `'red bold'`                             | Стиль модуля.                                                                                 |
 | `disabled`          | `false`                                  | Disables the `scala` module.                                                                  |
 
 ### Переменные
@@ -4253,6 +4493,79 @@ By default the module will be shown if any of the following conditions are met:
 
 [scala]
 symbol = '🌟 '
+```
+
+## Scaleway
+
+The `scaleway` module shows the current Scaleway configuration: active profile,
+organization, project, [zone](https://www.scaleway.com/en/docs/console/account/reference-content/regions-and-zones/), region and API URL.
+It follows the [scaleway SDK](https://github.com/scaleway/scaleway-sdk-go) config file resolution
+(`$SCW_CONFIG_PATH` then `$XDG_CONFIG_HOME/scw/config.{yaml,yml}`, then `$HOME/.config/scw/config.{yaml,yml}`),
+merging the active profile's settings over the root ones.
+
+The module will display when a Scaleway configuration is set (any of the
+following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
+`access_key`/`secret_key` in the config file), unless `force_display` is set to
+`true`:
+
+- `SCW_DEFAULT_ORGANIZATION_ID` environment variable
+- `SCW_DEFAULT_PROJECT_ID` environment variable
+- `SCW_DEFAULT_REGION` environment variable
+- `SCW_DEFAULT_ZONE` environment variable
+- `SCW_PROFILE` environment variable
+- `SCW_API_URL` environment variable
+- or a Scaleway config file containing any of these settings
+
+### Параметр
+
+| Опции                  | По умолчанию                                      | Описание                                                                    |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"` | Формат модуля.                                              |
+| `symbol`               | `'☁️  '`                                          | The symbol used before displaying the Scaleway information. |
+| `style`                | `'purple'`                                        | Стиль модуля.                                               |
+| `organization_aliases` |                                                   | Table of aliases for organization IDs.                      |
+| `project_aliases`      |                                                   | Table of aliases for project IDs.                           |
+| `region_aliases`       |                                                   | Table of aliases for regions.                               |
+| `zone_aliases`         |                                                   | Table of aliases for zones.                                 |
+| `api_url_aliases`      |                                                   | Table of aliases for API URLs.                              |
+| `force_display`        | `false`                                           | If `true` displays info even if no credentials are set.     |
+| `disabled`             | `true`                                            | Disables the `scaleway` module.                             |
+
+### Переменные
+
+| Переменная                   | Пример                     | Описание                                     |
+| ---------------------------- | -------------------------- | -------------------------------------------- |
+| профиль                      | `production`               | The active Scaleway profile                  |
+| organization                 | `11111111-1111-1111-...`   | The organization ID, or its alias if defined |
+| project                      | `11111111-1111-1111-...`   | The project ID, or its alias if defined      |
+| zone                         | `fr-par-1`                 | The default zone, or its alias if defined    |
+| регион                       | `fr-par`                   | The default region, or its alias if defined  |
+| api_url | `https://api.scaleway.com` | The API URL, or its alias if defined         |
+| symbol                       |                            | Отражает значение параметра `symbol`         |
+| style\*                      |                            | Отражает значение параметра `style`          |
+
+\*: Эта переменная может использоваться только в качестве части строки style
+
+### Пример
+
+```toml
+# ~/.config/starship.toml
+
+[scaleway]
+format = 'on [$symbol($profile )($project )(\[$zone\] )]($style) '
+style = 'violet bold'
+symbol = '☁️ '
+
+[scaleway.project_aliases]
+'11111111-1111-1111-1111-111111111111' = 'my-project'
+
+[scaleway.region_aliases]
+'fr-par' = '🇫🇷'
+'nl-ams' = '🇳🇱'
+
+[scaleway.zone_aliases]
+'fr-par-1' = '🗼'
+'nl-ams-1' = '🌷'
 ```
 
 ## Shell
@@ -4397,17 +4710,17 @@ The `solidity` module shows the currently installed version of [Solidity](https:
 
 ### Параметр
 
-| Опции               | По умолчанию                                                 | Описание                                                                                                      |
-| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                         | Формат модуля.                                                                                |
-| `version_format`    | `'v${major}.${minor}.${patch}'`                              | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'S '`                                                       | A format string representing the symbol of Solidity                                                           |
-| \`compiler          | ['solc'] | The default compiler for Solidity.                                                            |
-| `detect_extensions` | `['sol']`                                                    | Which extensions should trigger this module.                                                  |
-| `detect_files`      | `[]`                                                         | Which filenames should trigger this module.                                                   |
-| `detect_folders`    | `[]`                                                         | Which folders should trigger this module.                                                     |
-| `style`             | `'bold blue'`                                                | Стиль модуля.                                                                                 |
-| `disabled`          | `false`                                                      | Disables this module.                                                                         |
+| Опции               | По умолчанию                        | Описание                                                                                                      |
+| ------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version)]($style)'` | Формат модуля.                                                                                |
+| `version_format`    | `'v${major}.${minor}.${patch}'`     | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `symbol`            | `'S '`                              | A format string representing the symbol of Solidity                                                           |
+| `compiler`          | `['solc']`                          | The default compiler for Solidity.                                                            |
+| `detect_extensions` | `['sol']`                           | Which extensions should trigger this module.                                                  |
+| `detect_files`      | `[]`                                | Which filenames should trigger this module.                                                   |
+| `detect_folders`    | `[]`                                | Which folders should trigger this module.                                                     |
+| `style`             | `'bold blue'`                       | Стиль модуля.                                                                                 |
+| `disabled`          | `false`                             | Disables this module.                                                                         |
 
 ### Переменные
 
@@ -4436,7 +4749,7 @@ The `spack` module shows the current [Spack](https://spack.readthedocs.io/en/lat
 | Опции               | По умолчанию                           | Описание                                                                                                                                                                                           |
 | ------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `truncation_length` | `1`                                    | The number of directories the environment path should be truncated to. `0` означает без усечения. Также смотрите модуль [`directory`](#directory). |
-| `symbol`            | `'🅢  '`                               | Символ перед названием окружения.                                                                                                                                                  |
+| `symbol`            | `'🅢 '`                                | Символ перед названием окружения.                                                                                                                                                  |
 | `style`             | `'bold blue'`                          | Стиль модуля.                                                                                                                                                                      |
 | `format`            | `'via [$symbol$environment]($style) '` | Формат модуля.                                                                                                                                                                     |
 | `disabled`          | `false`                                | Disables the `spack` module.                                                                                                                                                       |
@@ -4532,13 +4845,14 @@ The module will only be shown if credentials are cached.
 
 ### Параметр
 
-| Опции           | По умолчанию             | Описание                                                                |
-| --------------- | ------------------------ | ----------------------------------------------------------------------- |
-| `format`        | `'[as $symbol]($style)'` | The format of the module                                                |
-| `symbol`        | `'🧙 '`                  | The symbol displayed when credentials are cached                        |
-| `style`         | `'bold blue'`            | Стиль модуля.                                           |
-| `allow_windows` | `false`                  | Since windows has no default sudo, default is disabled. |
-| `disabled`      | `true`                   | Disables the `sudo` module.                             |
+| Опции              | По умолчанию             | Описание                                                                                    |
+| ------------------ | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `format`           | `'[as $symbol]($style)'` | The format of the module                                                                    |
+| `symbol`           | `'🧙 '`                  | The symbol displayed when credentials are cached                                            |
+| `style`            | `'bold blue'`            | Стиль модуля.                                                               |
+| `allow_windows`    | `false`                  | Since windows has no default sudo, default is disabled.                     |
+| `disabled`         | `true`                   | Disables the `sudo` module.                                                 |
+| `use_legacy_check` | `false`                  | Uses the legacy sudo check for compatibility with older versions of `sudo`. |
 
 ### Переменные
 
@@ -4620,7 +4934,7 @@ It supports both Hashicorp Terraform and OpenTofu for version detection.
 By default the module will be shown if any of the following conditions are met:
 
 - Текущий каталог содержит папку `.terraform`
-- Current directory contains a file with the `.tf`, `.tfplan` or `.tfstate` extensions
+- Current directory contains a file with the `.tf`, `.tofu`, `.tfplan` or `.tfstate` extensions
 
 ### Параметр
 
@@ -4628,8 +4942,8 @@ By default the module will be shown if any of the following conditions are met:
 | ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol$workspace]($style) '`                    | The format string for the module.                                                             |
 | `version_format`    | `'v${raw}'`                                             | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'💠'`                                                  | A format string shown before the terraform workspace.                                         |
-| `detect_extensions` | `['tf', 'tfplan', 'tfstate']`                           | Which extensions should trigger this module.                                                  |
+| `symbol`            | `'💠 '`                                                 | A format string shown before the terraform workspace.                                         |
+| `detect_extensions` | `['tf', 'tofu', 'tfplan', 'tfstate']`                   | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `[]`                                                    | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `['.terraform']`                                        | Which folders should trigger this module.                                                     |
 | `style`             | `'bold 105'`                                            | Стиль модуля.                                                                                 |
@@ -4649,7 +4963,7 @@ By default the module will be shown if any of the following conditions are met:
 
 ### Пример
 
-#### With Terraform Version
+#### With Terraform Version {#with-terraform-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -4742,7 +5056,7 @@ By default, the module will be shown if any of the following conditions are met:
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'t '`                               | A format string representing the symbol of Typst                                                              |
 | `style`             | `'bold #0093A7'`                     | Стиль модуля.                                                                                 |
-| `detect_extensions` | `['.typ']`                           | Which extensions should trigger this module.                                                  |
+| `detect_extensions` | `['typ']`                            | Which extensions should trigger this module.                                                  |
 | `detect_files`      | `['template.typ']`                   | Which filenames should trigger this module.                                                   |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                                     |
 | `disabled`          | `false`                              | Disables the `typst` module.                                                                  |
@@ -4890,14 +5204,15 @@ format = 'via [V $version](blue bold) '
 The `vcs` module displays the current active Version Control System (VCS).
 The module will be shown only if a configured VCS is currently in use.
 
-### Параметр
+### Опции
 
-| Опции            | По умолчанию                                                | Описание                                                              |
+| Параметр         | По умолчанию                                                | Описание                                                              |
 | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `order`          | `["git", "hg", "pijul", "fossil"]`                          | The order in which to search VCSes.                   |
+| `order`          | `["git", "jj", "hg", "pijul", "fossil"]`                    | The order in which to search VCSes.                   |
 | `fossil_modules` | `"$fossil_branch$fossil_metrics"`                           | Modules to show when a Fossil repository is found.    |
 | `git_modules`    | `"$git_branch$git_commit$git_state$git_metrics$git_status"` | Modules to show when a Git repository is found.       |
 | `hg_modules`     | `"$hg_branch$hg_state"`                                     | Modules to show when a Mercurial repository is found. |
+| `jj_modules`     | `"$jj_bookmark$jj_change$jj_metrics$jj_status"`             | Modules to show when a Jujutsu repository is found.   |
 | `pijul_modules`  | `"$pijul_channel"`                                          | Modules to show when a Pijul repository is found.     |
 | `disabled`       | `false`                                                     | Disables the `vcs` module.                            |
 
@@ -4928,9 +5243,9 @@ format = ' transcending [$output]($style)'
 The `vcsh` module displays the current active [VCSH](https://github.com/RichiH/vcsh) repository.
 The module will be shown only if a repository is currently in use.
 
-### Параметр
+### Опции
 
-| Опции      | По умолчанию                     | Описание                                                               |
+| Параметр   | По умолчанию                     | Описание                                                               |
 | ---------- | -------------------------------- | ---------------------------------------------------------------------- |
 | `symbol`   | `''`                             | The symbol used before displaying the repository name. |
 | `style`    | `'bold yellow'`                  | Стиль модуля.                                          |
@@ -4962,13 +5277,13 @@ The `xmake` module shows the currently installed version of [XMake](https://xmak
 
 - Текущий каталог содержит файл `xmake.lua`
 
-### Параметр
+### Опции
 
-| Опции               | По умолчанию                         | Описание                                                                                                      |
+| Параметр            | По умолчанию                         | Описание                                                                                                      |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Формат модуля.                                                                                |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'△ '`                               | The symbol used before the version of cmake.                                                  |
+| `symbol`            | `'△ '`                               | The symbol used before the version of xmake.                                                  |
 | `detect_extensions` | `[]`                                 | Which extensions should trigger this module                                                                   |
 | `detect_files`      | `['xmake.lua']`                      | Which filenames should trigger this module                                                                    |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module                                                                      |
@@ -4992,9 +5307,9 @@ By default the `zig` module shows the currently installed version of [Zig](https
 
 - The current directory contains a `.zig` file
 
-### Параметр
+### Опции
 
-| Опции               | По умолчанию                         | Описание                                                                                                      |
+| Параметр            | По умолчанию                         | Описание                                                                                                      |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Формат модуля.                                                                                |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -5046,22 +5361,27 @@ These modules will be shown if any of the following conditions are met:
 
 > [!WARNING] If `unsafe_no_escape` is enabled or prior to starship v1.20 command output is printed unescaped to the prompt.
 >
-> Whatever output the command generates is printed unmodified in the prompt. This means if the output contains shell-specific interpretable sequences, they could be interpreted on display.
+> By default (`unsafe_no_escape = false`), Starship escapes shell-interpretable characters in command output and shows
+> its terminal control characters as text, such as `^[` for an escape, keeping only line breaks, tabs, SGR styling
+> sequences (`\e[...m`) and `http(s)` hyperlinks (`\e]8;;https://...\e\\`) as they are.
+>
+> When `unsafe_no_escape` is enabled, whatever output the command generates is printed unmodified in the prompt. This means if the output
+> contains shell-specific interpretable sequences or terminal control sequences, they could be interpreted on display.
 > Depending on the shell, this can mean that e.g. strings enclosed by backticks are executed by the shell.
 > Such sequences are usually shell specific, e.g. you can write a command module that writes bash sequences, e.g. `\h`, but this module will not work in a fish or zsh shell.
 >
 > Format strings can also contain shell specific prompt sequences, e.g. [Bash](https://www.gnu.org/software/bash/manual/html_node/Controlling-the-Prompt.html), [Zsh](https://zsh.sourceforge.io/Doc/Release/Prompt-Expansion.html).
 
-### Параметр
+### Опции
 
-| Опции               | По умолчанию                    | Описание                                                                                                                                                                                                                                                                                                                                                         |
+| Параметр            | По умолчанию                    | Описание                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `command`           | `''`                            | The command whose output should be printed. The command will be passed on stdin to the shell.                                                                                                                                                                                                                                    |
 | `when`              | `false`                         | Either a boolean value (`true` or `false`, without quotes) or a string shell command used as a condition to show the module. In case of a string, the module will be shown if the `shell` returns a `0` status code from executing it.                                                                        |
 | `require_repo`      | `false`                         | If `true`, the module will only be shown in paths containing a (git) repository. This option alone is not sufficient display condition in absence of other options.                                                                                                                                           |
 | `shell`             |                                 | [См. ниже](#custom-command-shell)                                                                                                                                                                                                                                                                                                                |
-| `описание`          | `'<custom module>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                                                                     |
-| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell.                                                                                                                                                                                                                                                    |
+| `описание`          | `'<custom config>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                                                                     |
+| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell, and keeps its terminal control characters.                                                                                                                                                                                                         |
 | `detect_files`      | `[]`                            | The files that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                            |
 | `detect_folders`    | `[]`                            | The directories that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                      |
 | `detect_extensions` | `[]`                            | The extensions that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                       |
@@ -5083,7 +5403,7 @@ These modules will be shown if any of the following conditions are met:
 
 \*: Эта переменная может использоваться только в качестве части строки style
 
-#### Пользовательские команды shell
+#### Custom command shell {#custom-command-shell}
 
 `shell` accepts a non-empty list of strings, where:
 
