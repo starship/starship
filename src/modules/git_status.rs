@@ -45,7 +45,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         if git_status.is_empty() {
             return None;
         }
-        module.set_segments(Segment::from_text(None, git_status));
+        module.set_segments(Segment::verbatim(None, git_status));
         return Some(module);
     }
 
@@ -833,10 +833,11 @@ fn git_status_wsl(context: &Context, conf: &GitStatusConfig) -> Option<String> {
     }
 
     // Get foreign starship to use WSL config
+    // and to escape for this shell, which takes its output verbatim
     // https://devblogs.microsoft.com/commandline/share-environment-vars-between-wsl-and-windows/
     let wslenv = env::var("WSLENV").map_or_else(
-        |_| "STARSHIP_CONFIG/wp".to_string(),
-        |e| e + ":STARSHIP_CONFIG/wp",
+        |_| "STARSHIP_CONFIG/wp:STARSHIP_SHELL/w".to_string(),
+        |e| e + ":STARSHIP_CONFIG/wp:STARSHIP_SHELL/w",
     );
 
     let exe = create_command(starship_exe)

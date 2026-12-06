@@ -795,7 +795,7 @@ mod tests {
             })
             .shell(Shell::Bash)
             .collect();
-        let expected = Some("\\`to_be_escaped\\`".to_string());
+        let expected = Some("\\\\`to_be_escaped\\\\`".to_string());
         assert_eq!(expected, actual);
 
         dir.close()
