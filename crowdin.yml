@@ -1,4 +1,7 @@
-pull_request_title: 'docs(i18n): new Crowdin updates'
+project_id_env: CROWDIN_PROJECT_ID
+api_token_env: CROWDIN_PERSONAL_TOKEN
+preserve_hierarchy: true
+
 files:
   - source: /docs/**/*.md
     ignore:
