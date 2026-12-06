@@ -1,7 +1,6 @@
 # 预设
 
-这里有一系列社区提供的 Starship 预设。
-这里有一系列社区提供的 Starship 预设。 如果您想分享一套配置，请 [提交 PR](https://github.com/starship/starship/edit/main/docs/presets/README.md) 来更新此文件！ 😊 😊
+这里有一系列社区提供的 Starship 预设。这里有一系列社区提供的 Starship 预设。 如果您想分享一套配置，请 [提交 PR](https://github.com/starship/starship/edit/main/docs/presets/README.md) 来更新此文件！ 😊 😊
 
 单击图像以获取使用预设的详细方法。
 
@@ -27,13 +26,13 @@ This preset changes the symbols for several modules so that no Nerd Font symbols
 
 ## [纯文本符号](./plain-text.md)
 
-此预设将所有组件的符号改为纯文本。 适合没有 Unicode 的环境。
+此预设将所有组件的符号改为纯文本。适合没有 Unicode 的环境。
 
 [![Screenshot of Plain Text Symbols preset](/presets/img/plain-text-symbols.png "Click to view Plain Text Symbols preset")](./plain-text)
 
 ## [No Runtime Versions](./no-runtimes.md)
 
-此预设隐藏语言运行时版本。 如果你在容器或虚拟环境中使用，这个适合你！ 如果你在容器或虚拟环境中使用，这个适合你！
+此预设隐藏语言运行时版本。 如果你在容器或虚拟环境中使用，这个适合你！如果你在容器或虚拟环境中使用，这个适合你！
 
 [![Screenshot of Hide Runtime Versions preset](/presets/img/no-runtime-versions.png "Click to view No Runtime Versions preset")](./no-runtimes)
 
@@ -51,8 +50,7 @@ This preset does not show icons if the toolset is not found.
 
 ## [Pastel Powerline](./pastel-powerline.md)
 
-此预设的灵感来自于 [M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json)。 它同时也演示了 Starship 的路径替换功能。
-它同时也演示了 Starship 的路径替换功能。
+此预设的灵感来自于 [M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json)。 它同时也演示了 Starship 的路径替换功能。它同时也演示了 Starship 的路径替换功能。
 
 [![Screenshot of Pastel Powerline preset](/presets/img/pastel-powerline.png "Click to view Pure Prompt preset")](./pastel-powerline)
 

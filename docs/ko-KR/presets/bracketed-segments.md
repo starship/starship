@@ -2,7 +2,7 @@
 
 # Bracketed Segments Preset
 
-This preset changes the format of all the built-in modules to show their segment in brackets instead of using the default Starship wording ("via", "on", etc.).
+이 프리셋은 모든 내장 모듈의 형식을 변경하여, 기본 Starship 문구("via", "on" 등) 대신 대괄호 안에 해당 세그먼트를 표시하도록 합니다.
 
 ![Screenshot of Bracketed Segments preset](/presets/img/bracketed-segments.png)
 

@@ -1,7 +1,6 @@
 # 預設樣式
 
-這裡蒐集了社群提交的 Starship 預設樣式。
-這裡蒐集了社群提交的 Starship 預設樣式。 如果你也想要分享你的樣式，請[提交一個 PR](https://github.com/starship/starship/edit/main/docs/presets/README.md) 來更新這個檔案！ 😊 😊
+這裡蒐集了社群提交的 Starship 預設樣式。這裡蒐集了社群提交的 Starship 預設樣式。 如果你也想要分享你的樣式，請[提交一個 PR](https://github.com/starship/starship/edit/main/docs/presets/README.md) 來更新這個檔案！ 😊 😊
 
 To get details on how to use a preset, simply click on the image.
 
@@ -33,7 +32,7 @@ This preset changes the symbols for each module into plain text. Great if you do
 
 ## [No Runtime Versions](./no-runtimes.md)
 
-這個預設樣式隱藏了各個語言的執行環境版本。 如果你在容器或者虛擬環境中工作，那麼這個樣式是為你設計的！
+這個預設樣式隱藏了各個語言的執行環境版本。如果你在容器或者虛擬環境中工作，那麼這個樣式是為你設計的！
 
 [![隱藏運行版本預設樣式的截圖](/presets/img/no-runtime-versions.png "Click to view No Runtime Versions preset")](./no-runtimes)
 

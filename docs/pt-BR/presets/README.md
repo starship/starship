@@ -1,4 +1,4 @@
-# Personalizações
+# Predefinições
 
 Aqui tem uma coleção de personalizações desenvolvidas pela comunidade para usar com Starship.
 Se você tem uma personalização para compartilhar, por favor, [envie uma PR](https://github.com/starship/starship/edit/main/docs/presets/README.md) atualizando este arquivo! 😊
@@ -76,6 +76,6 @@ This is a pseudo minimalist preset inspired by the [geometry](https://github.com
 
 ## [Catppuccin Powerline](./catppuccin-powerline.md)
 
-This preset is a minimally modified version of [Gruvbox Rainbow](./gruvbox-rainbow.md) using the [Catppuccin](https://github.com/catppuccin/catppuccin) theme palette.
+Esta predefinição é uma versão minimamente modificada de [Gruvbox Rainbow](./gruvbox-rainbow.md) usando a paleta do tema [Catppuccin](https://github.com/catppuccin/catppuccin).
 
 [![Screenshot of Catppuccin Powerline preset](/presets/img/catppuccin-powerline.png "Click to view Catppuccin Powerline preset")](./catppuccin-powerline)

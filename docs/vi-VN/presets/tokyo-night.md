@@ -1,4 +1,4 @@
-[Return to Presets](./#tokyo-night)
+[Trở lại Mẫu thiết lập](./#tokyo-night)
 
 # Tokyo Night Preset
 

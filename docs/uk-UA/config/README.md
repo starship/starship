@@ -130,7 +130,7 @@ line2
 """
 ```
 
-### Формат рядків {#format-strings}
+### Format Strings {#format-strings}
 
 Формат рядків це формат, з яким модуль виводить всі змінні.
 У більшості модулів є запис з назвою `format`, який налаштовує формат виводу модуля.
@@ -162,7 +162,7 @@ line2
 - `'[⌘ $version](bold green)'` – виведе символ `⌘` разом з вмістом змінної  `version` жирним шрифтом підсвіченим зеленим.
 - `'[a [b](red) c](green)'` – виведе `a b c`, де `b` – червона, а `a` та `c` – зелені.
 
-#### Рядки стилів {#style-strings}
+#### Style Strings {#style-strings}
 
 Більшість модулів в starship дозволяють вам налаштовувати стилі їх виводу. Це робиться за допомогою запису (зазвичай `style`), який є рядком, що вказує на конфігурацію. Ось деякі приклади стилів поряд з тим, що вони роблять. За деталями щодо повного синтаксису зверніться до [Довідника з розширеного налаштування](../advanced-config/).
 
@@ -245,14 +245,14 @@ blue = '21'
 mustard = '#af8700'
 ```
 
-### Стандартний формат командного рядка {#default-prompt-format}
+### Default Prompt Format {#default-prompt-format}
 
 Стандартне значення змінної `format` використовується для визначення вигляду командного рядка, якщо  вона пуста або змінна  `format` відсутня. Стандартне значення є таким, як зазначено нижче:
 
 ```toml
 format = '$all'
 
-# Є еквівалентом до
+# Which is equivalent to
 format = """
 $username\
 $hostname\
@@ -338,6 +338,7 @@ $aws\
 $gcloud\
 $openstack\
 $azure\
+$scaleway\
 $direnv\
 $env_var\
 $mise\
@@ -370,10 +371,14 @@ format = '$all$directory$character'
 Модуль `aws` показує поточний регіон AWS і профіль, а також час, що залишився до кінця сесії при використанні тимчасових облікових даних.
 Для виводу модуль використовує змінні `AWS_REGION`, `AWS_DEFAULT_REGION` і `AWS_PROFILE` та файли `~/.aws/config` і `~/.aws/credentials`, коли треба.
 
-Модуль показуватиме профіль якщо облікові дані знаходяться в `~/.aws/credentials`  або коли `credential_process`, `sso_start_url`, чи `sso_session` визначені в `~/.aws/config`. Крім того, достатньо буде визначити будь-яку змінну `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` або `AWS_SESSION_TOKEN`.
+Модуль показуватиме профіль якщо облікові дані знаходяться в `~/.aws/credentials`  або коли `credential_process`, `sso_start_url`, чи `sso_session` визначені в `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice, as will the `AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` env var set by a credential server.
 Якщо для параметра `force_display` встановлено значення `true`, уся доступна інформація буде показуватись, навіть якщо не буде виявлено жодних облікових даних відповідно до наведених вище умов.
 
-Під час використання [aws-vault](https://github.com/99designs/aws-vault) профіль зчитується зі змінної `AWS_VAULT`, а дата закінчення терміну дії облікових даних зчитується зі змінної `AWS_SESSION_EXPIRATION`.
+When using [aws-vault](https://github.com/99designs/aws-vault) the profile
+is read from the `AWS_VAULT` env var and the credentials expiration date
+is read from the `AWS_CREDENTIAL_EXPIRATION` or `AWS_SESSION_EXPIRATION` env var.
+With `aws-vault exec --server` the profile is still read from `AWS_VAULT`,
+and the module is displayed while the credential server is in use.
 
 Під час використання [awsu](https://github.com/kreuzwerker/awsu) профіль читається зі змінної `AWSU_PROFILE`.
 
@@ -388,7 +393,7 @@ format = '$all$directory$character'
 | Параметр            | Стандартно                                                            | Опис                                                                                                                                 |
 | ------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `format`            | `'on [$symbol($profile )(\($region\) )(\[$duration\] )]($style)'` | Формат модуля.                                                                                                       |
-| `symbol`            | `'☁️ '`                                                               | Символ, який використовується під час показу перед поточним профілем AWS.                                            |
+| `symbol`            | `'☁️  '`                                                              | Символ, який використовується під час показу перед поточним профілем AWS.                                            |
 | `region_aliases`    | `{}`                                                                  | Таблиця псевдонімів регіону для показу на додачу до назви AWS.                                                       |
 | `profile_aliases`   | `{}`                                                                  | Таблиця псевдонімів профілю для показу на додачу до назви AWS.                                                       |
 | `style`             | `'bold yellow'`                                                       | Стиль модуля.                                                                                                        |
@@ -513,16 +518,17 @@ very-long-subscription-name = 'vlsn'
 
 ### Параметри
 
-| Параметр             | Стандартно                        | Опис                                                 |
-| -------------------- | --------------------------------- | ---------------------------------------------------- |
-| `full_symbol`        | `'󰁹 '`                           | Символ, повного заряду батареї.      |
-| `charging_symbol`    | `'󰂄 '`                           | Символ процесу заряджання.           |
-| `discharging_symbol` | `'󰂃 '`                           | Символ, коли батарея розряджається.  |
-| `unknown_symbol`     | `'󰂑 '`                           | Символ, коли стан батареї невідомий. |
-| `empty_symbol`       | `'󰂎 '`                           | Символ повністю розрядженої батареї. |
-| `format`             | `'[$symbol$percentage]($style) '` | Формат модуля.                       |
-| `display`            | [link](#battery-display)          | Граничні значення і стиль модуля.    |
-| `disabled`           | `false`                           | Вимикає модуль `battery`.            |
+| Параметр             | Стандартно                        | Опис                                                      |
+| -------------------- | --------------------------------- | --------------------------------------------------------- |
+| `full_symbol`        | `'󰁹 '`                           | Символ, повного заряду батареї.           |
+| `charging_symbol`    | `'󰂄 '`                           | Символ процесу заряджання.                |
+| `discharging_symbol` | `'󰂃 '`                           | Символ, коли батарея розряджається.       |
+| `unknown_symbol`     | `'󰂑 '`                           | Символ, коли стан батареї невідомий.      |
+| `empty_symbol`       | `'󰂎 '`                           | Символ повністю розрядженої батареї.      |
+| `paused_symbol`      | `'󱞜 '`                           | The symbol shown when charging is paused. |
+| `format`             | `'[$symbol$percentage]($style) '` | Формат модуля.                            |
+| `display`            | [link](#battery-display)          | Граничні значення і стиль модуля.         |
+| `disabled`           | `false`                           | Вимикає модуль `battery`.                 |
 
 ### Приклад
 
@@ -535,7 +541,7 @@ charging_symbol = '⚡️ '
 discharging_symbol = '💀 '
 ```
 
-### Показ модуля Battery {#battery-display}
+### Battery Display {#battery-display}
 
 Параметр конфігурації `display` використовується для визначення, коли має показуватись індикатор заряду батареї (threshold), який символ використовуватиметься (symbol) і як він виглядає (style).
 Якщо параметр `display` не встановлено. Стандартне значення є таким, як зазначено нижче:
@@ -783,7 +789,7 @@ format = 'via [$name $version]($style)'
 
 ### Приклади
 
-#### З власним значком помилки {#with-custom-error-shape}
+#### With custom error shape {#with-custom-error-shape}
 
 ```toml
 # ~/.config/starship.toml
@@ -1146,7 +1152,7 @@ format = 'via [🔰 $version](bold red) '
 format = 'via [🦕 $version](green bold) '
 ```
 
-## Directory
+## Directory {#directory}
 
 Модуль `directory` показує шлях до поточної теки, урізаючи його до трьох останніх батьківських тек. Шлях до теки також буде скорочений до кореня git-репозиторію, в якому ви перебуваєте.
 
@@ -1168,7 +1174,7 @@ format = 'via [🦕 $version](green bold) '
 | `truncation_symbol`      | `''`                                                                                                                         | Символ на початку урізаних шляхів. напр: '…/'                                                                     |
 | `before_repo_root_style` |                                                                                                                              | Стиль частини  шляху, що передує кореню git-репозиторію. Стандартне значення дорівнює `style`.                    |
 | `repo_root_style`        |                                                                                                                              | Стиль кореня git-репозиторію. Стандартне значення дорівнює `style`.                                               |
-| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | Формат git-репозиторію, коли задані `before_repo_root_style` та `repo_root_style`.                                                |
+| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                                           |
 | `home_symbol`            | `'~'`                                                                                                                        | Символ, що позначає домашню теку.                                                                                                 |
 | `use_os_path_sep`        | `true`                                                                                                                       | Використовувати розділювач шляхів, що притаманній вашій OS, замість того, щоб завжди використовувати `/` (напр `\` у Windows) |
 
@@ -1260,7 +1266,7 @@ truncation_symbol = '…/'
 | ------------------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
 | `format`            | `'[$symbol$loaded/$allowed]($style) '` | Формат модуля.                                                      |
 | `symbol`            | `'direnv '`                            | Символ, що показується перед direnv context.                        |
-| `style`             | `'bold orange'`                        | Стиль модуля.                                                       |
+| `style`             | `'bold bright-yellow'`                 | Стиль модуля.                                                       |
 | `disabled`          | `true`                                 | Вимикає модуль `direnv`.                                            |
 | `detect_extensions` | `[]`                                   | Які розширення повинні запускати цей модуль.                        |
 | `detect_files`      | `['.envrc']`                           | Які імена файлів мають запускати цей модуль.                        |
@@ -1554,7 +1560,7 @@ default = 'unknown user'
 | `symbol`            | `' '`                               | Символ, який знаходиться перед версією erlang.                    |
 | `style`             | `'bold red'`                         | Стиль модуля.                                                     |
 | `detect_extensions` | `[]`                                 | Які розширення повинні запускати цей модуль.                      |
-| `detect_files`      | `['rebar.config', 'elang.mk']`       | Які імена файлів мають запускати цей модуль.                      |
+| `detect_files`      | `['rebar.config', 'erlang.mk']`      | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `[]`                                 | В яких теках цей модуль має запускатись.                          |
 | `disabled`          | `false`                              | Вимикає модуль `erlang`.                                          |
 
@@ -1595,7 +1601,7 @@ format = 'via [e $version](bold red) '
 | `detect_extensions` | `['fnl']`                            | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `[]`                                 | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `[]`                                 | В яких теках цей модуль має запускатись.                          |
-| `disabled`          | `false`                              | Вимикає модуль `fennel`.                                          |
+| `disabled`          | `true`                               | Вимикає модуль `fennel`.                                          |
 
 ### Змінні
 
@@ -1653,8 +1659,8 @@ AA -------------------------------------------- BB -----------------------------
 
 | Параметр            | Стандартно                                                                                                                  | Опис                                                                              |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `symbol`            | `' '`                                                                                                                      | Символ, який знаходиться перед версією Fortran.                   |
-| `format`            | `'via [$symbol($version )]($style)'`                                                                                        | Формат модуля.                                                    |
+| `symbol`            | `'🅵  '`                                                                                                                    | Символ, який знаходиться перед версією Fortran.                   |
+| `format`            | `'via [$symbol($version(-$name) )]($style)'`                                                                                | Формат модуля.                                                    |
 | `version_format`    | `'${raw}'`                                                                                                                  | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `style`             | `'bold purple'`                                                                                                             | Стиль модуля.                                                     |
 | `detect_extensions` | `['f', 'F', 'for', 'FOR', 'ftn', 'FTN', 'f77', 'F77', 'f90', 'F90', 'f95', 'F95','f03', 'F03', 'f08', 'F08', 'f18', 'F18']` | Які розширення повинні запускати цей модуль.                      |
@@ -1855,6 +1861,7 @@ very-long-project-name = 'vlpn'
 | `truncation_symbol`  | `'…'`                                             | Символ, що використовується для позначення назви гілки, яка була скорочена. Ви можете використовувати `''`, щоб нічого не показувати. |
 | `only_attached`      | `false`                                           | Показувати назву гілки тільки коли вона не у відʼєднаному від `HEAD` стані.                                                                           |
 | `ignore_branches`    | `[]`                                              | Перелік назв, які не треба показувати. Корисно для 'master' або 'main'.                                                               |
+| `ignore_remotes`     | `[]`                                              | A list of remotes to avoid displaying. Useful for 'origin' or fetch-only remotes.                                                     |
 | `ignore_bare_repo`   | `false`                                           | Не показувати, коли в голих репозиторіях.                                                                                                             |
 | `disabled`           | `false`                                           | Вимикає модуль `git_branch`.                                                                                                                          |
 
@@ -1880,6 +1887,7 @@ symbol = '🌱 '
 truncation_length = 4
 truncation_symbol = ''
 ignore_branches = ['master', 'main']
+ignore_remotes = ['origin', 'upstream']
 ```
 
 ## Git Commit
@@ -2135,6 +2143,7 @@ windows_starship = '/mnt/c/Users/username/scoop/apps/starship/current/starship.e
 | `symbol`            | `'⭐ '`                               | Формат рядка, що представляє символ Gleam.                        |
 | `detect_extensions` | `['gleam']`                          | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `['gleam.toml']`                     | Які імена файлів мають запускати цей модуль.                      |
+| `detect_folders`    | `[]`                                 | В яких теках цей модуль має запускатись.                          |
 | `style`             | `'bold #FFAFF3'`                     | Стиль модуля.                                                     |
 | `disabled`          | `false`                              | Вимикає модуль `gleam`.                                           |
 
@@ -2321,22 +2330,22 @@ format = 'via [🐂](yellow bold) '
 Модуль `haxe ` показує поточну встановлену версію [Haxe](https://haxe.org/).
 Типово, модуль показується, якщо виконується будь-яка з наступних умов:
 
-- Поточна тека містить файли `project.xml`, `Project.xml`, `application.xml`, `haxelib.json`, `hxformat.json` або `.haxerc`
+- The current directory contains a `haxelib.json`, `hxformat.json` or `.haxerc` file
 - Поточна тека містить теку `.haxelib` або `haxe_libraries`
 - Поточна тека містить файли `.hx` або `.hxml`
 
 ### Параметри
 
-| Параметр            | Стандартно                                                                                      | Опис                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                                                            | Формат модуля.                                                    |
-| `version_format`    | `'v${raw}'`                                                                                     | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
-| `detect_extensions` | `['hx', 'hxml']`                                                                                | Які розширення повинні запускати цей модуль.                      |
-| `detect_files`      | `['project.xml', 'Project.xml', 'application.xml', 'haxelib.json', 'hxformat.json', '.haxerc']` | Які імена файлів мають запускати цей модуль.                      |
-| `detect_folders`    | `['.haxelib', 'haxe_libraries']`                                                                | В яких теках цей модуль має запускатись.                          |
-| `symbol`            | `'⌘ '`                                                                                          | Формат рядка, що представляє символ Haxe.                         |
-| `style`             | `'bold fg:202'`                                                                                 | Стиль модуля.                                                     |
-| `disabled`          | `false`                                                                                         | Вимикає модуль `haxe`.                                            |
+| Параметр            | Стандартно                                     | Опис                                                                              |
+| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`           | Формат модуля.                                                    |
+| `version_format`    | `'v${raw}'`                                    | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
+| `detect_extensions` | `['hx', 'hxml']`                               | Які розширення повинні запускати цей модуль.                      |
+| `detect_files`      | `['haxelib.json', 'hxformat.json', '.haxerc']` | Які імена файлів мають запускати цей модуль.                      |
+| `detect_folders`    | `['.haxelib', 'haxe_libraries']`               | В яких теках цей модуль має запускатись.                          |
+| `symbol`            | `'⌘ '`                                         | Формат рядка, що представляє символ Haxe.                         |
+| `style`             | `'bold fg:202'`                                | Стиль модуля.                                                     |
+| `disabled`          | `false`                                        | Вимикає модуль `haxe`.                                            |
 
 ### Змінні
 
@@ -2471,7 +2480,7 @@ aliases = { "Max's MacBook Pro" = "home" }
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `format`            | `'via [${symbol}(${version} )]($style)'`                                                                              | Формат модуля.                                                    |
 | `version_format`    | `'v${raw}'`                                                                                                           | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
-| `detect_extensions` | `['java', 'class', 'gradle', 'jar', 'cljs', 'cljc']`                                                                  | Які розширення повинні запускати цей модуль.                      |
+| `detect_extensions` | `['java', 'class', 'jar', 'gradle', 'clj', 'cljc']`                                                                   | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `['pom.xml', 'build.gradle.kts', 'build.sbt', '.java-version', 'deps.edn', 'project.clj', 'build.boot', '.sdkmanrc']` | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `[]`                                                                                                                  | В яких теках цей модуль має запускатись.                          |
 | `symbol`            | `'☕ '`                                                                                                                | Формат рядка, що представляє символ Java                                          |
@@ -2495,6 +2504,233 @@ aliases = { "Max's MacBook Pro" = "home" }
 
 [java]
 symbol = '🌟 '
+```
+
+## JJ Bookmark
+
+The `jj_bookmark` module shows the [Jujutsu](https://docs.jj-vcs.dev/) bookmark when the current directory is in a Jujutsu repository.
+
+It looks at `@ | @-` to find bookmarks and will prioritize displaying those of `@` (after filtering has been applied).
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Параметри
+
+| Параметр            | Стандартно                                                                                | Опис                                                                                                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `"on [$symbol$bookmark(@$remote)$diverged( \\(+$overflow_count others\\))]($style) "` | Формат модуля.                                                                                                                                        |
+| `symbol`            | `" "`                                                                                    | The symbol used in the `$symbol` variable.                                                                                                            |
+| `style`             | `"bold purple"`                                                                           | Стиль модуля.                                                                                                                                         |
+| `truncation_length` | `2^16-1`                                                                                  | Truncates the bookmark's name and remote to `N` graphemes.                                                                                            |
+| `truncation_symbol` | `"…"`                                                                                     | Символ, що використовується для позначення назви гілки, яка була скорочена. Ви можете використовувати `''`, щоб нічого не показувати. |
+| `diverged_symbol`   | `"*"`                                                                                     | Symbol used in the `$diverged` variable in the local bookmark diverged from its remote.                                                               |
+| `ignore_names`      | `[]`                                                                                      | A list of bookmark names to avoid displaying. Useful for `'master'` or `'main'`.                                                      |
+| `ignore_remotes`    | `[]`                                                                                      | A list of bookmark remotes to avoid displaying. Useful for `'upstream'` or `'fork'`.                                                  |
+| `disabled`          | `false`                                                                                   | Disables the `jj_bookmark` module.                                                                                                                    |
+
+### Змінні
+
+| Змінна                                | Приклад  | Опис                                                                     |
+| ------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| bookmark                              | `main`   | The bookmark's name                                                      |
+| remote                                | `origin` | The bookmark's remote, if any                                            |
+| diverged\*                            | `*`      | Set when the bookmark is tracked and divergent from its remote           |
+| overflow_count\* | `3`      | How many other bookmarks were found (and not ignored) |
+| symbol                                |          | Віддзеркалює значення параметра `symbol`                                 |
+| style\*\*                             |          | Віддзеркалює значення параметра `style`                                  |
+
+- \*: These variables are only set if there is cause: a tracked and divergent bookmark / a non-zero overflow count
+- \*\*: Ця змінна може бути використана лише як частина стилю рядка
+
+### Приклад
+
+```toml
+# ~/.config/starship.toml
+
+[jj_bookmark]
+ignore_names = ["main", "master"]
+diverged_symbol = "⇕"
+```
+
+## JJ Change
+
+The `jj_change` module shows the current [Jujutsu](https://docs.jj-vcs.dev/) change and optionally the underlying commit when the current directory is in a Jujutsu repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Параметри
+
+| Параметр               | Стандартно   | Опис                                                                      |
+| ---------------------- | ------------ | ------------------------------------------------------------------------- |
+| `format`               | `"$change "` | Format string for the module                                              |
+| `prefix_style`         | `bold green` | Value of the `$prefix_style` variable in the format string                |
+| `suffix_style`         | `dimmed`     | Value of the `$suffix_style` variable in the format string                |
+| `change_offset_style`  | `bold`       | Value of the `$change_offset_style` variable in the format string         |
+| `change_hash_length`\* | `7`          | The length of the displayed change hash, when combining prefix and suffix |
+| `commit_hash_length`\* | `7`          | The length of the displayed commit hash, when combining prefix and suffix |
+| `disabled`             | `false`      | Disable the module                                                        |
+
+\*: The length of `$<id>_prefix` will be `max(<id>_prefix.len(), <id>_hash_length)`, to ensure the shortest unique
+prefix is always correctly displayed
+
+### Змінні
+
+| Змінна                                                          | Приклад | Опис                                                                                                                                                      |
+| --------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| change                                                          |         | The full styled change at once: `[$change_prefix]($prefix_style)[$change_suffix]($suffix_style)([/$change_offset]($change_offset_style))` |
+| change_prefix                              | `vpo`   | Current change hash shortest unique prefix                                                                                                                |
+| change_suffix                              | `vrqx`  | Current change hash, truncated to `change_hash_length` and after removing `change_prefix`                                                                 |
+| change_offset                              | `2`     | Offset of the current change, if it is divergent                                                                                                          |
+| commit                                                          |         | The full styled commit at once: `[$commit_prefix]($prefix_style)[$commit_suffix]($suffix_style)`                                          |
+| commit_prefix                              | `303`   | Current commit hash shortest unique prefix                                                                                                                |
+| commit_suffix                              | `63e4`  | Current commit hash, truncated to `commit_hash_length` and after removing `commit_prefix`                                                                 |
+| prefix_style\*                             |         | Mirrors the value of option `prefix_style`                                                                                                                |
+| suffix_style\*                             |         | Mirrors the value of option `suffix_style`                                                                                                                |
+| change_offset_style\* |         | Mirrors the value of option `change_offset_style`                                                                                                         |
+
+\*: Ця змінна може бути використана лише як частина стилю рядка
+
+### Приклад
+
+```toml
+# ~/.config/starship.toml
+
+[jj_change]
+format = "($change:$commit) "
+```
+
+## JJ Metrics
+
+The `jj_metrics` module shows the number of added and deleted lines in the current [Jujutsu](https://docs.jj-vcs.dev/) repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Параметри
+
+| Параметр             | Стандартно                                                   | Опис                                                         |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| `added_style`        | `'bold green'`                                               | Стиль для показу кількості доданих рядків.   |
+| `deleted_style`      | `'bold red'`                                                 | Стиль для показу кількості видалених рядків. |
+| `only_nonzero_diffs` | `true`                                                       | Показувати стан лише для змінених елементів. |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Формат модуля.                               |
+| `disabled`           | `false`                                                      | Disables the `jj_metrics` module.            |
+
+### Змінні
+
+| Змінна                               | Приклад | Опис                                            |
+| ------------------------------------ | ------- | ----------------------------------------------- |
+| added                                | `1`     | Поточна кількість доданих рядків                |
+| deleted                              | `2`     | Поточна кількість видалених рядків              |
+| added_style\*   |         | Віддзеркалює значення параметра `added_style`   |
+| deleted_style\* |         | Віддзеркалює значення параметра `deleted_style` |
+
+\*: Ця змінна може бути використана лише як частина стилю рядка
+
+### Приклад
+
+```toml
+# ~/.config/starship.toml
+
+[jj_metrics]
+added_style = 'bold blue'
+format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+```
+
+## JJ Status
+
+The `jj_status` module shows symbols representing the state of the [Jujutsu](https://docs.jj-vcs.dev/) repo in your current directory.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Параметри
+
+| Параметр              | Стандартно                  | Опис                                                                                       |
+| --------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| `format`              | `'([\[$all\]]($style) )'` | The default format for `jj_status`.                                        |
+| `conflicted`          | `'!'`                       | The format shown when the current change or a parent has merge conflicts.  |
+| `description_empty`   | `'◌'`                       | The format shown when the current change has no description.               |
+| `description_present` | `''`                        | The format shown when the current change has a description.                |
+| `hidden`              | `''`                        | The format shown when the current change is hidden.                        |
+| `immutable`           | `'◆'`                       | The format shown when the current change is immutable.                     |
+| `added`               | `'+'`                       | Формат, що показується при додаванні нового файлу до робочої теки.         |
+| `copied`              | `'='`                       | The format shown when a new file has been copied in the working directory. |
+| `deleted`             | `'✘'`                       | Формат, що показується при вилученні файлу з робочої теки.                 |
+| `modified`            | `'~'`                       | Формат, що показується при зміні файлу в робочій теці.                     |
+| `renamed`             | `'»'`                       | The format shown when a file has been renamed in the working directory.    |
+| `style`               | `'bold red'`                | Стиль модуля.                                                              |
+| `disabled`            | `false`                     | Disables the `jj_status` module.                                           |
+
+### Змінні
+
+Наступні змінні можуть бути використані у `format`:
+
+| Змінна       | Опис                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `all`        | Shortcut for `$conflicted$description$hidden$immutable$added$copied$deleted$modified$renamed`. |
+| `conflicted` | Displays `conflicted` when the current change or a parent has merge conflicts.                 |
+| `опис`       | Displays `description_empty` or `description_present` accordingly.                             |
+| `hidden`     | Displays `hidden` when the current change is hidden.                                           |
+| `immutable`  | Displays `immutable` when the current change is immutable.                                     |
+| `added`      | Displays `added` when a file has been added in the working directory.                          |
+| `copied`     | Displays `copied` when a file has been copied in the working directory.                        |
+| `deleted`    | Displays `deleted` when a file has been deleted in the working directory.                      |
+| `modified`   | Displays `modified` when a file has been modified in the working directory.                    |
+| `renamed`    | Displays `renamed` when a file has been renamed in the working directory.                      |
+| style\*      | Віддзеркалює значення параметра `style`.                                                       |
+
+\*: Ця змінна може бути використана лише як частина стилю рядка
+
+The following variable can be used in `added`, `copied`, `deleted`, `modified` and `renamed`:
+
+| Змінна  | Опис                     |
+| ------- | ------------------------ |
+| `count` | Показує кількість файлів |
+
+### Приклад
+
+Show symbols:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+conflicted = '🏳'
+description_present = ""
+hidden = '🥷'
+immutable = '🔒'
+added = '📦'
+deleted = '🗑'
+modified = '📝'
+renamed = '👅'
+```
+
+Add `count` to symbols supporting it:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+added = "+$count"
+copied = "=$count"
+deleted = "✘$count"
+modified = "~$count"
+renamed = "»$count"
 ```
 
 ## Jobs
@@ -2867,7 +3103,7 @@ format = 'via [🌕 $version](bold blue) '
 Типово, модуль показується, якщо виконується будь-яка з наступних умов:
 
 - Поточна тека містить файл `pom.xml`.
-- Поточна тека містить файл `.mvn/wrapper/maven-wrapper.properties`.
+- The current directory contains a `.mvn` directory.
 
 Якщо ви використовуєте альтернативний синтаксис POM (наприклад, `pom.hocon`), додайте його імʼя файлу до `detect_files`.
 
@@ -2907,13 +3143,13 @@ format = 'via [🌕 $version](bold blue) '
 
 ### Параметри
 
-| Параметр    | Стандартно                                     | Опис                                                                             |
-| ----------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| `threshold` | `75`                                           | Приховати використання памʼяті, якщо не перевищено цей відсоток. |
-| `format`    | `'via $symbol [${ram}( \| ${swap})]($style) '` | Формат модуля.                                                   |
-| `symbol`    | `'🐏'`                                         | Символ, який знаходиться перед значенням використання памʼяті.   |
-| `style`     | `'bold dimmed white'`                          | Стиль модуля.                                                    |
-| `disabled`  | `true`                                         | Вимикає модуль `memory_usage`.                                   |
+| Параметр    | Стандартно                                | Опис                                                                             |
+| ----------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| `threshold` | `75`                                      | Приховати використання памʼяті, якщо не перевищено цей відсоток. |
+| `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | Формат модуля.                                                   |
+| `symbol`    | `'🐏 '`                                   | Символ, який знаходиться перед значенням використання памʼяті.   |
+| `style`     | `'bold dimmed white'`                     | Стиль модуля.                                                    |
+| `disabled`  | `true`                                    | Вимикає модуль `memory_usage`.                                   |
 
 ### Змінні
 
@@ -3093,7 +3329,8 @@ truncation_symbol = ''
 # ~/.config/starship.toml
 
 [mise]
-health = 'ready'
+disabled = false
+healthy_symbol = 'ready'
 ```
 
 ## Mojo
@@ -3137,12 +3374,12 @@ format = 'via [mojo ($version )($hash )]($style)'
 
 ### Параметри
 
-| Параметр   | Стандартно                 | Опис                                                                                                    |
-| ---------- | -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `symbol`   | `'✉️ '`                    | Символ, що використовується перед контекстом NATS (типово порожнім). |
-| `style`    | `'bold purple'`            | Стиль модуля.                                                                           |
-| `format`   | `'[$symbol$name]($style)'` | Формат модуля.                                                                          |
-| `disabled` | `false`                    | Вимикає модуль `nats`.                                                                  |
+| Параметр   | Стандартно                    | Опис                                                                                                    |
+| ---------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `symbol`   | `'✉️ '`                       | Символ, що використовується перед контекстом NATS (типово порожнім). |
+| `style`    | `'bold purple'`               | Стиль модуля.                                                                           |
+| `format`   | `'[$symbol($name )]($style)'` | Формат модуля.                                                                          |
+| `disabled` | `true`                        | Вимикає модуль `nats`.                                                                  |
 
 ### Змінні
 
@@ -3217,11 +3454,11 @@ symbol = '🌐 '
 
 ### Змінні
 
-| Змінна  | Приклад  | Опис                                     |
-| ------- | -------- | ---------------------------------------- |
-| version | `v1.2.0` | Версія `nimc`                            |
-| symbol  |          | Віддзеркалює значення параметра `symbol` |
-| style\* |          | Віддзеркалює значення параметра `style`  |
+| Змінна  | Приклад  | Опис                                    |
+| ------- | -------- | --------------------------------------- |
+| version | `v1.2.0` | Версія `nimc`                           |
+| symbol  |          | Віддзеркалює значення параметра `style` |
+| style\* |          | Віддзеркалює значення параметра `style` |
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 
@@ -3245,7 +3482,7 @@ symbol = '🎣 '
 | Параметр      | Стандартно                                     | Опис                                                                                               |
 | ------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `format`      | `'via [$symbol$state( \($name\))]($style) '` | Формат модуля.                                                                     |
-| `symbol`      | `'❄️ '`                                        | Формат рядка, що представляє символ nix-shell.                                     |
+| `symbol`      | `'❄️  '`                                       | Формат рядка, що представляє символ nix-shell.                                     |
 | `style`       | `'bold blue'`                                  | Стиль модуля.                                                                      |
 | `impure_msg`  | `'impure'`                                     | Формат рядка, який показується, коли оболонка (impure) нечиста. |
 | `pure_msg`    | `'pure'`                                       | Формат рядка, який показується, коли оболонка (pure) чиста.     |
@@ -3260,7 +3497,7 @@ symbol = '🎣 '
 | state   | `pure`  | Стан nix-shell                           |
 | name    | `lorri` | Назва nix-shell                          |
 | level   | `1`     | Віддзеркалює значення параметра `symbol` |
-| symbol  |         | Віддзеркалює значення параметра `style`  |
+| symbol  |         | Віддзеркалює значення параметра `symbol` |
 | style\* |         | Віддзеркалює значення параметра `style`  |
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
@@ -3294,17 +3531,17 @@ format = 'via [☃️ $state( \($name\))](bold blue) '
 
 ### Параметри
 
-| Параметр            | Стандартно                                    | Опис                                                                                                                             |
-| ------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`          | Формат модуля.                                                                                                   |
-| `version_format`    | `'v${raw}'`                                   | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch`                                                |
-| `symbol`            | `' '`                                        | Формат рядка, що представляє символ Node.js.                                                     |
-| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`    | Які розширення повинні запускати цей модуль.                                                                     |
-| `detect_files`      | `['package.json', '.node-version', '.nvmrc']` | Які імена файлів мають запускати цей модуль.                                                                     |
-| `detect_folders`    | `['node_modules']`                            | В яких теках цей модуль має запускатись.                                                                         |
-| `style`             | `'bold green'`                                | Стиль модуля.                                                                                                    |
-| `disabled`          | `false`                                       | Вимикає модуль `nodejs`.                                                                                         |
-| `not_capable_style` | `'bold red'`                                  | Стиль для модуля, коли версія рушія у package.json не відповідає версії Node.js. |
+| Параметр            | Стандартно                                                                                                                          | Опис                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`                                                                                                | Формат модуля.                                                                                                   |
+| `version_format`    | `'v${raw}'`                                                                                                                         | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch`                                                |
+| `symbol`            | `' '`                                                                                                                              | Формат рядка, що представляє символ Node.js.                                                     |
+| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`                                                                                          | Які розширення повинні запускати цей модуль.                                                                     |
+| `detect_files`      | `['package.json', '.node-version', '.nvmrc', '!bunfig.toml', '!bun.lock', '!bun.lockb', '!deno.json', '!deno.jsonc', '!deno.lock']` | Які імена файлів мають запускати цей модуль.                                                                     |
+| `detect_folders`    | `['node_modules']`                                                                                                                  | В яких теках цей модуль має запускатись.                                                                         |
+| `style`             | `'bold green'`                                                                                                                      | Стиль модуля.                                                                                                    |
+| `disabled`          | `false`                                                                                                                             | Вимикає модуль `nodejs`.                                                                                         |
+| `not_capable_style` | `'bold red'`                                                                                                                        | Стиль для модуля, коли версія рушія у package.json не відповідає версії Node.js. |
 
 ### Змінні
 
@@ -3458,7 +3695,7 @@ format = 'via [⛑️  $version](bold red) '
 | Параметр   | Стандартно                                      | Опис                                                                                          |
 | ---------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `format`   | `'on [$symbol$cloud(\($project\))]($style) '` | Формат модуля.                                                                |
-| `symbol`   | `'☁️ '`                                         | Символ, який використовується під час показу перед поточною хмарою OpenStack. |
+| `symbol`   | `'☁️  '`                                        | Символ, який використовується під час показу перед поточною хмарою OpenStack. |
 | `style`    | `'bold yellow'`                                 | Стиль модуля.                                                                 |
 | `disabled` | `false`                                         | Вимикає модуль `openstack`.                                                   |
 
@@ -3607,7 +3844,8 @@ Arch = "Arch is the best! "
 
 ## Package Version
 
-Модуль `package` показується, коли поточна тека є сховищем для пакунка, і показує його поточну версію. Наразі модуль підтримує такі пакунки: `npm`, `nimble`, `cargo`, `poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml` та `dart` packages.
+Модуль `package` показується, коли поточна тека є сховищем для пакунка, і показує його поточну версію. The module currently supports `npm`, `nimble`, `cargo`,
+`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml`, `dart` and `zig` packages.
 
 - [**npm**](https://docs.npmjs.com/cli/commands/npm) — версія пакунка `npm` отримується з `package.json` з поточної теки
 - [**JSR**](https://jsr.io/) — версія пакунка `jsr` отримана з файлів `jsr.json`/`jsr.jsonc` чи `deno.json`/`deno.jsonc` у поточній теці
@@ -3616,7 +3854,7 @@ Arch = "Arch is the best! "
 - [**Poetry**](https://python-poetry.org/) — версія пакунка  `poetry` отримується з `pyproject.toml` з поточної теки
 - [**Python**](https://www.python.org) — версія пакунка `python` отримана із [PEP 621](https://peps.python.org/pep-0621/) сумісних файлів `pyproject.toml` чи `setup.cfg` у поточній теці
 - [**Composer**](https://getcomposer.org/) — версія пакунка `composer` отримується з `composer.json` з поточної теки
-- [**Gradle**](https://gradle.org/) — версія пакунка `gradle` отримується з `build.gradle` з поточної теки
+- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` or `build.gradle.kts` present in the current directory
 - [**Julia**](https://docs.julialang.org/en/v1/stdlib/Pkg/) — версія пакунка отримується з `Project.toml` з поточної теки
 - [**Mix**](https://hexdocs.pm/mix/) — версія пакунка `mix` отримується з `mix.exs` з поточної теки
 - [**Helm**](https://helm.sh/docs/helm/helm_package/) — версія чарту `helm` отримується з `Chart.yaml` з поточної теки
@@ -3628,6 +3866,7 @@ Arch = "Arch is the best! "
 - [**SBT**](https://scala-sbt.org) — версія пакунка `sbt` отримується з `build.sbt` з поточної теки
 - [**Daml**](https://www.digitalasset.com/developers) — версія пакунка `daml` отримується з `daml.yaml` з поточної теки
 - [**Dart**](https://pub.dev/) — версія пакунка `dart` отримується з `pubspec.yaml` з поточної теки
+- [**Zig**](https://ziglang.org) - The `zig` package version is extracted from the `build.zig.zon` present in the current directory
 
 > ⚠️ Показується версія пакунка, сирці якого знаходяться у вашій поточній теці, а не у вашому менеджері пакунків.
 
@@ -3726,11 +3965,11 @@ format = 'via [🦪 $version]($style) '
 
 ### Змінні
 
-| Змінна  | Приклад  | Опис                                     |
-| ------- | -------- | ---------------------------------------- |
-| version | `v7.3.8` | Версія `php`                             |
-| symbol  |          | Віддзеркалює значення параметра `symbol` |
-| style\* |          | Віддзеркалює значення параметра `style`  |
+| Змінна  | Приклад  | Опис                                    |
+| ------- | -------- | --------------------------------------- |
+| version | `v7.3.8` | Версія `php`                            |
+| symbol  |          | Віддзеркалює значення параметра `style` |
+| style\* |          | Віддзеркалює значення параметра `style` |
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 
@@ -3768,9 +4007,9 @@ format = 'via [🔹 $version](147 bold) '
 
 > [!TIP] Порада Це не пригнічує власний модифікатор підказки pixi, ви можете виконати `pixi config set shell.change-ps1 false`.
 
-### Параметри
+### Змінні
 
-| Параметр                   | Стандартно                                                | Опис                                                                                                    |
+| Змінна                     | Приклад                                                   | Опис                                                                                                    |
 | -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `format`                   | `'via [$symbol($version )(\($environment\) )]($style)'` | Формат модуля.                                                                          |
 | `version_format`           | `'v${raw}'`                                               | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch`.      |
@@ -3779,7 +4018,7 @@ format = 'via [🔹 $version](147 bold) '
 | `show_default_environment` | `true`                                                    | Чи вказувати, що у вашому проєкті активовано середовище `default`.                      |
 | `pixi_binary`              | `['pixi']`                                                | Налаштовує бінарний файл pixi, який Starship буде використовувати для отримання версії. |
 | `detect_extensions`        | `[]`                                                      | Які розширення повинні запускати цей модуль.                                            |
-| `detect_files`             | `['pixi.toml']`                                           | Які імена файлів мають запускати цей модуль.                                            |
+| `detect_files`             | `['pixi.toml', 'pixi.lock']`                              | Які імена файлів мають запускати цей модуль.                                            |
 | `detect_folders`           | `[]`                                                      | В яких теках цей модуль має запускатись.                                                |
 | `disabled`                 | `false`                                                   | Вимикає модуль `pixi`.                                                                  |
 
@@ -3790,7 +4029,7 @@ format = 'via [🔹 $version](147 bold) '
 | version                           | `v0.33.0`    | Версія `pixi`                            |
 | environment                       | `py311`      | Поточне середовище pixi                  |
 | project_name | `my-project` | Віддзеркалює значення параметра `symbol` |
-| symbol                            |              | Віддзеркалює значення параметра `style`  |
+| symbol                            |              | Віддзеркалює значення параметра `symbol` |
 | style                             |              | Віддзеркалює значення параметра `style`  |
 
 ### Приклад
@@ -3815,9 +4054,9 @@ format = '[$symbol$environment](yellow) '
 - У поточній теці є або `Pulumi.yaml` або `Pulumi.yml`
 - Батьківська тека містить або `Pulumi.yaml` або `Pulumi.yml`, якщо для `search_upwards` не встановлено значення `false`
 
-### Параметри
+### Змінні
 
-| Параметр         | Стандартно                                   | Опис                                                                              |
+| Змінна           | Приклад                                      | Опис                                                                              |
 | ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------- |
 | `format`         | `'via [$symbol($username@)$stack]($style) '` | Формат рядка модуля.                                              |
 | `version_format` | `'v${raw}'`                                  | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
@@ -3826,7 +4065,7 @@ format = '[$symbol$environment](yellow) '
 | `search_upwards` | `true`                                       | Дозволяє шукати файли налаштування pulumi у батьківських теках.   |
 | `disabled`       | `false`                                      | Вимикає модуль `pulumi`.                                          |
 
-### Змінні
+### Приклад
 
 | Змінна   | Приклад    | Опис                                     |
 | -------- | ---------- | ---------------------------------------- |
@@ -3840,7 +4079,7 @@ format = '[$symbol$environment](yellow) '
 
 ### Приклад
 
-#### З версією Pulumi {#with-pulumi-version}
+#### With Pulumi Version {#with-pulumi-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -3868,11 +4107,11 @@ format = '[$symbol$stack]($style) '
 - Поточна тека містить файл `spago.lock`
 - Поточна тека містить файли з розширенням `.purs`
 
-### Параметри
+### Змінні
 
-| Параметр            | Стандартно                                    | Опис                                                                              |
+| Змінна              | Приклад                                       | Опис                                                                              |
 | ------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`          | Формат модуля.                                                    |
+| `format`            | `'via [$symbol($version )]($style)'`          | Версія `quarto`                                                                   |
 | `version_format`    | `'v${raw}'`                                   | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'<=> '`                                      | Символ, який знаходиться перед версією PureScript.                |
 | `detect_extensions` | `['purs']`                                    | Які розширення повинні запускати цей модуль.                      |
@@ -3881,7 +4120,7 @@ format = '[$symbol$stack]($style) '
 | `style`             | `'bold white'`                                | Стиль модуля.                                                     |
 | `disabled`          | `false`                                       | Вимикає модуль `purescript`.                                      |
 
-### Змінні
+### Приклад
 
 | Змінна  | Приклад  | Опис                                     |
 | ------- | -------- | ---------------------------------------- |
@@ -3917,22 +4156,23 @@ format = 'via [$symbol$version](bold white)'
 - Поточна тека містить файл `tox.ini`
 - Поточна тека містить файл `.py`.
 - Поточна тека містить файли з розширенням `.ipynb`.
-- Віртуальне середовище активовано
+- The `VIRTUAL_ENV` environment variable is set
 
-### Параметри
+### Змінні
 
-| Параметр             | Стандартно                                                                                                   | Опис                                                                                                     |
+| Змінна               | Приклад                                                                                                      | Опис                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `format`             | `'via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)'`                                  | Формат модуля.                                                                           |
+| `format`             | `'via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)'`                                  | Версія `R`                                                                                               |
 | `version_format`     | `'v${raw}'`                                                                                                  | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch`                        |
 | `symbol`             | `'🐍 '`                                                                                                      | Формат рядка, що представляє символ Python                                                               |
 | `style`              | `'yellow bold'`                                                                                              | Стиль модуля.                                                                            |
 | `pyenv_version_name` | `false`                                                                                                      | Використовувати pyenv для отримання версії Python                                                        |
-| `pyenv_prefix`       | `'pyenv'`                                                                                                    | Префікс перед версією pyenv, показується якщо pyenv використовується                                     |
+| `pyenv_prefix`       | `'pyenv '`                                                                                                   | Префікс перед версією pyenv, показується якщо pyenv використовується                                     |
 | `python_binary`      | `['python', 'python3', 'python2']`                                                                           | Налаштовує бінарні файли python, які Starship буде використовувати для отримання версії. |
 | `detect_extensions`  | `['py', 'ipynb']`                                                                                            | Які розширення повинні запускати цей модуль                                                              |
 | `detect_files`       | `['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', 'requirements.txt', 'setup.py', 'tox.ini']` | Назви файлів, які активують модуль                                                                       |
 | `detect_folders`     | `[]`                                                                                                         | Назви тек, що активують модуль                                                                           |
+| `detect_env_vars`    | `['VIRTUAL_ENV']`                                                                                            | Які змінні середовища повинні запускати цей модуль                                                       |
 | `generic_venv_names` | `[]`                                                                                                         | Які імена venv слід замінити на імʼя батьківської теки.                                  |
 | `disabled`           | `false`                                                                                                      | Вимикає модуль `python`.                                                                 |
 
@@ -3953,7 +4193,7 @@ format = 'via [$symbol$version](bold white)'
 | Змінна                            | Приклад         | Опис                                                                               |
 | --------------------------------- | --------------- | ---------------------------------------------------------------------------------- |
 | version                           | `'v3.8.1'`      | Версія `python`                                                                    |
-| symbol                            | `'🐍 '`         | Віддзеркалює значення параметра `symbol`                                           |
+| symbol                            | `'🐍 '`         | Віддзеркалює значення параметра `style`                                            |
 | style                             | `'yellow bold'` | Віддзеркалює значення параметра `style`                                            |
 | pyenv_prefix | `'pyenv '`      | Віддзеркалює значення параметра `pyenv_prefix`                                     |
 | virtualenv                        | `'venv'`        | Поточна назва `virtualenv` або батьківська, якщо збігається з `generic_venv_names` |
@@ -4013,11 +4253,11 @@ detect_extensions = []
 
 | Змінна              | Приклад                              | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'` | Версія `quarto`                                                                   |
+| `format`            | `'via [$symbol($version )]($style)'` | Версія `red`                                                                      |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'⨁ '`                               | Віддзеркалює значення параметра `style`                                           |
 | `style`             | `'bold #75AADB'`                     | Стиль модуля.                                                     |
-| `detect_extensions` | `['.qmd']`                           | Які розширення повинні запускати цей модуль.                      |
+| `detect_extensions` | `['qmd']`                            | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `['_quarto.yml']`                    | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `[]`                                 | В яких теках цей модуль має запускатись.                          |
 | `disabled`          | `false`                              | Вимикає модуль `quarto`.                                          |
@@ -4048,7 +4288,7 @@ detect_extensions = []
 
 | Змінна              | Приклад                              | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'` | Версія `R`                                                                        |
+| `format`            | `'via [$symbol($version )]($style)'` | Версія `ruby`                                                                     |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'📐'`                               | Віддзеркалює значення параметра `style`                                           |
 | `style`             | `'blue bold'`                        | Стиль модуля.                                                     |
@@ -4057,7 +4297,7 @@ detect_extensions = []
 | `detect_folders`    | `['.Rproj.user']`                    | Назви тек, що активують модуль                                                    |
 | `disabled`          | `false`                              | Вимикає модуль `r`.                                               |
 
-### Приклад
+### Змінні
 
 | Змінна  | Приклад       | Опис                                    |
 | ------- | ------------- | --------------------------------------- |
@@ -4087,7 +4327,7 @@ format = 'with [📐 $version](blue bold) '
 | Змінна              | Приклад                                          | Опис                                                                              |
 | ------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version-$vm_version )]($style)'` | Версія `raku`                                                                     |
-| `version_format`    | `'v${raw}'`                                      | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
+| `version_format`    | `'${raw}'`                                       | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'🦋 '`                                          | Віддзеркалює значення параметра `symbol`                                          |
 | `detect_extensions` | `['p6', 'pm6', 'pod6', 'raku', 'rakumod']`       | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `['META6.json']`                                 | Які імена файлів мають запускати цей модуль.                      |
@@ -4095,7 +4335,7 @@ format = 'with [📐 $version](blue bold) '
 | `style`             | `'bold 149'`                                     | Стиль модуля.                                                     |
 | `disabled`          | `false`                                          | Вимикає модуль `raku`.                                            |
 
-### Приклад
+### Змінні
 
 | Змінна                          | Приклад | Опис                                                 |
 | ------------------------------- | ------- | ---------------------------------------------------- |
@@ -4122,12 +4362,12 @@ format = 'via [🦪 $version]($style) '
 
 ### Змінні
 
-| Змінна              | Приклад                              | Опис                                                                              |
+| Змінна              | Стандартно                           | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'` | Версія `red`                                                                      |
+| `format`            | `'via [$symbol($version )]($style)'` | Версія `rustc`                                                                    |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'🔺 '`                              | Віддзеркалює значення параметра `style`                                           |
-| `detect_extensions` | `['red']`                            | Які розширення повинні запускати цей модуль.                      |
+| `detect_extensions` | `['red', 'reds']`                    | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `[]`                                 | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `[]`                                 | В яких теках цей модуль має запускатись.                          |
 | `style`             | `'red bold'`                         | Стиль модуля.                                                     |
@@ -4166,9 +4406,9 @@ Starship отримує поточну версію Ruby командою `ruby 
 
 ### Змінні
 
-| Змінна              | Приклад                              | Опис                                                                              |
+| Змінна              | Стандартно                           | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'` | Версія `ruby`                                                                     |
+| `format`            | `'via [$symbol($version )]($style)'` | Версія `scala`                                                                    |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'💎 '`                              | Віддзеркалює значення параметра `style`                                           |
 | `detect_extensions` | `['rb']`                             | Які розширення повинні запускати цей модуль.                      |
@@ -4210,7 +4450,7 @@ symbol = '🔺 '
 
 | Змінна              | Приклад                              | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'` | Версія `rustc`                                                                    |
+| `format`            | `'via [$symbol($version )]($style)'` | Формат модуля.                                                    |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'🦀 '`                              | Версія toolchain                                                                  |
 | `detect_extensions` | `['rs']`                             | Які розширення повинні запускати цей модуль.                      |
@@ -4253,13 +4493,13 @@ format = 'via [⚙️ $version](red bold)'
 
 | Змінна              | Приклад                                  | Опис                                                                              |
 | ------------------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
-| `format`            | `'via [${symbol}(${version} )]($style)'` | Версія `scala`                                                                    |
+| `format`            | `'via [${symbol}(${version} )]($style)'` | Віддзеркалює значення параметра `symbol`                                          |
 | `version_format`    | `'v${raw}'`                              | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `detect_extensions` | `['sbt', 'scala']`                       | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `['.scalaenv', '.sbtenv', 'build.sbt']`  | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `['.metals']`                            | В яких теках цей модуль має запускатись.                          |
 | `symbol`            | `'🆂 '`                                  | Формат рядка, що представляє символ Scala.                        |
-| `style`             | `'red dimmed'`                           | Стиль модуля.                                                     |
+| `style`             | `'red bold'`                             | Стиль модуля.                                                     |
 | `disabled`          | `false`                                  | Вимикає модуль `scala`.                                           |
 
 ### Змінні
@@ -4281,6 +4521,79 @@ format = 'via [⚙️ $version](red bold)'
 symbol = '🌟 '
 ```
 
+## Scaleway
+
+The `scaleway` module shows the current Scaleway configuration: active profile,
+organization, project, [zone](https://www.scaleway.com/en/docs/console/account/reference-content/regions-and-zones/), region and API URL.
+It follows the [scaleway SDK](https://github.com/scaleway/scaleway-sdk-go) config file resolution
+(`$SCW_CONFIG_PATH` then `$XDG_CONFIG_HOME/scw/config.{yaml,yml}`, then `$HOME/.config/scw/config.{yaml,yml}`),
+merging the active profile's settings over the root ones.
+
+The module will display when a Scaleway configuration is set (any of the
+following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
+`access_key`/`secret_key` in the config file), unless `force_display` is set to
+`true`:
+
+- `SCW_DEFAULT_ORGANIZATION_ID` environment variable
+- `SCW_DEFAULT_PROJECT_ID` environment variable
+- `SCW_DEFAULT_REGION` environment variable
+- `SCW_DEFAULT_ZONE` environment variable
+- `SCW_PROFILE` environment variable
+- `SCW_API_URL` environment variable
+- or a Scaleway config file containing any of these settings
+
+### Змінні
+
+| Змінна                 | Приклад                                           | Опис                                                                        |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"` | Поточний образ Singularity                                                  |
+| `symbol`               | `'☁️  '`                                          | The symbol used before displaying the Scaleway information. |
+| `style`                | `'purple'`                                        | Віддзеркалює значення параметра `style`                                     |
+| `organization_aliases` |                                                   | Table of aliases for organization IDs.                      |
+| `project_aliases`      |                                                   | Table of aliases for project IDs.                           |
+| `region_aliases`       |                                                   | Table of aliases for regions.                               |
+| `zone_aliases`         |                                                   | Table of aliases for zones.                                 |
+| `api_url_aliases`      |                                                   | Table of aliases for API URLs.                              |
+| `force_display`        | `false`                                           | If `true` displays info even if no credentials are set.     |
+| `disabled`             | `true`                                            | Disables the `scaleway` module.                             |
+
+### Змінні
+
+| Змінна                       | Приклад                    | Опис                                         |
+| ---------------------------- | -------------------------- | -------------------------------------------- |
+| profile                      | `production`               | The active Scaleway profile                  |
+| organization                 | `11111111-1111-1111-...`   | The organization ID, or its alias if defined |
+| project                      | `11111111-1111-1111-...`   | The project ID, or its alias if defined      |
+| zone                         | `fr-par-1`                 | The default zone, or its alias if defined    |
+| region                       | `fr-par`                   | The default region, or its alias if defined  |
+| api_url | `https://api.scaleway.com` | The API URL, or its alias if defined         |
+| symbol                       |                            | Віддзеркалює значення параметра `style`      |
+| style\*                      |                            | Віддзеркалює значення параметра `style`      |
+
+\*: Ця змінна може бути використана лише як частина стилю рядка
+
+### Приклад
+
+```toml
+# ~/.config/starship.toml
+
+[scaleway]
+format = 'on [$symbol($profile )($project )(\[$zone\] )]($style) '
+style = 'violet bold'
+symbol = '☁️ '
+
+[scaleway.project_aliases]
+'11111111-1111-1111-1111-111111111111' = 'my-project'
+
+[scaleway.region_aliases]
+'fr-par' = '🇫🇷'
+'nl-ams' = '🇳🇱'
+
+[scaleway.zone_aliases]
+'fr-par-1' = '🗼'
+'nl-ams-1' = '🌷'
+```
+
 ## Shell
 
 Модуль `shell` показує індикатор поточної оболонки.
@@ -4291,7 +4604,7 @@ symbol = '🌟 '
 
 ### Змінні
 
-| Змінна                 | Стандартно                | Опис                                                                                                                                      |
+| Змінна                 | Приклад                   | Опис                                                                                                                                      |
 | ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `bash_indicator`       | `'bsh'`                   | Віддзеркалює значення `indicator` для поточної оболонки.                                                                  |
 | `fish_indicator`       | `'fsh'`                   | Віддзеркалює значення параметра `style`.                                                                                  |
@@ -4305,16 +4618,16 @@ symbol = '🌟 '
 | `cmd_indicator`        | `'cmd'`                   | Формат рядка, що використовується для cmd.                                                                                |
 | `nu_indicator`         | `'nu'`                    | Формат рядка, що використовується для nu.                                                                                 |
 | `unknown_indicator`    | `''`                      | Типове значення, що буде показане, якщо оболонка не визначена.                                                            |
-| `format`               | `'[$indicator]($style) '` | Формат модуля.                                                                                                            |
+| `format`               | `'[$indicator]($style) '` | Версія `solidity`                                                                                                                         |
 | `style`                | `'white bold'`            | Стиль модуля.                                                                                                             |
 | `disabled`             | `true`                    | Вимикає модуль `shell`.                                                                                                   |
 
 ### Змінні
 
-| Змінна    | Стандартно | Опис                                                                     |
-| --------- | ---------- | ------------------------------------------------------------------------ |
-| indicator |            | Віддзеркалює значення `indicator` для поточної оболонки. |
-| style\*   |            | Віддзеркалює значення параметра `style`.                 |
+| Змінна    | Приклад | Опис                                                                     |
+| --------- | ------- | ------------------------------------------------------------------------ |
+| indicator |         | Віддзеркалює значення `indicator` для поточної оболонки. |
+| style\*   |         | Віддзеркалює значення параметра `style`.                 |
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 
@@ -4344,11 +4657,11 @@ disabled = false
 | Змінна          | Приклад                      | Опис                                                                               |
 | --------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
 | `threshold`     | `2`                          | Поточне значення `SHLVL`                                                           |
-| `format`        | `'[$symbol$shlvl]($style) '` | Віддзеркалює значення параметра `symbol`                                           |
+| `format`        | `'[$symbol$shlvl]($style) '` | Формат модуля.                                                     |
 | `symbol`        | `'↕️  '`                     | Віддзеркалює значення параметра `style`                                            |
 | `repeat`        | `false`                      | Повторно показує symbol в кількості зазначеній у `SHLVL`.          |
 | `repeat_offset` | `0`                          | Зменшує кількість разів, коли `symbol` повторюється використовуючи значення offset |
-| `style`         | `'bold yellow'`              | Стиль модуля.                                                      |
+| `style`         | `'bold yellow'`              | Віддзеркалює значення параметра `style`                                            |
 | `disabled`      | `true`                       | Вимикає модуль `shlvl`.                                            |
 
 ### Змінні
@@ -4391,12 +4704,12 @@ repeat_offset = 1
 
 ### Змінні
 
-| Змінна     | Приклад                          | Опис                                          |
-| ---------- | -------------------------------- | --------------------------------------------- |
-| `format`   | `'[$symbol\[$env\]]($style) '` | Поточний образ Singularity                    |
-| `symbol`   | `''`                             | Віддзеркалює значення параметра `symbol`      |
-| `style`    | `'bold dimmed blue'`             | Віддзеркалює значення параметра `style`       |
-| `disabled` | `false`                          | Вимикає модуль `singularity`. |
+| Змінна     | Приклад                          | Опис                                                                                           |
+| ---------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `format`   | `'[$symbol\[$env\]]($style) '` | Версія `swift`                                                                                 |
+| `symbol`   | `''`                             | Віддзеркалює значення параметра `symbol`                                                       |
+| `style`    | `'bold dimmed blue'`             | Показує коду виходу конвеєра, доступно тільки в форматі pipestatus_format |
+| `disabled` | `false`                          | Вимикає модуль `singularity`.                                                  |
 
 ### Змінні
 
@@ -4425,17 +4738,17 @@ format = '[📦 \[$env\]]($style) '
 
 ### Змінні
 
-| Змінна              | Приклад                                                      | Опис                                                                              |
-| ------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                         | Версія `solidity`                                                                 |
-| `version_format`    | `'v${major}.${minor}.${patch}'`                              | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
-| `symbol`            | `'S '`                                                       | Віддзеркалює значення параметра `style`                                           |
-| \`compiler          | ['solc'] | Стандартний компілятор Solidity.                                  |
-| `detect_extensions` | `['sol']`                                                    | Які розширення повинні запускати цей модуль.                      |
-| `detect_files`      | `[]`                                                         | Які імена файлів мають запускати цей модуль.                      |
-| `detect_folders`    | `[]`                                                         | В яких теках цей модуль має запускатись.                          |
-| `style`             | `'bold blue'`                                                | Стиль модуля.                                                     |
-| `disabled`          | `false`                                                      | Вмикає цей модуль.                                                |
+| Змінна              | Приклад                             | Опис                                                                              |
+| ------------------- | ----------------------------------- | --------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version)]($style)'` | Формат модуля.                                                    |
+| `version_format`    | `'v${major}.${minor}.${patch}'`     | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
+| `symbol`            | `'S '`                              | Віддзеркалює значення параметра `style`                                           |
+| `compiler`          | `['solc']`                          | Стандартний компілятор Solidity.                                  |
+| `detect_extensions` | `['sol']`                           | Які розширення повинні запускати цей модуль.                      |
+| `detect_files`      | `[]`                                | Які імена файлів мають запускати цей модуль.                      |
+| `detect_folders`    | `[]`                                | В яких теках цей модуль має запускатись.                          |
+| `style`             | `'bold blue'`                       | Стиль модуля.                                                     |
+| `disabled`          | `false`                             | Вмикає цей модуль.                                                |
 
 ### Змінні
 
@@ -4459,13 +4772,13 @@ format = "via [S $version](blue bold)"
 
 Модуль `spack` показує поточне середовище [Spack](https://spack.readthedocs.io/en/latest/), якщо встановлено змінну `$SPACK_ENV`.
 
-### Змінні
+### Параметри
 
-| Змінна              | Приклад                                | Опис                                                                                                                                                                                                    |
+| Параметр            | Стандартно                             | Опис                                                                                                                                                                                                    |
 | ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `truncation_length` | `1`                                    | Кількість тек, до яких має бути скорочений шлях до середовища оточення. `0` — означає без скорочення. Також дивіться модуль [`directory `](#directory). |
-| `symbol`            | `'🅢  '`                               | Віддзеркалює значення параметра `symbol`                                                                                                                                                                |
-| `style`             | `'bold blue'`                          | Віддзеркалює значення параметра `style`                                                                                                                                                                 |
+| `symbol`            | `'🅢 '`                                | Віддзеркалює значення параметра `symbol`                                                                                                                                                                |
+| `style`             | `'bold blue'`                          | Стиль модуля.                                                                                                                                                                           |
 | `format`            | `'via [$symbol$environment]($style) '` | Формат модуля.                                                                                                                                                                          |
 | `disabled`          | `false`                                | Вимикає модуль `spack`.                                                                                                                                                                 |
 
@@ -4498,9 +4811,9 @@ format = '[$symbol$environment](dimmed blue) '
 > Типово цей модуль вимкнено.
 > Щоб його увімкнути, встановіть значення параметра `disabled` в `false` у вашому файлі налаштувань.
 
-### Змінні
+### Параметри
 
-| Змінна                      | Приклад                                                                          | Опис                                                                                                                  |
+| Параметр                    | Стандартно                                                                       | Опис                                                                                                                  |
 | --------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `format`                    | `'[$symbol$status]($style) '`                                                    | Код виходу останньої команди                                                                                          |
 | `symbol`                    | `'❌'`                                                                            | Код виходу останньої команди в hex                                                                                    |
@@ -4509,7 +4822,7 @@ format = '[$symbol$environment](dimmed blue) '
 | `not_found_symbol`          | `'🔍'`                                                                           | Номер сигналу, що відповідає коду завершення, за наявності                                                            |
 | `sigint_symbol`             | `'🧱'`                                                                           | Назва сигналу, що відповідає коду виходу лише в тому випадку, якщо його записано                                      |
 | `signal_symbol`             | `'⚡'`                                                                            | Містить номер коду виходу, коли значення не знайдено                                                                  |
-| `style`                     | `'bold red'`                                                                     | Показує коду виходу конвеєра, доступно тільки в форматі pipestatus_format                        |
+| `style`                     | `'bold red'`                                                                     | Стиль модуля.                                                                                         |
 | `success_style`             |                                                                                  | Віддзеркалює значення параметра `symbol`                                                                              |
 | `failure_style`             |                                                                                  | Віддзеркалити значення параметра `success_style` при успішному виконанні програмі та `failure_style` в іншому випадку |
 | `recognize_signal_code`     | `true`                                                                           | Вмикає сигнал на код виходу                                                                                           |
@@ -4560,15 +4873,16 @@ disabled = false
 > Типово цей модуль вимкнено.
 > Щоб його увімкнути, встановіть значення параметра `disabled` в `false` у вашому файлі налаштувань.
 
-### Змінні
+### Завжди показувати username
 
-| Змінна          | Приклад                  | Опис                                                                              |
-| --------------- | ------------------------ | --------------------------------------------------------------------------------- |
-| `format`        | `'[as $symbol]($style)'` | Віддзеркалює значення параметра `symbol`                                          |
-| `symbol`        | `'🧙 '`                  | Віддзеркалює значення параметра `style`                                           |
-| `style`         | `'bold blue'`            | Стиль модуля.                                                     |
-| `allow_windows` | `false`                  | Оскільки Windows не має sudo, для цієї Ос модуль типово вимкнено. |
-| `disabled`      | `true`                   | Вимикає модуль `sudo`.                                            |
+| Параметр           | Стандартно               | Опис                                                                                        |
+| ------------------ | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `format`           | `'[as $symbol]($style)'` | Віддзеркалює значення параметра `symbol`                                                    |
+| `symbol`           | `'🧙 '`                  | Віддзеркалює значення параметра `style`                                                     |
+| `style`            | `'bold blue'`            | Стиль модуля.                                                               |
+| `allow_windows`    | `false`                  | Оскільки Windows не має sudo, для цієї Ос модуль типово вимкнено.           |
+| `disabled`         | `true`                   | Вимикає модуль `sudo`.                                                      |
+| `use_legacy_check` | `false`                  | Uses the legacy sudo check for compatibility with older versions of `sudo`. |
 
 ### Змінні
 
@@ -4607,11 +4921,11 @@ disabled = false
 - Поточна тека містить файл `Package.swift`
 - Поточна тека містить файли з розширенням `.swift`
 
-### Змінні
+### Приклад
 
-| Змінна              | Приклад                              | Опис                                                                              |
+| Параметр            | Стандартно                           | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'` | Версія `swift`                                                                    |
+| `format`            | `'via [$symbol($version )]($style)'` | Формат модуля.                                                    |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'🐦 '`                              | Віддзеркалює значення параметра `style`                                           |
 | `detect_extensions` | `['swift']`                          | Які розширення повинні запускати цей модуль.                      |
@@ -4630,7 +4944,7 @@ disabled = false
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 
-### Приклад
+### Параметри
 
 ```toml
 # ~/.config/starship.toml
@@ -4651,16 +4965,16 @@ format = 'via [🏎  $version](red bold)'
 Типово, модуль показується, якщо виконується будь-яка з наступних умов:
 
 - Поточна тека містить теку `.terraform`
-- Поточна тека містить файли з розширеннями  `.tf`, `.tfplan` або `.tfstate`
+- Current directory contains a file with the `.tf`, `.tofu`, `.tfplan` or `.tfstate` extensions
 
-### Змінні
+### Параметри
 
-| Змінна              | Приклад                                                 | Опис                                                                              |
+| Параметр            | Стандартно                                              | Опис                                                                              |
 | ------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol$workspace]($style) '`                    | Версія `terraform`                                                                |
 | `version_format`    | `'v${raw}'`                                             | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
-| `symbol`            | `'💠'`                                                  | Віддзеркалює значення параметра `symbol`                                          |
-| `detect_extensions` | `['tf', 'tfplan', 'tfstate']`                           | Які розширення повинні запускати цей модуль.                      |
+| `symbol`            | `'💠 '`                                                 | Віддзеркалює значення параметра `symbol`                                          |
+| `detect_extensions` | `['tf', 'tofu', 'tfplan', 'tfstate']`                   | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `[]`                                                    | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `['.terraform']`                                        | В яких теках цей модуль має запускатись.                          |
 | `style`             | `'bold 105'`                                            | Стиль модуля.                                                     |
@@ -4678,9 +4992,9 @@ format = 'via [🏎  $version](red bold)'
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 
-### Приклад
+### Параметри
 
-#### З версією Terraform {#with-terraform-version}
+#### With Terraform Version {#with-terraform-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -4766,7 +5080,7 @@ utc_time_offset = 'Europe/Berlin'
 - Поточна тека містить файл `template.typ`
 - Поточна тека містить файл `*.typ`
 
-### Параметри
+### Приклад
 
 | Параметр            | Стандартно                           | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
@@ -4774,21 +5088,21 @@ utc_time_offset = 'Europe/Berlin'
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
 | `symbol`            | `'t '`                               | Формат рядка, що представляє символ Typst                                         |
 | `style`             | `'bold #0093A7'`                     | Стиль модуля.                                                     |
-| `detect_extensions` | `['.typ']`                           | Які розширення повинні запускати цей модуль.                      |
+| `detect_extensions` | `['typ']`                            | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `['template.typ']`                   | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `[]`                                 | В яких теках цей модуль має запускатись.                          |
 | `disabled`          | `false`                              | Вимикає модуль `typst`.                                           |
 
 ### Змінні
 
-| Змінна                             | Приклад      | Опис                                          |
+| Змінна                             | Параметри    | Опис                                          |
 | ---------------------------------- | ------------ | --------------------------------------------- |
 | version                            | `v0.9.0`     | Версія `typst`, псевдонім для `typst_version` |
 | typst_version | `стандартно` | Поточна версія Typest                         |
 | symbol                             |              | Віддзеркалює значення параметра `style`       |
 | style\*                            |              | Віддзеркалює значення параметра `style`       |
 
-\*: Ця змінна може бути використана лише як частина стилю рядка
+Модулі показуються, якщо виконується будь-яка з наступних умов:
 
 ## Username
 
@@ -4804,7 +5118,7 @@ utc_time_offset = 'Europe/Berlin'
 > [!TIP] Порада
 > SSH-зʼєднання виявляється шляхом перевірки змінних оточення `SSH_CONNECTION`, `SSH_CLIENT` та `SSH_TTY`. Якщо ваш хост SSH не налаштував ці змінні, одним зі способів розвʼязання проблеми є встановлення для однієї з них фіктивного значення.
 
-### Завжди показувати username
+### Параметри
 
 | Параметр          | Стандартно              | Опис                                                                       |
 | ----------------- | ----------------------- | -------------------------------------------------------------------------- |
@@ -4816,7 +5130,7 @@ utc_time_offset = 'Europe/Berlin'
 | `disabled`        | `false`                 | Вимикає модуль `username`.                                 |
 | `aliases`         | `{}`                    | Переводить системні імена користувачів у щось інше.        |
 
-### Змінні
+### Власні команди
 
 | Змінна  | Приклад      | Опис                                                                                                                |
 | ------- | ------------ | ------------------------------------------------------------------------------------------------------------------- |
@@ -4867,9 +5181,9 @@ aliases = { "corpuser034g" = "matchai" }
 | symbol  |                  | Віддзеркалює значення параметра `style` |
 | style\* |                  | Віддзеркалює значення параметра `style` |
 
-\*: Ця змінна може бути використана лише як частина стилю рядка
+Команду ` command` (`коли` це застосовується) буде передано у stdin.
 
-### Параметри
+### Приклад
 
 ```toml
 # ~/.config/starship.toml
@@ -4886,7 +5200,7 @@ format = 'via [⍱ $version](bold white) '
 - Поточна тека містить файли з розширенням `.v`
 - Поточна тека містить файли `v.mod`, `vpkg.json` або `vpkg-lock.json`
 
-### Параметри
+### Власні команди shell
 
 | Параметр            | Стандартно                                   | Опис                                                                              |
 | ------------------- | -------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -4907,7 +5221,7 @@ format = 'via [⍱ $version](bold white) '
 | symbol  |         | Віддзеркалює значення параметра `style` |
 | style\* |         | Віддзеркалює значення параметра `style` |
 
-### Параметри
+### Приклад
 
 ```toml
 # ~/.config/starship.toml
@@ -4927,10 +5241,11 @@ format = 'via [V $version](blue bold) '
 
 | Параметр         | Стандартно                                                  | Опис                                                                    |
 | ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `order`          | `["git", "hg", "pijul", "fossil"]`                          | Порядок в якому потрібно шукати VCS.                    |
+| `order`          | `["git", "jj", "hg", "pijul", "fossil"]`                    | Порядок в якому потрібно шукати VCS.                    |
 | `fossil_modules` | `"$fossil_branch$fossil_metrics"`                           | Модулі для показу, коли знайдено репозиторій Fossil.    |
 | `git_modules`    | `"$git_branch$git_commit$git_state$git_metrics$git_status"` | Модулі для показу, коли знайдено репозиторій Git.       |
 | `hg_modules`     | `"$hg_branch$hg_state"`                                     | Модулі для показу, коли знайдено репозиторій Mercurial. |
+| `jj_modules`     | `"$jj_bookmark$jj_change$jj_metrics$jj_status"`             | Modules to show when a Jujutsu repository is found.     |
 | `pijul_modules`  | `"$pijul_channel"`                                          | Модулі для показу, коли знайдено репозиторій Pijul.     |
 | `disabled`       | `false`                                                     | Вимикає модуль `vcs`.                                   |
 
@@ -4961,7 +5276,7 @@ format = ' transcending [$output]($style)'
 Модуль `vcsh` показує поточний репозиторій [VCSH](https://github.com/RichiH/vcsh).
 Модуль показується лише в тому випадку, якщо репозиторій використовується.
 
-### Приклад
+### Параметри
 
 | Параметр   | Стандартно                       | Опис                                                               |
 | ---------- | -------------------------------- | ------------------------------------------------------------------ |
@@ -4980,7 +5295,7 @@ format = ' transcending [$output]($style)'
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 
-### Параметри
+### Приклад
 
 ```toml
 # ~/.config/starship.toml
@@ -5001,7 +5316,7 @@ format = '[🆅 $repo](bold blue) '
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Формат модуля.                                                    |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
-| `symbol`            | `'△ '`                               | Символ, який йде перед версією cmak.                              |
+| `symbol`            | `'△ '`                               | The symbol used before the version of xmake.                      |
 | `detect_extensions` | `[]`                                 | Які розширення повинні запускати цей модуль                                       |
 | `detect_files`      | `['xmake.lua']`                      | Назви файлів, які активують модуль                                                |
 | `detect_folders`    | `[]`                                 | Назви тек, що активують модуль                                                    |
@@ -5025,20 +5340,20 @@ format = '[🆅 $repo](bold blue) '
 
 - Поточна тека містить файл `.zig`
 
-### Приклад
+### Параметри
 
 | Параметр            | Стандартно                           | Опис                                                                              |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Формат модуля.                                                    |
 | `version_format`    | `'v${raw}'`                          | Формат версії. Доступні змінні `raw`, `major`, `minor` та `patch` |
-| `symbol`            | `'↯ '`                               | Символ, який знаходиться перед версією Zig.                       |
+| `символ`            | `'↯ '`                               | Символ, який знаходиться перед версією Zig.                       |
 | `style`             | `'bold yellow'`                      | Стиль модуля.                                                     |
 | `disabled`          | `false`                              | Вимикає модуль `zig`.                                             |
 | `detect_extensions` | `['zig']`                            | Які розширення повинні запускати цей модуль.                      |
 | `detect_files`      | `[]`                                 | Які імена файлів мають запускати цей модуль.                      |
 | `detect_folders`    | `[]`                                 | В яких теках цей модуль має запускатись.                          |
 
-### Власні команди
+### Змінні
 
 | Змінна  | Приклад  | Опис                                    |
 | ------- | -------- | --------------------------------------- |
@@ -5046,7 +5361,7 @@ format = '[🆅 $repo](bold blue) '
 | symbol  |          | Віддзеркалює значення параметра `style` |
 | style\* |          | Віддзеркалює значення параметра `style` |
 
-Модулі показуються, якщо виконується будь-яка з наступних умов:
+\*: Ця змінна може бути використана лише як частина стилю рядка
 
 ### Приклад
 
@@ -5083,13 +5398,18 @@ symbol = '⚡️ '
 > [!WARNING] Попередження
 > Якщо ввімкнено параметр `unsafe_no_escape` або у версіях Starship до v1.20, вихідні дані команд виводяться у командний рядок без екранування.
 >
-> Незалежно від результату, який генерує команда, він виводиться в командний рядок у незміненому вигляді. Це означає, що якщо вивід  містить специфічні для оболонки інтерпретовані послідовності, вони можуть бути інтерпретовані безпосередньо під час виведення на екран.
+> By default (`unsafe_no_escape = false`), Starship escapes shell-interpretable characters in command output and shows
+> its terminal control characters as text, such as `^[` for an escape, keeping only line breaks, tabs, SGR styling
+> sequences (`\e[...m`) and `http(s)` hyperlinks (`\e]8;;https://...\e\\`) as they are.
+>
+> When `unsafe_no_escape` is enabled, whatever output the command generates is printed unmodified in the prompt. This means if the output
+> contains shell-specific interpretable sequences or terminal control sequences, they could be interpreted on display.
 > Залежно від оболонки, це може означати, що, наприклад, рядки, у зворотніх лапках, виконуються оболонкою.
 > Такі послідовності зазвичай залежать від оболонки, наприклад, ви можете написати командний модуль, який створює послідовності для bash, наприклад, `\h`, але цей модуль не працюватиме в оболонці fish або zsh.
 >
 > Строки форматування також можуть містити послідовності команд, характерні для конкретної оболонки, наприклад: [Bash](https://www.gnu.org/software/bash/manual/html_node/Controlling-the-Prompt.html), [Zsh](https://zsh.sourceforge.io/Doc/Release/Prompt-Expansion.html).
 
-### Власні команди shell
+### Параметри
 
 | Параметр            | Стандартно                      | Опис                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -5097,12 +5417,12 @@ symbol = '⚡️ '
 | `when`              | `false`                         | Або булеве значення (`true` чи `false`, без лапок) або команди shell, що використовуються як умова для показу модуля. У випадку рядка команди, модуль буде показаний, якщо  shell повертає код завершення `0`.                                                                                                                                   |
 | `require_repo`      | `false`                         | Якщо `true`, модуль буде показано лише в шляхах, що містять репозиторій (git). Цей параметр сам по собі не є достатньою умовою для показу модуля за відсутності інших варіантів.                                                                                                                                                                 |
 | `shell`             |                                 | [Див нижче](#custom-command-shell)                                                                                                                                                                                                                                                                                                                                                                  |
-| `опис`              | `'<custom module>'`             | Опис модуля, який показується під час запуску `starship explain`.                                                                                                                                                                                                                                                                                                                   |
-| `unsafe_no_escape`  | `false`                         | Якщо встановлено, виведення команд не екранується від символів, які можуть бути інтерпретовані оболонкою.                                                                                                                                                                                                                                                                           |
+| `опис`              | `'<custom config>'`             | Опис модуля, який показується під час запуску `starship explain`.                                                                                                                                                                                                                                                                                                                   |
+| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell, and keeps its terminal control characters.                                                                                                                                                                                                                                            |
 | `detect_files`      | `[]`                            | Файли, які треба шукати у робочій теці для отримання збігу.                                                                                                                                                                                                                                                                                                                         |
 | `detect_folders`    | `[]`                            | Теки, які треба шукати у робочій теці для отримання збігу.                                                                                                                                                                                                                                                                                                                          |
 | `detect_extensions` | `[]`                            | Розширення файлів, які треба шукати у робочій теці для отримання збігу.                                                                                                                                                                                                                                                                                                             |
-| `symbol`            | `''`                            | Символ, який йде перед виводом команди.                                                                                                                                                                                                                                                                                                                                             |
+| `символ`            | `''`                            | Символ, який йде перед виводом команди.                                                                                                                                                                                                                                                                                                                                             |
 | `style`             | `'bold green'`                  | Стиль модуля.                                                                                                                                                                                                                                                                                                                                                                       |
 | `format`            | `'[$symbol($output )]($style)'` | Формат модуля.                                                                                                                                                                                                                                                                                                                                                                      |
 | `disabled`          | `false`                         | Вимикає показ модулі `custom`.                                                                                                                                                                                                                                                                                                                                                      |
@@ -5118,9 +5438,9 @@ symbol = '⚡️ '
 | symbol  | Віддзеркалює значення параметра `style` |
 | style\* | Віддзеркалює значення параметра `style` |
 
-Команду ` command` (`коли` це застосовується) буде передано у stdin.
+\*: Ця змінна може бути використана лише як частина стилю рядка
 
-#### Власні команди shell {#custom-command-shell}
+#### Custom command shell {#custom-command-shell}
 
 `shell` приймає непустий список рядків, де:
 

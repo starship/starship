@@ -2,7 +2,7 @@
 
 ## Plain Text Symbols Preset
 
-This preset changes the symbols for each module into plain text. Great if you don't have access to Unicode.
+이 프리셋은 각 모듈의 기호를 일반 텍스트로 변경합니다. 유니코드를 사용할 수 없는 경우에 아주 유용합니다.
 
 ![Screenshot of Plain Text Symbols preset](/presets/img/plain-text-symbols.png)
 

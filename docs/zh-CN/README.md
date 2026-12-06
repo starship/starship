@@ -10,7 +10,7 @@ hero:
       link: ./guide/
 features:
   - title: 兼容性优先
-    details: Starship 可以在常见的操作系统和 shell 上运行。 尝试着在各种地方使用它吧！
+    details: Starship 可以在常见的操作系统和 shell 上运行。尝试着在各种地方使用它吧！
   - title: 基于 Rust
     details: Rust 特有的的速度与安全性，让你的提示尽可能的快速可靠。
   - title: 客制化
@@ -19,7 +19,7 @@ footer: ISC 许可 | 版权所有 © 2019至今 - Starship 贡献者
 
 # Used for the description meta tag, for SEO
 metaTitle: "Starship：可用于各种 Shell 的提示符"
-description: Starship是一款轻量、迅速、可客制化的高颜值终端！ 只显示所需要的信息，将优雅和轻量化合二为一。 可以为Bash、Fish、ZSH、Ion、Tcsh、Elvish、Nu、Xonsh、Cmd和PowerShell执行快速安装。
+description: Starship是一款轻量、迅速、可客制化的高颜值终端！只显示所需要的信息，将优雅和轻量化合二为一。可以为Bash、Fish、ZSH、Ion、Tcsh、Elvish、Nu、Xonsh、Cmd和PowerShell执行快速安装。
 ---
 
 <script setup>
@@ -57,7 +57,7 @@ onMounted(() => {
    curl -sS https://starship.rs/install.sh | sh
    ```
 
-   要更新 Starship ，运行上面的脚本 将会在不改动 Starship 配置文件的情况下升级版本 将会在不改动 Starship 配置文件的情况下升级版本
+   要更新 Starship ，运行上面的脚本 将会在不改动 Starship 配置文件的情况下升级版本将会在不改动 Starship 配置文件的情况下升级版本
 
    #### 通过软件包管理器安装
 

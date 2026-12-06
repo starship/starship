@@ -130,7 +130,7 @@ line2
 """
 ```
 
-### フォーマット文字列
+### Format Strings {#format-strings}
 
 フォーマット文字列は、モジュールが出力するすべての変数に使われる書式です。
 Most modules have an entry called `format` that configures the display format of the module.
@@ -162,7 +162,7 @@ In the second part, which is enclosed in a `()`, is a [style string](#style-stri
 - `'[⌘ $version](bold green)'` will print a symbol `⌘` followed by the content of variable `version`, with bold text colored green.
 - `'[a [b](red) c](green)'` will print `a b c` with `b` red, and `a` and `c` green.
 
-#### スタイルの設定
+#### Style Strings {#style-strings}
 
 Starshipのほとんどのモジュールでは、表示スタイルを設定できます。 This is done with an entry (usually called `style`) which is a string specifying the configuration. スタイル文字列の例とその機能を次に示します。 For details on the full syntax, consult the [advanced config guide](../advanced-config/).
 
@@ -173,7 +173,7 @@ Starshipのほとんどのモジュールでは、表示スタイルを設定で
 - `'bold italic fg:purple'` sets bold italic purple text
 - `''` explicitly disables all styling
 
-スタイルの実際の見た目は、端末エミュレータによることに注意してください。 たとえば、一部の端末エミュレータはテキストを太字にする代わりに色を明るくします。また、一部のカラーテーマは通常の色と明るい色と同じ値を使用します。 また、斜体のテキストを取得するには、端末で斜体をサポートする必要があります。
+スタイルの実際の見た目は、端末エミュレータによることに注意してください。たとえば、一部の端末エミュレータはテキストを太字にする代わりに色を明るくします。また、一部のカラーテーマは通常の色と明るい色と同じ値を使用します。また、斜体のテキストを取得するには、端末で斜体をサポートする必要があります。
 
 #### 条件付きフォーマット設定
 
@@ -188,7 +188,7 @@ A conditional format string wrapped in `(` and `)` will not render if all variab
 
 ### 否定的マッチング (Negative matching)
 
-Many modules have `detect_extensions`, `detect_files`, and `detect_folders` variables. これらの変数には、一致文字列または除外文字列のリストを指定します。 先頭に文字 '!' を指定することで、「否定的」な指定 (つまり除外する文字列) を設定できます。 The presence of _any_ negative indicator in the directory
+Many modules have `detect_extensions`, `detect_files`, and `detect_folders` variables. これらの変数には、一致文字列または除外文字列のリストを指定します。先頭に文字 '!' を指定することで、「否定的」な指定 (つまり除外する文字列) を設定できます。 The presence of _any_ negative indicator in the directory
 will result in the module not being matched.
 
 拡張子に対する一致 (detect_extensions) は、ファイル名の中の最後または最初のドットに続く文字列に対して行われます。 For example, `foo.bar.tar.gz` will be matched
@@ -249,7 +249,7 @@ blue = '21'
 mustard = '#af8700'
 ```
 
-### デフォルトのプロンプトフォーマット
+### Default Prompt Format {#default-prompt-format}
 
 The default `format` is used to define the format of the prompt, if empty or no `format` is provided. デフォルトは次のとおりです。
 
@@ -342,6 +342,7 @@ $aws\
 $gcloud\
 $openstack\
 $azure\
+$scaleway\
 $direnv\
 $env_var\
 $mise\
@@ -374,12 +375,14 @@ format = '$all$directory$character'
 The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.
 The output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.
 
-The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.
+The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice, as will the `AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` env var set by a credential server.
 If the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.
 
 When using [aws-vault](https://github.com/99designs/aws-vault) the profile
 is read from the `AWS_VAULT` env var and the credentials expiration date
-is read from the `AWS_SESSION_EXPIRATION` env var.
+is read from the `AWS_CREDENTIAL_EXPIRATION` or `AWS_SESSION_EXPIRATION` env var.
+With `aws-vault exec --server` the profile is still read from `AWS_VAULT`,
+and the module is displayed while the credential server is in use.
 
 When using [awsu](https://github.com/kreuzwerker/awsu) the profile
 is read from the `AWSU_PROFILE` env var.
@@ -399,7 +402,7 @@ is read from the `AWS_SSO_PROFILE` env var.
 | オプション               | デフォルト                                                                 | 説明                                                                                                                          |
 | ------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'on [$symbol($profile )(\($region\) )(\[$duration\] )]($style)'` | module のフォーマットです。                                                                                                           |
-| `記号`                | `'☁️ '`                                                               | 現在のAWSプロファイルを表示する前に表示される記号です。                                                                                               |
+| `記号`                | `'☁️  '`                                                              | 現在のAWSプロファイルを表示する前に表示される記号です。                                                                                               |
 | `region_aliases`    | `{}`                                                                  | AWS名に加えて表示するリージョンのエイリアスです。                                                                                                  |
 | `profile_aliases`   | `{}`                                                                  | AWS名に加えて表示するプロファイルのエイリアスです。                                                                                                 |
 | `style`             | `'bold yellow'`                                                       | モジュールのスタイルです。                                                                                                               |
@@ -524,16 +527,17 @@ The `battery` module shows how charged the device's battery is and its current c
 
 ### オプション
 
-| オプション                | デフォルト                             | 説明                                             |
-| -------------------- | --------------------------------- | ---------------------------------------------- |
-| `full_symbol`        | `'󰁹 '`                           | バッテリーが満タンのときに表示される記号です。                        |
-| `charging_symbol`    | `'󰂄 '`                           | バッテリーの充電中に表示される記号です。                           |
-| `discharging_symbol` | `'󰂃 '`                           | バッテリーが放電しているときに表示される記号です。                      |
-| `unknown_symbol`     | `'󰂑 '`                           | バッテリー状態が不明なときに表示される記号です。                       |
-| `empty_symbol`       | `'󰂎 '`                           | バッテリーが空のときに表示される記号です。                          |
-| `format`             | `'[$symbol$percentage]($style) '` | module のフォーマットです。                              |
-| `display`            | [link](#battery-display)          | モジュールの閾値とスタイルを表示します。                           |
-| `disabled`           | `false`                           | Disables the `battery` module. |
+| オプション                | デフォルト                             | 説明                                                        |
+| -------------------- | --------------------------------- | --------------------------------------------------------- |
+| `full_symbol`        | `'󰁹 '`                           | バッテリーが満タンのときに表示される記号です。                                   |
+| `charging_symbol`    | `'󰂄 '`                           | バッテリーの充電中に表示される記号です。                                      |
+| `discharging_symbol` | `'󰂃 '`                           | バッテリーが放電しているときに表示される記号です。                                 |
+| `unknown_symbol`     | `'󰂑 '`                           | バッテリー状態が不明なときに表示される記号です。                                  |
+| `empty_symbol`       | `'󰂎 '`                           | バッテリーが空のときに表示される記号です。                                     |
+| `paused_symbol`      | `'󱞜 '`                           | The symbol shown when charging is paused. |
+| `format`             | `'[$symbol$percentage]($style) '` | module のフォーマットです。                                         |
+| `display`            | [link](#battery-display)          | モジュールの閾値とスタイルを表示します。                                      |
+| `disabled`           | `false`                           | Disables the `battery` module.            |
 
 ### 設定例
 
@@ -546,7 +550,7 @@ charging_symbol = '⚡️ '
 discharging_symbol = '💀 '
 ```
 
-### バッテリーの表示
+### Battery Display {#battery-display}
 
 The `display` configuration option is used to define when the battery indicator should be shown (threshold), which symbol would be used (symbol), and what it would like (style).
 If no `display` is provided. デフォルトは次のとおりです。
@@ -765,7 +769,7 @@ format = 'via [$name $version]($style)'
 The `character` module shows a character (usually an arrow) beside where the text
 is entered in your terminal.
 
-characterは、最後のコマンドが成功したかどうかを示します。 表し方は下記の2つです。
+characterは、最後のコマンドが成功したかどうかを示します。表し方は下記の2つです。
 
 - changing color (`red`/`green`)
 - changing shape (`❯`/`✖`)
@@ -799,7 +803,7 @@ look at [this example](#with-custom-error-shape).
 
 ### 設定例
 
-#### エラーの形状をカスタムする
+#### With custom error shape {#with-custom-error-shape}
 
 ```toml
 # ~/.config/starship.toml
@@ -908,16 +912,16 @@ running `eval $(starship init $0)`, and then proceed as normal.
 
 ### オプション
 
-| オプション                  | デフォルト                         | 説明                                                                                                                 |
-| ---------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `min_time`             | `2_000`                       | 実行時間を表示する最短期間（ミリ秒単位）です。                                                                                            |
-| `show_milliseconds`    | `false`                       | 実行時間の秒に加えてミリ秒を表示します。                                                                                               |
-| `format`               | `'took [$duration]($style) '` | module のフォーマットです。                                                                                                  |
-| `style`                | `'bold yellow'`               | モジュールのスタイルです。                                                                                                      |
-| `disabled`             | `false`                       | Disables the `cmd_duration` module.                                                                |
-| `show_notifications`   | `false`                       | コマンドが完了したらデスクトップ通知を表示します。                                                                                          |
-| `min_time_to_notify`   | `45_000`                      | 通知を持続する最短期間 (ミリ秒単位) です。                                                                         |
-| `notification_timeout` |                               | 通知を表示する期間 (ミリ秒単位) です。 もし設定されていない場合、通知のタイムアウトはデーモンによって決定されます。 すべての通知デーモンがこのオプションを受け入れるわけではありません。 |
+| オプション                  | デフォルト                         | 説明                                                                                                               |
+| ---------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `min_time`             | `2_000`                       | 実行時間を表示する最短期間（ミリ秒単位）です。                                                                                          |
+| `show_milliseconds`    | `false`                       | 実行時間の秒に加えてミリ秒を表示します。                                                                                             |
+| `format`               | `'took [$duration]($style) '` | module のフォーマットです。                                                                                                |
+| `style`                | `'bold yellow'`               | モジュールのスタイルです。                                                                                                    |
+| `disabled`             | `false`                       | Disables the `cmd_duration` module.                                                              |
+| `show_notifications`   | `false`                       | コマンドが完了したらデスクトップ通知を表示します。                                                                                        |
+| `min_time_to_notify`   | `45_000`                      | 通知を持続する最短期間 (ミリ秒単位) です。                                                                       |
+| `notification_timeout` |                               | 通知を表示する期間 (ミリ秒単位) です。もし設定されていない場合、通知のタイムアウトはデーモンによって決定されます。すべての通知デーモンがこのオプションを受け入れるわけではありません。 |
 
 ### 変数
 
@@ -1169,7 +1173,7 @@ The `deno` module shows you your currently installed version of [Deno](https://d
 format = 'via [🦕 $version](green bold) '
 ```
 
-## Directory
+## Directory {#directory}
 
 The `directory` module shows the path to your current directory, truncated to
 three parent folders. git リポジトリ内にいる場合は、リポジトリのルートで切り捨てられます。
@@ -1193,14 +1197,14 @@ it would have been `nixpkgs/pkgs`.
 | `disabled`               | `false`                                                                                                                      | Disables the `directory` module.                                                                                         |
 | `read_only`              | `'🔒'`                                                                                                                       | このシンボルが表示されている時、現在のディレクトリは読み取り専用です。                                                                                                      |
 | `read_only_style`        | `'red'`                                                                                                                      | 読み取り専用シンボルのスタイルです。                                                                                                                       |
-| `truncation_symbol`      | `''`                                                                                                                         | 切り捨てられたパスの接頭辞として付けるシンボルです。 例: '…/'                                                                                       |
+| `truncation_symbol`      | `''`                                                                                                                         | 切り捨てられたパスの接頭辞として付けるシンボルです。例: '…/'                                                                                        |
 | `before_repo_root_style` |                                                                                                                              | パス名のうち、git リポジトリのルートより上の階層のスタイル。 The default value is equivalent to `style`.                                             |
 | `repo_root_style`        |                                                                                                                              | gitリポジトリのルートのスタイルです。 The default value is equivalent to `style`.                                                         |
-| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` and `repo_root_style` is defined.                                 |
+| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                                  |
 | `home_symbol`            | `'~'`                                                                                                                        | ホームディレクトリを示すシンボルです。                                                                                                                      |
 | `use_os_path_sep`        | `true`                                                                                                                       | Use the OS specific path separator instead of always using `/` (e.g. `\` on Windows) |
 
-<details><summary>This module has a few advanced configuration options that control how the directory is displayed.</summary>
+<details><summary>このモジュールは、どのようにディレクトリを表示するかについての高度なオプションをいくつか持っています。</summary>
 
 | 詳細設定                        | デフォルト  | 説明                                                                                                                                                                                                     |
 | --------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1256,7 +1260,7 @@ a single character. For `fish_style_pwd_dir_length = 2`, it would be `/bu/th/ci/
 
 \*: この変数は、スタイル文字列の一部としてのみ使用することができます。
 
-<details><summary>The git repos have additional variables.</summary>
+<details><summary>gitリポジトリは追加の変数があります。</summary>
 
 Let us consider the path `/path/to/home/git_repo/src/lib`
 
@@ -1294,7 +1298,7 @@ The `direnv` module shows the status of the current rc file if one is present. T
 | ------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- |
 | `format`            | `'[$symbol$loaded/$allowed]($style) '` | module のフォーマットです。                                                                  |
 | `記号`                | `'direnv '`                            | Direnv コンテキストの前に表示される記号です。                                                         |
-| `style`             | `'bold orange'`                        | モジュールのスタイルです。                                                                      |
+| `style`             | `'bold bright-yellow'`                 | モジュールのスタイルです。                                                                      |
 | `disabled`          | `true`                                 | Disables the `direnv` module.                                      |
 | `detect_extensions` | `[]`                                   | どの拡張子がこのモジュールをアクティブにするか                                                            |
 | `detect_files`      | `['.envrc']`                           | どのファイル名がこのモジュールをアクティブにするか                                                          |
@@ -1369,7 +1373,7 @@ format = 'via [🐋 $context](blue bold)'
 
 ## Dotnet
 
-The `dotnet` module shows the relevant version of the [.NET Core SDK](https://dotnet.microsoft.com/) for the current directory. もし SDKは現在のディレクトリに固定されているのであれば、その固定されたバージョンが表示されます。 それ以外の場合、モジュール SDKの最新のインストールバージョンを示します。
+The `dotnet` module shows the relevant version of the [.NET Core SDK](https://dotnet.microsoft.com/) for the current directory. もし SDKは現在のディレクトリに固定されているのであれば、その固定されたバージョンが表示されます。それ以外の場合、モジュール SDKの最新のインストールバージョンを示します。
 
 デフォルトでは、このモジュールは現在のディレクトリに以下のファイルが
 存在する場合にのみプロンプトで表示されます:
@@ -1600,7 +1604,7 @@ The `erlang` module shows the currently installed version of [Erlang/OTP](https:
 | `記号`                | `' '`                               | Erlangのバージョンを表示する前に使用される記号です。                                                           |
 | `style`             | `'bold red'`                         | モジュールのスタイルです。                                                                           |
 | `detect_extensions` | `[]`                                 | どの拡張子がこのモジュールをアクティブにするか                                                                 |
-| `detect_files`      | `['rebar.config', 'elang.mk']`       | どのファイル名がこのモジュールをアクティブにするか                                                               |
+| `detect_files`      | `['rebar.config', 'erlang.mk']`      | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `[]`                                 | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `disabled`          | `false`                              | Disables the `erlang` module.                                           |
 
@@ -1641,7 +1645,7 @@ The `fennel` module shows the currently installed version of [Fennel](https://fe
 | `detect_extensions` | `['fnl']`                            | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `[]`                                 | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `[]`                                 | どのフォルダーがこのモジュールをアクティブにするか                                                               |
-| `disabled`          | `false`                              | Disables the `fennel` module.                                           |
+| `disabled`          | `true`                               | Disables the `fennel` module.                                           |
 
 ### 変数
 
@@ -1700,8 +1704,8 @@ The `fortran` module shows the current compiler version of Fortran.
 
 | オプション               | デフォルト                                                                                                                       | 説明                                                                                      |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `記号`                | `' '`                                                                                                                      | The symbol used before displaying the version of Fortran.               |
-| `format`            | `'via [$symbol($version )]($style)'`                                                                                        | module のフォーマットです。                                                                       |
+| `記号`                | `'🅵  '`                                                                                                                    | The symbol used before displaying the version of Fortran.               |
+| `format`            | `'via [$symbol($version(-$name) )]($style)'`                                                                                | module のフォーマットです。                                                                       |
 | `version_format`    | `'${raw}'`                                                                                                                  | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `style`             | `'bold purple'`                                                                                                             | モジュールのスタイルです。                                                                           |
 | `detect_extensions` | `['f', 'F', 'for', 'FOR', 'ftn', 'FTN', 'f77', 'F77', 'f90', 'F90', 'f95', 'F95','f03', 'F03', 'f08', 'F08', 'f18', 'F18']` | どの拡張子がこのモジュールをアクティブにするか                                                                 |
@@ -1894,18 +1898,19 @@ The `git_branch` module shows the active branch of the repo in your current dire
 
 ### オプション
 
-| オプション                | デフォルト                                             | 説明                                                                                     |
-| -------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `always_show_remote` | `false`                                           | ローカルブランチ名と等しい場合でも、リモート追跡ブランチ名を表示します。                                                   |
-| `format`             | `'on [$symbol$branch(:$remote_branch)]($style) '` | module のフォーマットです。 Use `'$branch'` to refer to the current branch name. |
-| `記号`                 | `' '`                                            | gitブランチのシンボルを表すフォーマット文字列。                                                              |
-| `style`              | `'bold purple'`                                   | モジュールのスタイルです。                                                                          |
-| `truncation_length`  | `2^63 - 1`                                        | Truncates a git branch to `N` graphemes.                               |
-| `truncation_symbol`  | `'…'`                                             | ブランチ名が切り捨てられていることを示すための記号です。 You can use `''` for no symbol.           |
-| `only_attached`      | `false`                                           | Only show the branch name when not in a detached `HEAD` state.         |
-| `ignore_branches`    | `[]`                                              | 表示しない名前のリスト。 'master' や 'main' に対して有用です。                                               |
-| `ignore_bare_repo`   | `false`                                           | Do not show when in a bare repo.                                       |
-| `disabled`           | `false`                                           | Disables the `git_branch` module.                                      |
+| オプション                | デフォルト                                             | 説明                                                                                                                |
+| -------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `always_show_remote` | `false`                                           | ローカルブランチ名と等しい場合でも、リモート追跡ブランチ名を表示します。                                                                              |
+| `format`             | `'on [$symbol$branch(:$remote_branch)]($style) '` | module のフォーマットです。 Use `'$branch'` to refer to the current branch name.                            |
+| `記号`                 | `' '`                                            | gitブランチのシンボルを表すフォーマット文字列。                                                                                         |
+| `style`              | `'bold purple'`                                   | モジュールのスタイルです。                                                                                                     |
+| `truncation_length`  | `2^63 - 1`                                        | Truncates a git branch to `N` graphemes.                                                          |
+| `truncation_symbol`  | `'…'`                                             | ブランチ名が切り捨てられていることを示すための記号です。 You can use `''` for no symbol.                                      |
+| `only_attached`      | `false`                                           | Only show the branch name when not in a detached `HEAD` state.                                    |
+| `ignore_branches`    | `[]`                                              | 表示しない名前のリスト。 'master' や 'main' に対して有用です。                                                                          |
+| `ignore_remotes`     | `[]`                                              | A list of remotes to avoid displaying. Useful for 'origin' or fetch-only remotes. |
+| `ignore_bare_repo`   | `false`                                           | Do not show when in a bare repo.                                                                  |
+| `disabled`           | `false`                                           | Disables the `git_branch` module.                                                                 |
 
 ### 変数
 
@@ -1929,6 +1934,7 @@ symbol = '🌱 '
 truncation_length = 4
 truncation_symbol = ''
 ignore_branches = ['master', 'main']
+ignore_remotes = ['origin', 'upstream']
 ```
 
 ## Git コミット
@@ -1944,7 +1950,7 @@ The `git_commit` module shows the current commit hash and also the tag (if any) 
 | `style`              | `'bold green'`                 | モジュールのスタイルです。                                                     |
 | `only_detached`      | `true`                         | Only show git commit hash when in detached `HEAD` state           |
 | `tag_disabled`       | `true`                         | Disables showing tag info in `git_commit` module. |
-| `tag_max_candidates` | `0`                            | タグ表示で考慮するコミットの数。 既定では完全一致のみ許可します。                                 |
+| `tag_max_candidates` | `0`                            | タグ表示で考慮するコミットの数。既定では完全一致のみ許可します。                                  |
 | `tag_symbol`         | `' 🏷  '`                      | 表示される情報の前に追加されるタグシンボル                                             |
 | `disabled`           | `false`                        | Disables the `git_commit` module.                 |
 
@@ -2188,6 +2194,7 @@ The `gleam` module shows the currently installed version of [Gleam](https://glea
 | `記号`                | `'⭐ '`                               | A format string representing the symbol of Gleam.                       |
 | `detect_extensions` | `['gleam']`                          | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `['gleam.toml']`                     | どのファイル名がこのモジュールをアクティブにするか                                                               |
+| `detect_folders`    | `[]`                                 | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `style`             | `'bold #FFAFF3'`                     | モジュールのスタイルです。                                                                           |
 | `disabled`          | `false`                              | Disables the `gleam` module.                                            |
 
@@ -2375,22 +2382,22 @@ The `haskell` module finds the current selected GHC version and/or the selected 
 The `haxe` module shows the currently installed version of [Haxe](https://haxe.org/).
 デフォルトでは次の条件のいずれかが満たされると、モジュールが表示されます。
 
-- The current directory contains a `project.xml`, `Project.xml`, `application.xml`, `haxelib.json`, `hxformat.json` or `.haxerc` file
+- The current directory contains a `haxelib.json`, `hxformat.json` or `.haxerc` file
 - The current directory contains a `.haxelib` or a `haxe_libraries` directory
 - The current directory contains a file with the `.hx` or `.hxml` extension
 
 ### オプション
 
-| オプション               | デフォルト                                                                                           | 説明                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                                                            | module のフォーマットです。                                                                       |
-| `version_format`    | `'v${raw}'`                                                                                     | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['hx', 'hxml']`                                                                                | どの拡張子がこのモジュールをアクティブにするか                                                                 |
-| `detect_files`      | `['project.xml', 'Project.xml', 'application.xml', 'haxelib.json', 'hxformat.json', '.haxerc']` | どのファイル名がこのモジュールをアクティブにするか                                                               |
-| `detect_folders`    | `['.haxelib', 'haxe_libraries']`                                                                | どのフォルダーがこのモジュールをアクティブにするか                                                               |
-| `記号`                | `'⌘ '`                                                                                          | A format string representing the symbol of Haxe.                        |
-| `style`             | `'bold fg:202'`                                                                                 | モジュールのスタイルです。                                                                           |
-| `disabled`          | `false`                                                                                         | Disables the `haxe` module.                                             |
+| オプション               | デフォルト                                          | 説明                                                                                      |
+| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`           | module のフォーマットです。                                                                       |
+| `version_format`    | `'v${raw}'`                                    | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `detect_extensions` | `['hx', 'hxml']`                               | どの拡張子がこのモジュールをアクティブにするか                                                                 |
+| `detect_files`      | `['haxelib.json', 'hxformat.json', '.haxerc']` | どのファイル名がこのモジュールをアクティブにするか                                                               |
+| `detect_folders`    | `['.haxelib', 'haxe_libraries']`               | どのフォルダーがこのモジュールをアクティブにするか                                                               |
+| `記号`                | `'⌘ '`                                         | A format string representing the symbol of Haxe.                        |
+| `style`             | `'bold fg:202'`                                | モジュールのスタイルです。                                                                           |
+| `disabled`          | `false`                                        | Disables the `haxe` module.                                             |
 
 ### 変数
 
@@ -2525,7 +2532,7 @@ The `java` module shows the currently installed version of [Java](https://www.or
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `format`            | `'via [${symbol}(${version} )]($style)'`                                                                              | module のフォーマットです。                                                                       |
 | `version_format`    | `'v${raw}'`                                                                                                           | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['java', 'class', 'gradle', 'jar', 'cljs', 'cljc']`                                                                  | どの拡張子がこのモジュールをアクティブにするか                                                                 |
+| `detect_extensions` | `['java', 'class', 'jar', 'gradle', 'clj', 'cljc']`                                                                   | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `['pom.xml', 'build.gradle.kts', 'build.sbt', '.java-version', 'deps.edn', 'project.clj', 'build.boot', '.sdkmanrc']` | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `[]`                                                                                                                  | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `記号`                | `'☕ '`                                                                                                                | Java の記号を表すフォーマット文字列です。                                                                 |
@@ -2549,6 +2556,233 @@ The `java` module shows the currently installed version of [Java](https://www.or
 
 [java]
 symbol = '🌟 '
+```
+
+## JJ Bookmark
+
+The `jj_bookmark` module shows the [Jujutsu](https://docs.jj-vcs.dev/) bookmark when the current directory is in a Jujutsu repository.
+
+It looks at `@ | @-` to find bookmarks and will prioritize displaying those of `@` (after filtering has been applied).
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### オプション
+
+| オプション               | デフォルト                                                                                     | 説明                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `"on [$symbol$bookmark(@$remote)$diverged( \\(+$overflow_count others\\))]($style) "` | module のフォーマットです。                                                                                                    |
+| `記号`                | `" "`                                                                                    | The symbol used in the `$symbol` variable.                                                           |
+| `style`             | `"bold purple"`                                                                           | モジュールのスタイルです。                                                                                                        |
+| `truncation_length` | `2^16-1`                                                                                  | Truncates the bookmark's name and remote to `N` graphemes.                                           |
+| `truncation_symbol` | `"…"`                                                                                     | ブランチ名が切り捨てられていることを示すための記号です。 You can use `''` for no symbol.                                         |
+| `diverged_symbol`   | `"*"`                                                                                     | Symbol used in the `$diverged` variable in the local bookmark diverged from its remote.              |
+| `ignore_names`      | `[]`                                                                                      | A list of bookmark names to avoid displaying. Useful for `'master'` or `'main'`.     |
+| `ignore_remotes`    | `[]`                                                                                      | A list of bookmark remotes to avoid displaying. Useful for `'upstream'` or `'fork'`. |
+| `disabled`          | `false`                                                                                   | Disables the `jj_bookmark` module.                                                                   |
+
+### 変数
+
+| 変数                                    | 設定例      | 説明                                                                       |
+| ------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| bookmark                              | `main`   | The bookmark's name                                                      |
+| remote                                | `origin` | The bookmark's remote, if any                                            |
+| diverged\*                            | `*`      | Set when the bookmark is tracked and divergent from its remote           |
+| overflow_count\* | `3`      | How many other bookmarks were found (and not ignored) |
+| symbol                                |          | オプション `symbol` の値をミラーする                                                  |
+| style\*\*                             |          | オプション `style` の値をミラーする                                                   |
+
+- \*: These variables are only set if there is cause: a tracked and divergent bookmark / a non-zero overflow count
+- \*\*: この変数はスタイル文字列の一部としてのみ使用できます
+
+### 設定例
+
+```toml
+# ~/.config/starship.toml
+
+[jj_bookmark]
+ignore_names = ["main", "master"]
+diverged_symbol = "⇕"
+```
+
+## JJ Change
+
+The `jj_change` module shows the current [Jujutsu](https://docs.jj-vcs.dev/) change and optionally the underlying commit when the current directory is in a Jujutsu repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### オプション
+
+| オプション                  | デフォルト        | 説明                                                                        |
+| ---------------------- | ------------ | ------------------------------------------------------------------------- |
+| `format`               | `"$change "` | Format string for the module                                              |
+| `prefix_style`         | `bold green` | Value of the `$prefix_style` variable in the format string                |
+| `suffix_style`         | `dimmed`     | Value of the `$suffix_style` variable in the format string                |
+| `change_offset_style`  | `bold`       | Value of the `$change_offset_style` variable in the format string         |
+| `change_hash_length`\* | `7`          | The length of the displayed change hash, when combining prefix and suffix |
+| `commit_hash_length`\* | `7`          | The length of the displayed commit hash, when combining prefix and suffix |
+| `disabled`             | `false`      | Disable the module                                                        |
+
+\*: The length of `$<id>_prefix` will be `max(<id>_prefix.len(), <id>_hash_length)`, to ensure the shortest unique
+prefix is always correctly displayed
+
+### 変数
+
+| 変数                                                              | 設定例    | 説明                                                                                                                                                        |
+| --------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| change                                                          |        | The full styled change at once: `[$change_prefix]($prefix_style)[$change_suffix]($suffix_style)([/$change_offset]($change_offset_style))` |
+| change_prefix                              | `vpo`  | Current change hash shortest unique prefix                                                                                                                |
+| change_suffix                              | `vrqx` | Current change hash, truncated to `change_hash_length` and after removing `change_prefix`                                                                 |
+| change_offset                              | `2`    | Offset of the current change, if it is divergent                                                                                                          |
+| commit                                                          |        | The full styled commit at once: `[$commit_prefix]($prefix_style)[$commit_suffix]($suffix_style)`                                          |
+| commit_prefix                              | `303`  | Current commit hash shortest unique prefix                                                                                                                |
+| commit_suffix                              | `63e4` | Current commit hash, truncated to `commit_hash_length` and after removing `commit_prefix`                                                                 |
+| prefix_style\*                             |        | Mirrors the value of option `prefix_style`                                                                                                                |
+| suffix_style\*                             |        | Mirrors the value of option `suffix_style`                                                                                                                |
+| change_offset_style\* |        | Mirrors the value of option `change_offset_style`                                                                                                         |
+
+\*: この変数は、スタイル文字列の一部としてのみ使用することができます。
+
+### 設定例
+
+```toml
+# ~/.config/starship.toml
+
+[jj_change]
+format = "($change:$commit) "
+```
+
+## JJ Metrics
+
+The `jj_metrics` module shows the number of added and deleted lines in the current [Jujutsu](https://docs.jj-vcs.dev/) repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### オプション
+
+| オプション                | デフォルト                                                        | 説明                                                |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | 追加行数のスタイルです。                                      |
+| `deleted_style`      | `'bold red'`                                                 | 削除行数のスタイルです。                                      |
+| `only_nonzero_diffs` | `true`                                                       | 変更された項目についてのみステータスを表示します。                         |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | module のフォーマットです。                                 |
+| `disabled`           | `false`                                                      | Disables the `jj_metrics` module. |
+
+### 変数
+
+| 変数                                   | 設定例 | 説明                                          |
+| ------------------------------------ | --- | ------------------------------------------- |
+| added                                | `1` | 現在の追加行数です。                                  |
+| deleted                              | `2` | 現在の削除行数です。                                  |
+| added_style\*   |     | Mirrors the value of option `added_style`   |
+| deleted_style\* |     | Mirrors the value of option `deleted_style` |
+
+\*: この変数は、スタイル文字列の一部としてのみ使用することができます。
+
+### 設定例
+
+```toml
+# ~/.config/starship.toml
+
+[jj_metrics]
+added_style = 'bold blue'
+format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+```
+
+## JJ Status
+
+The `jj_status` module shows symbols representing the state of the [Jujutsu](https://docs.jj-vcs.dev/) repo in your current directory.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### オプション
+
+| オプション                 | デフォルト                       | 説明                                                                                         |
+| --------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| `format`              | `'([\[$all\]]($style) )'` | The default format for `jj_status`.                                        |
+| `conflicted`          | `'!'`                       | The format shown when the current change or a parent has merge conflicts.  |
+| `description_empty`   | `'◌'`                       | The format shown when the current change has no description.               |
+| `description_present` | `''`                        | The format shown when the current change has a description.                |
+| `hidden`              | `''`                        | The format shown when the current change is hidden.                        |
+| `immutable`           | `'◆'`                       | The format shown when the current change is immutable.                     |
+| `added`               | `'+'`                       | The format shown when a new file has been added in the working directory.  |
+| `copied`              | `'='`                       | The format shown when a new file has been copied in the working directory. |
+| `deleted`             | `'✘'`                       | The format shown when a file has been deleted in the working directory.    |
+| `modified`            | `'~'`                       | The format shown when a file has been modified in the working directory.   |
+| `renamed`             | `'»'`                       | The format shown when a file has been renamed in the working directory.    |
+| `style`               | `'bold red'`                | モジュールのスタイルです。                                                                              |
+| `disabled`            | `false`                     | Disables the `jj_status` module.                                           |
+
+### 変数
+
+The following variables can be used in `format`:
+
+| 変数           | 説明                                                                                                             |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `all`        | Shortcut for `$conflicted$description$hidden$immutable$added$copied$deleted$modified$renamed`. |
+| `conflicted` | Displays `conflicted` when the current change or a parent has merge conflicts.                 |
+| `説明`         | Displays `description_empty` or `description_present` accordingly.                             |
+| `hidden`     | Displays `hidden` when the current change is hidden.                                           |
+| `immutable`  | Displays `immutable` when the current change is immutable.                                     |
+| `added`      | Displays `added` when a file has been added in the working directory.                          |
+| `copied`     | Displays `copied` when a file has been copied in the working directory.                        |
+| `deleted`    | Displays `deleted` when a file has been deleted in the working directory.                      |
+| `modified`   | Displays `modified` when a file has been modified in the working directory.                    |
+| `renamed`    | Displays `renamed` when a file has been renamed in the working directory.                      |
+| style\*      | Mirrors the value of option `style`.                                                           |
+
+\*: この変数は、スタイル文字列の一部としてのみ使用することができます。
+
+The following variable can be used in `added`, `copied`, `deleted`, `modified` and `renamed`:
+
+| 変数      | 説明            |
+| ------- | ------------- |
+| `count` | ファイルの数を表示します。 |
+
+### 設定例
+
+Show symbols:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+conflicted = '🏳'
+description_present = ""
+hidden = '🥷'
+immutable = '🔒'
+added = '📦'
+deleted = '🗑'
+modified = '📝'
+renamed = '👅'
+```
+
+Add `count` to symbols supporting it:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+added = "+$count"
+copied = "=$count"
+deleted = "✘$count"
+modified = "~$count"
+renamed = "»$count"
 ```
 
 ## ジョブ
@@ -2940,7 +3174,7 @@ The `maven` module indicates the presence of a Maven project in the current dire
 デフォルトでは次の条件のいずれかが満たされると、モジュールが表示されます。
 
 - The current directory contains a `pom.xml` file.
-- The current directory contains a `.mvn/wrapper/maven-wrapper.properties` file.
+- The current directory contains a `.mvn` directory.
 
 If you use an alternate POM syntax (for example `pom.hocon`), add its filename to `detect_files`.
 
@@ -2980,13 +3214,13 @@ The `memory_usage` module shows current system memory and swap usage.
 
 ### オプション
 
-| オプション       | デフォルト                                          | 説明                                                  |
-| ----------- | ---------------------------------------------- | --------------------------------------------------- |
-| `threshold` | `75`                                           | この閾値を超えない限り、メモリ使用率は表示されません。                         |
-| `format`    | `'via $symbol [${ram}( \| ${swap})]($style) '` | module のフォーマットです。                                   |
-| `記号`        | `'🐏'`                                         | メモリ使用率を表示する前に使用される記号です。                             |
-| `style`     | `'bold dimmed white'`                          | モジュールのスタイルです。                                       |
-| `disabled`  | `true`                                         | Disables the `memory_usage` module. |
+| オプション       | デフォルト                                     | 説明                                                  |
+| ----------- | ----------------------------------------- | --------------------------------------------------- |
+| `threshold` | `75`                                      | この閾値を超えない限り、メモリ使用率は表示されません。                         |
+| `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | module のフォーマットです。                                   |
+| `記号`        | `'🐏 '`                                   | メモリ使用率を表示する前に使用される記号です。                             |
+| `style`     | `'bold dimmed white'`                     | モジュールのスタイルです。                                       |
+| `disabled`  | `true`                                    | Disables the `memory_usage` module. |
 
 ### 変数
 
@@ -3169,7 +3403,8 @@ The `mise` module shows the current mise health as reported by running `mise doc
 # ~/.config/starship.toml
 
 [mise]
-health = 'ready'
+disabled = false
+healthy_symbol = 'ready'
 ```
 
 ## Mojo
@@ -3213,12 +3448,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### オプション
 
-| オプション      | デフォルト                      | 説明                                                                                              |
-| ---------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `記号`       | `'✉️ '`                    | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`            | モジュールのスタイルです。                                                                                   |
-| `format`   | `'[$symbol$name]($style)'` | module のフォーマットです。                                                                               |
-| `disabled` | `false`                    | Disables the `nats` module.                                                     |
+| オプション      | デフォルト                         | 説明                                                                                              |
+| ---------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `記号`       | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
+| `style`    | `'bold purple'`               | モジュールのスタイルです。                                                                                   |
+| `format`   | `'[$symbol($name )]($style)'` | module のフォーマットです。                                                                               |
+| `disabled` | `true`                        | Disables the `nats` module.                                                     |
 
 ### 変数
 
@@ -3321,7 +3556,7 @@ The `nix_shell` module shows the [nix-shell](https://nixos.org/guides/nix-pills/
 | オプション         | デフォルト                                          | 説明                                                                                    |
 | ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `format`      | `'via [$symbol$state( \($name\))]($style) '` | module のフォーマットです。                                                                     |
-| `記号`          | `'❄️ '`                                        | A format string representing the symbol of nix-shell.                 |
+| `記号`          | `'❄️  '`                                       | A format string representing the symbol of nix-shell.                 |
 | `style`       | `'bold blue'`                                  | モジュールのスタイルです。                                                                         |
 | `impure_msg`  | `'impure'`                                     | A format string shown when the shell is impure.                       |
 | `pure_msg`    | `'pure'`                                       | A format string shown when the shell is pure.                         |
@@ -3370,17 +3605,17 @@ Additionally, the module will be hidden by default if the directory contains a `
 
 ### オプション
 
-| オプション               | デフォルト                                         | 説明                                                                                                                                                    |
-| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`          | module のフォーマットです。                                                                                                                                     |
-| `version_format`    | `'v${raw}'`                                   | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch`                                                               |
-| `記号`                | `' '`                                        | A format string representing the symbol of Node.js.                                                                   |
-| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`    | どの拡張子がこのモジュールをアクティブにするか                                                                                                                               |
-| `detect_files`      | `['package.json', '.node-version', '.nvmrc']` | どのファイル名がこのモジュールをアクティブにするか                                                                                                                             |
-| `detect_folders`    | `['node_modules']`                            | どのフォルダーがこのモジュールをアクティブにするか                                                                                                                             |
-| `style`             | `'bold green'`                                | モジュールのスタイルです。                                                                                                                                         |
-| `disabled`          | `false`                                       | Disables the `nodejs` module.                                                                                                         |
-| `not_capable_style` | `'bold red'`                                  | The style for the module when an engines property in package.json does not match the Node.js version. |
+| オプション               | デフォルト                                                                                                                               | 説明                                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`                                                                                                | module のフォーマットです。                                                                                                                                     |
+| `version_format`    | `'v${raw}'`                                                                                                                         | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch`                                                               |
+| `記号`                | `' '`                                                                                                                              | A format string representing the symbol of Node.js.                                                                   |
+| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`                                                                                          | どの拡張子がこのモジュールをアクティブにするか                                                                                                                               |
+| `detect_files`      | `['package.json', '.node-version', '.nvmrc', '!bunfig.toml', '!bun.lock', '!bun.lockb', '!deno.json', '!deno.jsonc', '!deno.lock']` | どのファイル名がこのモジュールをアクティブにするか                                                                                                                             |
+| `detect_folders`    | `['node_modules']`                                                                                                                  | どのフォルダーがこのモジュールをアクティブにするか                                                                                                                             |
+| `style`             | `'bold green'`                                                                                                                      | モジュールのスタイルです。                                                                                                                                         |
+| `disabled`          | `false`                                                                                                                             | Disables the `nodejs` module.                                                                                                         |
+| `not_capable_style` | `'bold red'`                                                                                                                        | The style for the module when an engines property in package.json does not match the Node.js version. |
 
 ### 変数
 
@@ -3536,7 +3771,7 @@ to fetch the current project in use.
 | オプション      | デフォルト                                           | 説明                                                                             |
 | ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`   | `'on [$symbol$cloud(\($project\))]($style) '` | module のフォーマットです。                                                              |
-| `記号`       | `'☁️ '`                                         | The symbol used before displaying the current OpenStack cloud. |
+| `記号`       | `'☁️  '`                                        | The symbol used before displaying the current OpenStack cloud. |
 | `style`    | `'bold yellow'`                                 | モジュールのスタイルです。                                                                  |
 | `disabled` | `false`                                         | Disables the `openstack` module.                               |
 
@@ -3687,7 +3922,7 @@ Arch = "Arch is the best! "
 
 The `package` module is shown when the current directory is the repository for a
 package, and shows its current version. The module currently supports `npm`, `nimble`, `cargo`,
-`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml` and `dart` packages.
+`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml`, `dart` and `zig` packages.
 
 - [**npm**](https://docs.npmjs.com/cli/commands/npm) – The `npm` package version is extracted from the `package.json` present
   in the current directory
@@ -3699,7 +3934,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory
 - [**Composer**](https://getcomposer.org/) – The `composer` package version is extracted from the `composer.json` present
   in the current directory
-- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` present in the current directory
+- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` or `build.gradle.kts` present in the current directory
 - [**Julia**](https://docs.julialang.org/en/v1/stdlib/Pkg/) - The package version is extracted from the `Project.toml` present in the current directory
 - [**Mix**](https://hexdocs.pm/mix/) - The `mix` package version is extracted from the `mix.exs` present in the current directory
 - [**Helm**](https://helm.sh/docs/helm/helm_package/) - The `helm` chart version is extracted from the `Chart.yaml` present in the current directory
@@ -3711,6 +3946,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
 - [**SBT**](https://scala-sbt.org) - The `sbt` package version is extracted from the `build.sbt` present in the current directory
 - [**Daml**](https://www.digitalasset.com/developers) - The `daml` package version is extracted from the `daml.yaml` present in the current directory
 - [**Dart**](https://pub.dev/) - The `dart` package version is extracted from the `pubspec.yaml` present in the current directory
+- [**Zig**](https://ziglang.org) - The `zig` package version is extracted from the `build.zig.zon` present in the current directory
 
 > ⚠️ The version being shown is that of the package whose source code is in your
 > current directory, not your package manager.
@@ -3865,7 +4101,7 @@ environment and project name, if `$PIXI_ENVIRONMENT_NAME` is set.
 | `show_default_environment` | `true`                                                    | Whether to indicate that the `default` environment of your project is activated.         |
 | `pixi_binary`              | `['pixi']`                                                | Configures the pixi binary that Starship should execute when getting the version.        |
 | `detect_extensions`        | `[]`                                                      | どの拡張子がこのモジュールをアクティブにするか                                                                                  |
-| `detect_files`             | `['pixi.toml']`                                           | どのファイル名がこのモジュールをアクティブにするか                                                                                |
+| `detect_files`             | `['pixi.toml', 'pixi.lock']`                              | どのファイル名がこのモジュールをアクティブにするか                                                                                |
 | `detect_folders`           | `[]`                                                      | どのフォルダーがこのモジュールをアクティブにするか                                                                                |
 | `disabled`                 | `false`                                                   | Disables the `pixi` module.                                                              |
 
@@ -3926,7 +4162,7 @@ The `pulumi` module shows the current username, selected [Pulumi Stack](https://
 
 ### 設定例
 
-#### With Pulumi Version
+#### With Pulumi Version {#with-pulumi-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -4005,7 +4241,7 @@ name. Otherwise, it will display the version number from `python --version`.
 - The current directory contains a `tox.ini` file
 - The current directory contains a file with the `.py` extension.
 - The current directory contains a file with the `.ipynb` extension.
-- 仮想環境がアクティブである
+- The `VIRTUAL_ENV` environment variable is set
 
 ### オプション
 
@@ -4016,11 +4252,12 @@ name. Otherwise, it will display the version number from `python --version`.
 | `記号`                 | `'🐍 '`                                                                                                      | A format string representing the symbol of Python                                                     |
 | `style`              | `'yellow bold'`                                                                                              | モジュールのスタイルです。                                                                                         |
 | `pyenv_version_name` | `false`                                                                                                      | pyenvを使用してPythonバージョンを取得します                                                                           |
-| `pyenv_prefix`       | `'pyenv'`                                                                                                    | Prefix before pyenv version display, only used if pyenv is used                                       |
+| `pyenv_prefix`       | `'pyenv '`                                                                                                   | Prefix before pyenv version display, only used if pyenv is used                                       |
 | `python_binary`      | `['python', 'python3', 'python2']`                                                                           | Configures the python binaries that Starship should execute when getting the version. |
 | `detect_extensions`  | `['py', 'ipynb']`                                                                                            | どの拡張子がこのモジュールをアクティブにするか                                                                               |
 | `detect_files`       | `['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', 'requirements.txt', 'setup.py', 'tox.ini']` | どのファイル名がこのモジュールをアクティブにするか                                                                             |
 | `detect_folders`     | `[]`                                                                                                         | どのフォルダーがこのモジュールをアクティブにするか                                                                             |
+| `detect_env_vars`    | `['VIRTUAL_ENV']`                                                                                            | Which environment variable(s) should trigger this module                           |
 | `generic_venv_names` | `[]`                                                                                                         | Which venv names should be replaced with the parent directory name.                   |
 | `disabled`           | `false`                                                                                                      | Disables the `python` module.                                                         |
 
@@ -4114,7 +4351,7 @@ The `quarto` module shows the current installed version of Quarto used in a proj
 | `version_format`    | `'v${raw}'`                          | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `記号`                | `'⨁ '`                               | A format string representing the symbol of Quarto                                       |
 | `style`             | `'bold #75AADB'`                     | モジュールのスタイルです。                                                                           |
-| `detect_extensions` | `['.qmd']`                           | どの拡張子がこのモジュールをアクティブにするか                                                                 |
+| `detect_extensions` | `['qmd']`                            | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `['_quarto.yml']`                    | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `[]`                                 | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `disabled`          | `false`                              | Disables the `quarto` module.                                           |
@@ -4184,7 +4421,7 @@ The `raku` module shows the currently installed version of [Raku](https://www.ra
 | オプション               | デフォルト                                            | 説明                                                                                      |
 | ------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version-$vm_version )]($style)'` | モジュールのフォーマット文字列。                                                                        |
-| `version_format`    | `'v${raw}'`                                      | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `version_format`    | `'${raw}'`                                       | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `記号`                | `'🦋 '`                                          | The symbol used before displaying the version of Raku                                   |
 | `detect_extensions` | `['p6', 'pm6', 'pod6', 'raku', 'rakumod']`       | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `['META6.json']`                                 | どのファイル名がこのモジュールをアクティブにするか                                                               |
@@ -4224,7 +4461,7 @@ By default the `red` module shows the currently installed version of [Red](https
 | `format`            | `'via [$symbol($version )]($style)'` | module のフォーマットです。                                                                       |
 | `version_format`    | `'v${raw}'`                          | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `記号`                | `'🔺 '`                              | A format string representing the symbol of Red.                         |
-| `detect_extensions` | `['red']`                            | どの拡張子がこのモジュールをアクティブにするか                                                                 |
+| `detect_extensions` | `['red', 'reds']`                    | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `[]`                                 | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `[]`                                 | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `style`             | `'red bold'`                         | モジュールのスタイルです。                                                                           |
@@ -4356,7 +4593,7 @@ The `scala` module shows the currently installed version of [Scala](https://www.
 | `detect_files`      | `['.scalaenv', '.sbtenv', 'build.sbt']`  | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `['.metals']`                            | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `記号`                | `'🆂 '`                                  | A format string representing the symbol of Scala.                       |
-| `style`             | `'red dimmed'`                           | モジュールのスタイルです。                                                                           |
+| `style`             | `'red bold'`                             | モジュールのスタイルです。                                                                           |
 | `disabled`          | `false`                                  | Disables the `scala` module.                                            |
 
 ### 変数
@@ -4376,6 +4613,79 @@ The `scala` module shows the currently installed version of [Scala](https://www.
 
 [scala]
 symbol = '🌟 '
+```
+
+## Scaleway
+
+The `scaleway` module shows the current Scaleway configuration: active profile,
+organization, project, [zone](https://www.scaleway.com/en/docs/console/account/reference-content/regions-and-zones/), region and API URL.
+It follows the [scaleway SDK](https://github.com/scaleway/scaleway-sdk-go) config file resolution
+(`$SCW_CONFIG_PATH` then `$XDG_CONFIG_HOME/scw/config.{yaml,yml}`, then `$HOME/.config/scw/config.{yaml,yml}`),
+merging the active profile's settings over the root ones.
+
+The module will display when a Scaleway configuration is set (any of the
+following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
+`access_key`/`secret_key` in the config file), unless `force_display` is set to
+`true`:
+
+- `SCW_DEFAULT_ORGANIZATION_ID` environment variable
+- `SCW_DEFAULT_PROJECT_ID` environment variable
+- `SCW_DEFAULT_REGION` environment variable
+- `SCW_DEFAULT_ZONE` environment variable
+- `SCW_PROFILE` environment variable
+- `SCW_API_URL` environment variable
+- or a Scaleway config file containing any of these settings
+
+### オプション
+
+| オプション                  | デフォルト                                             | 説明                                                                          |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"` | module のフォーマットです。                                                           |
+| `記号`                   | `'☁️  '`                                          | The symbol used before displaying the Scaleway information. |
+| `style`                | `'purple'`                                        | モジュールのスタイルです。                                                               |
+| `organization_aliases` |                                                   | Table of aliases for organization IDs.                      |
+| `project_aliases`      |                                                   | Table of aliases for project IDs.                           |
+| `region_aliases`       |                                                   | Table of aliases for regions.                               |
+| `zone_aliases`         |                                                   | Table of aliases for zones.                                 |
+| `api_url_aliases`      |                                                   | Table of aliases for API URLs.                              |
+| `force_display`        | `false`                                           | If `true` displays info even if no credentials are set.     |
+| `disabled`             | `true`                                            | Disables the `scaleway` module.                             |
+
+### 変数
+
+| 変数                           | 設定例                        | 説明                                           |
+| ---------------------------- | -------------------------- | -------------------------------------------- |
+| profile                      | `production`               | The active Scaleway profile                  |
+| organization                 | `11111111-1111-1111-...`   | The organization ID, or its alias if defined |
+| project                      | `11111111-1111-1111-...`   | The project ID, or its alias if defined      |
+| zone                         | `fr-par-1`                 | The default zone, or its alias if defined    |
+| region                       | `fr-par`                   | The default region, or its alias if defined  |
+| api_url | `https://api.scaleway.com` | The API URL, or its alias if defined         |
+| symbol                       |                            | オプション `symbol` の値をミラーする                      |
+| style\*                      |                            | オプション `style` の値をミラーする                       |
+
+\*: この変数は、スタイル文字列の一部としてのみ使用することができます。
+
+### 設定例
+
+```toml
+# ~/.config/starship.toml
+
+[scaleway]
+format = 'on [$symbol($profile )($project )(\[$zone\] )]($style) '
+style = 'violet bold'
+symbol = '☁️ '
+
+[scaleway.project_aliases]
+'11111111-1111-1111-1111-111111111111' = 'my-project'
+
+[scaleway.region_aliases]
+'fr-par' = '🇫🇷'
+'nl-ams' = '🇳🇱'
+
+[scaleway.zone_aliases]
+'fr-par-1' = '🗼'
+'nl-ams-1' = '🌷'
 ```
 
 ## Shell
@@ -4527,17 +4837,17 @@ The module will be shown if any of the following conditions are met:
 
 ### オプション
 
-| オプション               | デフォルト                                                        | 説明                                                                                      |
-| ------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                         | module のフォーマットです。                                                                       |
-| `version_format`    | `'v${major}.${minor}.${patch}'`                              | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `記号`                | `'S '`                                                       | A format string representing the symbol of Solidity                                     |
-| \`compiler          | ['solc'] | The default compiler for Solidity.                                      |
-| `detect_extensions` | `['sol']`                                                    | どの拡張子がこのモジュールをアクティブにするか                                                                 |
-| `detect_files`      | `[]`                                                         | どのファイル名がこのモジュールをアクティブにするか                                                               |
-| `detect_folders`    | `[]`                                                         | どのフォルダーがこのモジュールをアクティブにするか                                                               |
-| `style`             | `'bold blue'`                                                | モジュールのスタイルです。                                                                           |
-| `disabled`          | `false`                                                      | Disables this module.                                                   |
+| オプション               | デフォルト                               | 説明                                                                                      |
+| ------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version)]($style)'` | module のフォーマットです。                                                                       |
+| `version_format`    | `'v${major}.${minor}.${patch}'`     | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `記号`                | `'S '`                              | A format string representing the symbol of Solidity                                     |
+| `compiler`          | `['solc']`                          | The default compiler for Solidity.                                      |
+| `detect_extensions` | `['sol']`                           | どの拡張子がこのモジュールをアクティブにするか                                                                 |
+| `detect_files`      | `[]`                                | どのファイル名がこのモジュールをアクティブにするか                                                               |
+| `detect_folders`    | `[]`                                | どのフォルダーがこのモジュールをアクティブにするか                                                               |
+| `style`             | `'bold blue'`                       | モジュールのスタイルです。                                                                           |
+| `disabled`          | `false`                             | Disables this module.                                                   |
 
 ### 変数
 
@@ -4566,7 +4876,7 @@ The `spack` module shows the current [Spack](https://spack.readthedocs.io/en/lat
 | オプション               | デフォルト                                  | 説明                                                                                                                              |
 | ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `truncation_length` | `1`                                    | 環境パスを切り捨てて表示するディレクトリの数。 `0` means no truncation. Also see the [`directory`](#directory) module. |
-| `記号`                | `'🅢  '`                               | 環境名の直前に使用されるシンボルです。                                                                                                             |
+| `記号`                | `'🅢 '`                                | 環境名の直前に使用されるシンボルです。                                                                                                             |
 | `style`             | `'bold blue'`                          | モジュールのスタイルです。                                                                                                                   |
 | `format`            | `'via [$symbol$environment]($style) '` | module のフォーマットです。                                                                                                               |
 | `disabled`          | `false`                                | Disables the `spack` module.                                                                                    |
@@ -4664,13 +4974,14 @@ The `sudo` module displays if sudo credentials are currently cached.
 
 ### オプション
 
-| オプション           | デフォルト                    | 説明                                          |
-| --------------- | ------------------------ | ------------------------------------------- |
-| `format`        | `'[as $symbol]($style)'` | モジュールのフォーマットです。                             |
-| `記号`            | `'🧙 '`                  | 資格情報がキャッシュされたときに表示されるシンボルです。                |
-| `style`         | `'bold blue'`            | モジュールのスタイルです。                               |
-| `allow_windows` | `false`                  | Windows にはデフォルトで sudo がないため、既定で無効になります。     |
-| `disabled`      | `true`                   | Disables the `sudo` module. |
+| オプション              | デフォルト                    | 説明                                                                                          |
+| ------------------ | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `format`           | `'[as $symbol]($style)'` | モジュールのフォーマットです。                                                                             |
+| `記号`               | `'🧙 '`                  | 資格情報がキャッシュされたときに表示されるシンボルです。                                                                |
+| `style`            | `'bold blue'`            | モジュールのスタイルです。                                                                               |
+| `allow_windows`    | `false`                  | Windows にはデフォルトで sudo がないため、既定で無効になります。                                                     |
+| `disabled`         | `true`                   | Disables the `sudo` module.                                                 |
+| `use_legacy_check` | `false`                  | Uses the legacy sudo check for compatibility with older versions of `sudo`. |
 
 ### 変数
 
@@ -4753,7 +5064,7 @@ It supports both Hashicorp Terraform and OpenTofu for version detection.
 デフォルトでは次の条件のいずれかが満たされると、モジュールが表示されます。
 
 - The current directory contains a `.terraform` folder
-- Current directory contains a file with the `.tf`, `.tfplan` or `.tfstate` extensions
+- Current directory contains a file with the `.tf`, `.tofu`, `.tfplan` or `.tfstate` extensions
 
 ### オプション
 
@@ -4761,8 +5072,8 @@ It supports both Hashicorp Terraform and OpenTofu for version detection.
 | ------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol$workspace]($style) '`                    | モジュールのフォーマット文字列。                                                                        |
 | `version_format`    | `'v${raw}'`                                             | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `記号`                | `'💠'`                                                  | ワークスペースの前に表示されるフォーマット文字列。                                                               |
-| `detect_extensions` | `['tf', 'tfplan', 'tfstate']`                           | どの拡張子がこのモジュールをアクティブにするか                                                                 |
+| `記号`                | `'💠 '`                                                 | ワークスペースの前に表示されるフォーマット文字列。                                                               |
+| `detect_extensions` | `['tf', 'tofu', 'tfplan', 'tfstate']`                   | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `[]`                                                    | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `['.terraform']`                                        | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `style`             | `'bold 105'`                                            | モジュールのスタイルです。                                                                           |
@@ -4782,7 +5093,7 @@ It supports both Hashicorp Terraform and OpenTofu for version detection.
 
 ### 設定例
 
-#### Terraform バージョン表示あり
+#### With Terraform Version {#with-terraform-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -4819,7 +5130,7 @@ The `format` configuration value is used by the [`jiff`](https://crates.io/crate
 | `style`           | `'bold yellow'`         | モジュールのスタイルです。                                                                                                                                                                      |
 | `utc_time_offset` | `'local'`               | 使用するUTCオフセットを設定します。 Either an IANA time zone name or a range from -24 &lt; x &lt; 24. フロートが30/45分のタイムゾーンオフセットに対応できるようにします。 |
 | `disabled`        | `true`                  | Disables the `time` module.                                                                                                                                        |
-| `time_range`      | `'-'`                   | モジュールを表示する時間帯を設定します。 時刻は24時間形式で指定する必要があります。                                                                                                                                        |
+| `time_range`      | `'-'`                   | モジュールを表示する時間帯を設定します。時刻は24時間形式で指定する必要があります。                                                                                                                                         |
 
 If `use_12hr` is `true`, then `time_format` defaults to `'%r'`. Otherwise, it defaults to `'%T'`.
 Manually setting `time_format` will override the `use_12hr` setting.
@@ -4876,7 +5187,7 @@ The `typst` module shows the current installed version of Typst used in a projec
 | `version_format`    | `'v${raw}'`                          | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `記号`                | `'t '`                               | A format string representing the symbol of Typst                                        |
 | `style`             | `'bold #0093A7'`                     | モジュールのスタイルです。                                                                           |
-| `detect_extensions` | `['.typ']`                           | どの拡張子がこのモジュールをアクティブにするか                                                                 |
+| `detect_extensions` | `['typ']`                            | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `['template.typ']`                   | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `[]`                                 | どのフォルダーがこのモジュールをアクティブにするか                                                               |
 | `disabled`          | `false`                              | Disables the `typst` module.                                            |
@@ -5030,10 +5341,11 @@ The module will be shown only if a configured VCS is currently in use.
 
 | オプション            | デフォルト                                                       | 説明                                                                    |
 | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `order`          | `["git", "hg", "pijul", "fossil"]`                          | The order in which to search VCSes.                   |
+| `order`          | `["git", "jj", "hg", "pijul", "fossil"]`                    | The order in which to search VCSes.                   |
 | `fossil_modules` | `"$fossil_branch$fossil_metrics"`                           | Modules to show when a Fossil repository is found.    |
 | `git_modules`    | `"$git_branch$git_commit$git_state$git_metrics$git_status"` | Modules to show when a Git repository is found.       |
 | `hg_modules`     | `"$hg_branch$hg_state"`                                     | Modules to show when a Mercurial repository is found. |
+| `jj_modules`     | `"$jj_bookmark$jj_change$jj_metrics$jj_status"`             | Modules to show when a Jujutsu repository is found.   |
 | `pijul_modules`  | `"$pijul_channel"`                                          | Modules to show when a Pijul repository is found.     |
 | `disabled`       | `false`                                                     | Disables the `vcs` module.                            |
 
@@ -5104,7 +5416,7 @@ The `xmake` module shows the currently installed version of [XMake](https://xmak
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | module のフォーマットです。                                                                       |
 | `version_format`    | `'v${raw}'`                          | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `記号`                | `'△ '`                               | cmakeのバージョンの前に使用される記号                                                                   |
+| `記号`                | `'△ '`                               | The symbol used before the version of xmake.                            |
 | `detect_extensions` | `[]`                                 | どの拡張子がこのモジュールをアクティブにするか                                                                 |
 | `detect_files`      | `['xmake.lua']`                      | どのファイル名がこのモジュールをアクティブにするか                                                               |
 | `detect_folders`    | `[]`                                 | どのフォルダーがこのモジュールをアクティブにするか                                                               |
@@ -5187,8 +5499,12 @@ The `custom` modules show the output of some arbitrary commands.
 > [!WARNING]
 > If `unsafe_no_escape` is enabled or prior to starship v1.20 command output is printed unescaped to the prompt.
 >
-> コマンドが生成するいかなる出力もそのままプロンプト内に表示されます。 This means if the output
-> contains shell-specific interpretable sequences, they could be interpreted on display.
+> By default (`unsafe_no_escape = false`), Starship escapes shell-interpretable characters in command output and shows
+> its terminal control characters as text, such as `^[` for an escape, keeping only line breaks, tabs, SGR styling
+> sequences (`\e[...m`) and `http(s)` hyperlinks (`\e]8;;https://...\e\\`) as they are.
+>
+> When `unsafe_no_escape` is enabled, whatever output the command generates is printed unmodified in the prompt. This means if the output
+> contains shell-specific interpretable sequences or terminal control sequences, they could be interpreted on display.
 > Depending on the shell, this can mean that e.g. strings enclosed by backticks are executed by the shell.
 > Such sequences are usually shell specific, e.g. you can write a command module that writes bash sequences,
 > e.g. `\h`, but this module will not work in a fish or zsh shell.
@@ -5201,12 +5517,12 @@ The `custom` modules show the output of some arbitrary commands.
 
 | オプション               | デフォルト                           | 説明                                                                                                                                                                                                                                                                                        |
 | ------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `command`           | `''`                            | その出力が表示されるコマンド。 コマンドはシェルの標準入力に渡されます。                                                                                                                                                                                                                                                      |
+| `command`           | `''`                            | その出力が表示されるコマンド。コマンドはシェルの標準入力に渡されます。                                                                                                                                                                                                                                                       |
 | `when`              | `false`                         | Either a boolean value (`true` or `false`, without quotes) or a string shell command used as a condition to show the module. In case of a string, the module will be shown if the `shell` returns a `0` status code from executing it. |
 | `require_repo`      | `false`                         | If `true`, the module will only be shown in paths containing a (git) repository. 他のオプションが指定されていない場合、このオプション単体では表示条件として不十分です。                                                                                                                           |
 | `shell`             |                                 | [この表の下を参照してください](#custom-command-shell)                                                                                                                                                                                                                                                   |
-| `説明`                | `'<custom module>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                              |
-| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell.                                                                                                                                                                             |
+| `説明`                | `'<custom config>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                              |
+| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell, and keeps its terminal control characters.                                                                                                                                  |
 | `detect_files`      | `[]`                            | 表示条件として確認する作業ディレクトリ内のファイル名を指定します。                                                                                                                                                                                                                                                         |
 | `detect_folders`    | `[]`                            | 表示条件として確認する作業ディレクトリ内のディレクトリ名を指定します。                                                                                                                                                                                                                                                       |
 | `detect_extensions` | `[]`                            | 表示条件として確認する作業ディレクトリ内のファイルの拡張子を指定します。                                                                                                                                                                                                                                                      |
@@ -5215,7 +5531,7 @@ The `custom` modules show the output of some arbitrary commands.
 | `format`            | `'[$symbol($output )]($style)'` | module のフォーマットです。                                                                                                                                                                                                                                                                         |
 | `disabled`          | `false`                         | Disables this `custom` module.                                                                                                                                                                                                                                            |
 | `os`                |                                 | モジュールが表示されるオペレーティングシステムの名前 (unix, linux, macos, windows, ...)。 ) [See possible values](https://doc.rust-lang.org/std/env/consts/constant.OS.html).                                                     |
-| `use_stdin`         |                                 | シェルに対してコマンドを標準出力を介して指定するか引数を介して指定するかの振る舞い上書きするおまけの boolen 値の設定です。 指定がない場合、(cmd, nushell などのようにシェルのサポート外でない限り) 標準入力が既定で使われます。 設定するとシェル固有の引数処理を無効にします。                                                                                                                   |
+| `use_stdin`         |                                 | シェルに対してコマンドを標準出力を介して指定するか引数を介して指定するかの振る舞い上書きするおまけの boolen 値の設定です。指定がない場合、(cmd, nushell などのようにシェルのサポート外でない限り) 標準入力が既定で使われます。設定するとシェル固有の引数処理を無効にします。                                                                                                                     |
 | `ignore_timeout`    | `false`                         | Ignore global `command_timeout` setting and keep running external commands, no matter how long they take.                                                                                                                                                                 |
 
 ### 変数
@@ -5228,7 +5544,7 @@ The `custom` modules show the output of some arbitrary commands.
 
 \*: この変数は、スタイル文字列の一部としてのみ使用することができます。
 
-#### カスタムコマンドを実行するシェル
+#### Custom command shell {#custom-command-shell}
 
 `shell` accepts a non-empty list of strings, where:
 
