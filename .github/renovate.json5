@@ -15,8 +15,7 @@
         '📦 dependencies',
     ],
     minimumReleaseAge: '4 days',
-    // TODO: re-enable when hosted renovate gets updated
-    // minimumReleaseAgePackageManagerSync: true,
+    minimumReleaseAgePackageManagerSync: true,
     semanticCommits: 'enabled',
     semanticCommitType: 'build',
     rangeStrategy: 'bump',
