@@ -2,7 +2,7 @@ use super::{Context, Module, ModuleConfig};
 
 use crate::configs::cmd_duration::CmdDurationConfig;
 use crate::formatter::StringFormatter;
-use crate::utils::render_time;
+use crate::utils::duration::render_duration;
 
 /// Outputs the time it took the last command to execute
 ///
@@ -21,7 +21,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     }
 
     let elapsed = context.get_cmd_duration()?;
-    let config_min = config.min_time as u128;
+    let config_min = config.min_time as u64;
 
     if elapsed < config_min {
         return None;
@@ -34,7 +34,11 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 _ => None,
             })
             .map(|variable| match variable {
-                "duration" => Some(Ok(render_time(elapsed, config.show_milliseconds))),
+                "duration" => Some(Ok(render_duration(
+                    elapsed,
+                    config.show_milliseconds,
+                    &config.duration_format,
+                ))),
                 _ => None,
             })
             .parse(None, Some(context))
@@ -56,7 +60,7 @@ fn undistract_me<'a>(
     module: Module<'a>,
     _config: &CmdDurationConfig,
     _context: &'a Context,
-    _elapsed: u128,
+    _elapsed: u64,
 ) -> Module<'a> {
     module
 }
@@ -66,11 +70,11 @@ fn undistract_me<'a>(
     module: Module<'a>,
     config: &CmdDurationConfig,
     context: &'a Context,
-    elapsed: u128,
+    elapsed: u64,
 ) -> Module<'a> {
     use notify_rust::{Notification, Timeout};
 
-    if config.show_notifications && config.min_time_to_notify as u128 <= elapsed {
+    if config.show_notifications && config.min_time_to_notify as u64 <= elapsed {
         if cfg!(target_os = "linux") {
             let in_graphical_session = ["DISPLAY", "WAYLAND_DISPLAY", "MIR_SOCKET"]
                 .iter()
@@ -190,6 +194,145 @@ mod tests {
             .collect();
 
         let expected = Some(format!("underwent {} ", Color::Yellow.bold().paint("5s")));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_preset_legacy() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                duration_format = "legacy"
+                show_milliseconds = true
+            })
+            .cmd_duration(10_000)
+            .collect();
+
+        let expected = Some(format!("took {} ", Color::Yellow.bold().paint("10s0ms")));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_preset_clock() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                duration_format = "clock"
+            })
+            .cmd_duration(90_000)
+            .collect();
+
+        let expected = Some(format!("took {} ", Color::Yellow.bold().paint("01:30")));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_preset_clock_with_hours_and_milliseconds() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                duration_format = "clock"
+                show_milliseconds = true
+            })
+            .cmd_duration(10_110_500)
+            .collect();
+
+        let expected = Some(format!(
+            "took {} ",
+            Color::Yellow.bold().paint("02:48:30.500")
+        ));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_custom_builder_options() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                [cmd_duration.duration_format]
+                designator = "short"
+                spacing = "between_units"
+                comma_after_designator = true
+            })
+            .cmd_duration(10_110_000)
+            .collect();
+
+        let expected = Some(format!(
+            "took {} ",
+            Color::Yellow.bold().paint("2hrs, 48mins, 30secs")
+        ));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_custom_fractional_seconds() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                min_time = 0
+                [cmd_duration.duration_format]
+                fractional = "second"
+                precision = 2
+            })
+            .cmd_duration(1_250)
+            .collect();
+
+        let expected = Some(format!("took {} ", Color::Yellow.bold().paint("1.25s")));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_custom_unit_bounds_and_rounding() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                [cmd_duration.duration_format]
+                largest_unit = "minute"
+                smallest_unit = "second"
+                round_mode = "half_expand"
+                spacing = "between_units"
+            })
+            .cmd_duration(3_600_500)
+            .collect();
+
+        let expected = Some(format!("took {} ", Color::Yellow.bold().paint("60m 1s")));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_custom_padding_and_zero_unit() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                min_time = 0
+                [cmd_duration.duration_format]
+                padding = 2
+                zero_unit = "millisecond"
+            })
+            .cmd_duration(0)
+            .collect();
+
+        let expected = Some(format!("took {} ", Color::Yellow.bold().paint("00ms")));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn config_unknown_duration_format_key_preserves_rest_of_module_config() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                format = "underwent [$duration]($style) "
+                [cmd_duration.duration_format]
+                spacing = "between_units"
+                unknown_nested_key = true
+            })
+            .cmd_duration(90_000)
+            .collect();
+
+        let expected = Some(format!(
+            "underwent {} ",
+            Color::Yellow.bold().paint("1m 30s")
+        ));
         assert_eq!(expected, actual);
     }
 }

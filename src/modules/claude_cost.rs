@@ -41,14 +41,8 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 })
                 .map(|variable| match variable {
                     "cost" => Some(Ok(format!("{total_cost:.2}"))),
-                    "duration" => Some(Ok(render_time(
-                        u128::from(cost_info.total_duration_ms),
-                        false,
-                    ))),
-                    "api_duration" => Some(Ok(render_time(
-                        u128::from(cost_info.total_api_duration_ms),
-                        false,
-                    ))),
+                    "duration" => Some(Ok(render_time(cost_info.total_duration_ms, false))),
+                    "api_duration" => Some(Ok(render_time(cost_info.total_api_duration_ms, false))),
                     "lines_added" => Some(Ok(humanize_int(cost_info.total_lines_added))),
                     "lines_removed" => Some(Ok(humanize_int(cost_info.total_lines_removed))),
                     _ => None,
@@ -126,7 +120,7 @@ mod tests {
             actual,
             Some(format!(
                 "{} ",
-                Color::Yellow.bold().paint("1.23 1m0s 45s 1.2k 500")
+                Color::Yellow.bold().paint("1.23 1m 45s 1.2k 500")
             )),
         );
     }
