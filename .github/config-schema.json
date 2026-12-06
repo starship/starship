@@ -277,6 +277,7 @@
         "format": "took [$duration]($style) ",
         "style": "yellow bold",
         "show_milliseconds": false,
+        "duration_format": "default",
         "disabled": false,
         "show_notifications": false,
         "min_time_to_notify": 45000
@@ -2598,6 +2599,10 @@
           "type": "boolean",
           "default": false
         },
+        "duration_format": {
+          "$ref": "#/$defs/DurationFormat",
+          "default": "default"
+        },
         "disabled": {
           "type": "boolean",
           "default": false
@@ -2621,6 +2626,167 @@
         }
       },
       "additionalProperties": false
+    },
+    "DurationFormat": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DurationFormatPreset"
+        },
+        {
+          "$ref": "#/$defs/FriendlyDurationConfig"
+        }
+      ]
+    },
+    "DurationFormatPreset": {
+      "type": "string",
+      "enum": [
+        "default",
+        "legacy",
+        "clock"
+      ]
+    },
+    "FriendlyDurationConfig": {
+      "type": "object",
+      "properties": {
+        "designator": {
+          "$ref": "#/$defs/DurationDesignator",
+          "default": "compact"
+        },
+        "spacing": {
+          "$ref": "#/$defs/DurationSpacing",
+          "default": "none"
+        },
+        "direction": {
+          "$ref": "#/$defs/DurationDirection",
+          "default": "auto"
+        },
+        "comma_after_designator": {
+          "type": "boolean",
+          "default": false
+        },
+        "hours_minutes_seconds": {
+          "type": "boolean",
+          "default": false
+        },
+        "fractional": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationFractionalUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "precision": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "padding": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "zero_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "largest_unit": {
+          "$ref": "#/$defs/DurationUnit",
+          "default": "day"
+        },
+        "smallest_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "round_mode": {
+          "$ref": "#/$defs/DurationRoundMode",
+          "default": "half_expand"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DurationDesignator": {
+      "type": "string",
+      "enum": [
+        "verbose",
+        "short",
+        "compact",
+        "human_time"
+      ]
+    },
+    "DurationSpacing": {
+      "type": "string",
+      "enum": [
+        "none",
+        "between_units",
+        "between_units_and_designators"
+      ]
+    },
+    "DurationDirection": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "sign",
+        "force_sign",
+        "suffix"
+      ]
+    },
+    "DurationFractionalUnit": {
+      "type": "string",
+      "enum": [
+        "hour",
+        "minute",
+        "second",
+        "millisecond",
+        "microsecond"
+      ]
+    },
+    "DurationUnit": {
+      "type": "string",
+      "enum": [
+        "millisecond",
+        "second",
+        "minute",
+        "hour",
+        "day",
+        "week"
+      ]
+    },
+    "DurationRoundMode": {
+      "type": "string",
+      "enum": [
+        "ceil",
+        "floor",
+        "expand",
+        "trunc",
+        "half_ceil",
+        "half_floor",
+        "half_trunc",
+        "half_expand",
+        "half_even"
+      ]
     },
     "CobolConfig": {
       "type": "object",

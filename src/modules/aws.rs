@@ -294,7 +294,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         get_credentials_duration(context, aws_profile.as_ref(), &aws_config, &aws_creds).map(
             |duration| {
                 if duration > 0 {
-                    render_time((duration * 1000) as u128, false)
+                    render_time((duration as u64).saturating_mul(1000), false)
                 } else {
                     config.expiration_symbol.to_string()
                 }
@@ -798,7 +798,7 @@ credential_process = /opt/bin/awscreds-retriever
                 .collect();
 
             let possible_values = [
-                "30m2s", "30m1s", "30m0s", "29m59s", "29m58s", "29m57s", "29m56s", "29m55s",
+                "30m2s", "30m1s", "30m", "29m59s", "29m58s", "29m57s", "29m56s", "29m55s",
             ];
             let possible_values = possible_values.map(|duration| {
                 let segment_colored = format!("☁️  astronauts (ap-northeast-2) [{duration}] ");
@@ -850,7 +850,7 @@ aws_secret_access_key=dummy
                 // In principle, "30m" should be correct. However, bad luck in scheduling
                 // on shared runners may delay it.
                 let possible_values = [
-                    "30m2s", "30m1s", "30m0s", "29m59s", "29m58s", "29m57s", "29m56s", "29m55s",
+                    "30m2s", "30m1s", "30m", "29m59s", "29m58s", "29m57s", "29m56s", "29m55s",
                 ];
                 let possible_values = possible_values.map(|duration| {
                     let segment_colored = format!("☁️  astronauts (ap-northeast-2) [{duration}] ");
