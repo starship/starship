@@ -263,7 +263,7 @@ style = "bold blue"
 symbol = "▲ "
 
 [scaleway]
-format = " [scw](italic) [$symbol $profile $project $zone]($style)"
+format = " [scw](italic) [$symbol $profile $zone]($style)"
 style = "bold purple"
 symbol = "☁ "
 

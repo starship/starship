@@ -7,7 +7,7 @@ format = '\[[$symbol($profile)(\($region\))(\[$duration\])]($style)\]'
 format = '\[[$symbol($subscription)]($style)\]'
 
 [scaleway]
-format = '\[[$symbol($profile )($project )(\($zone\) )]($style)\]'
+format = '\[[$symbol($profile )(\($zone\) )]($style)\]'
 
 [battery]
 format = '\[[$symbol$percentage]($style)\]'
