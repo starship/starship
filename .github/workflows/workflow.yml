@@ -193,10 +193,9 @@ jobs:
           # cargo-wix does not require static crt
           RUSTFLAGS: ""
 
-      # Install Mercurial
-      - name: Setup | Mercurial (linux)
+      - name: Setup | Mercurial and Zsh test tools (linux)
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends mercurial
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends mercurial zsh expect
 
       - name: Setup | Mercurial (macos)
         if: matrix.os == 'macOS-latest'
@@ -224,6 +223,12 @@ jobs:
         env:
           # Avoid -D warnings on nightly builds
           CARGO_BUILD_WARNINGS: ${{ matrix.rust == 'stable' && 'deny' || 'allow' }}
+
+      - name: Test | Zsh transient prompt
+        if: runner.os != 'Windows' && matrix.rust == 'stable'
+        run: |
+          cargo build --locked
+          expect -f tests/zsh_transience.exp target/debug/starship
 
       - name: Build | Installer [Windows]
         continue-on-error: true
