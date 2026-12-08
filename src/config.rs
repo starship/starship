@@ -142,7 +142,10 @@ impl StarshipConfig {
                 Some(parsed)
             }
             Err(error) => {
-                log::error!("Unable to parse the config file: {error}");
+                log::error!(
+                    "Unable to parse the config file at {:?}: {error}",
+                    config_file_path.unwrap_or_default()
+                );
                 None
             }
         }
@@ -168,7 +171,7 @@ impl StarshipConfig {
                     log::Level::Error
                 };
 
-                log::log!(level, "Unable to read config file content: {e}");
+                log::log!(level, "Unable to read config file content at {config_file_path:?}: {e}");
                 None
             }
         }
