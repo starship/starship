@@ -1197,14 +1197,26 @@ java {
 
     #[test]
     fn test_extract_gradle_version_crlf() -> io::Result<()> {
-        for name in ["build.gradle", "build.gradle.kts"] {
+        for (name, contents, version) in [
+            (
+                "build.gradle",
+                "plugins {\r\n    id 'java'\r\n}\r\nversion = '0.1.0'\r\n",
+                "v0.1.0",
+            ),
+            (
+                "build.gradle",
+                "plugins {\r\n    id 'java'\r\n}\r\nversion '0.2.0'\r\n",
+                "v0.2.0",
+            ),
+            (
+                "build.gradle.kts",
+                "plugins {\r\n    id(\"java\")\r\n}\r\nversion = \"0.3.0\"\r\n",
+                "v0.3.0",
+            ),
+        ] {
             let project_dir = create_project_dir()?;
-            fill_config(
-                &project_dir,
-                name,
-                Some("plugins {\r\n    id 'java'\r\n}\r\nversion = '0.1.0'\r\n"),
-            )?;
-            expect_output(&project_dir, Some("v0.1.0"), None);
+            fill_config(&project_dir, name, Some(contents))?;
+            expect_output(&project_dir, Some(version), None);
             project_dir.close()?;
         }
         Ok(())
