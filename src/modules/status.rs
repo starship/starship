@@ -288,6 +288,40 @@ mod tests {
     }
 
     #[test]
+    fn conditional_symbol_with_variable() {
+        let expected = Some("E1 ".to_owned());
+        let actual = ModuleRenderer::new("status")
+            .status(1)
+            .config(toml::toml! {
+                [status]
+                disabled = false
+                symbol = "E$int"
+                format = "($symbol) "
+            })
+            .collect();
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn conditional_symbol_empty() {
+        let expected = Some("0|x 1".to_owned());
+        let actual = ModuleRenderer::new("status")
+            .status(1)
+            .pipestatus(&[0, 1])
+            .config(toml::toml! {
+                [status]
+                disabled = false
+                symbol = "x"
+                format = "($symbol )$status"
+                pipestatus = true
+                pipestatus_format = "$pipestatus"
+                pipestatus_separator = "|"
+            })
+            .collect();
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
     fn success_status_success_symbol_empty() {
         let expected = None;
 
