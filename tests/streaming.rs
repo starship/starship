@@ -61,6 +61,7 @@ enum Shell {
     Nushell,
     /// bash with readline, which draws each prompt once.
     Bash,
+    BashWithBle,
 }
 
 impl Shell {
@@ -69,7 +70,7 @@ impl Shell {
             Self::Zsh => "zsh",
             Self::Fish => "fish",
             Self::Nushell => "nu",
-            Self::Bash => "bash",
+            Self::Bash | Self::BashWithBle => "bash",
         }
     }
 
@@ -84,7 +85,9 @@ impl Shell {
     /// being refined.
     const fn input(self) -> &'static str {
         match self {
-            Self::Zsh | Self::Fish | Self::Bash => "printf 'RESULT:%s\\n' typed",
+            Self::Zsh | Self::Fish | Self::Bash | Self::BashWithBle => {
+                "printf 'RESULT:%s\\n' typed"
+            }
             Self::Nushell => "print ('RESULT:' + 'typed')",
         }
     }
@@ -93,7 +96,9 @@ impl Shell {
     /// finished, then prints `RESULT:typed`.
     const fn sleep_then_input(self) -> &'static str {
         match self {
-            Self::Zsh | Self::Fish | Self::Bash => "sleep 3; printf 'RESULT:%s\\n' typed",
+            Self::Zsh | Self::Fish | Self::Bash | Self::BashWithBle => {
+                "sleep 3; printf 'RESULT:%s\\n' typed"
+            }
             Self::Nushell => "sleep 3sec; print ('RESULT:' + 'typed')",
         }
     }
@@ -103,7 +108,7 @@ impl Shell {
     const fn right_prompt_indent(self) -> Option<usize> {
         match self {
             Self::Zsh => Some(1),
-            Self::Fish | Self::Nushell => Some(0),
+            Self::Fish | Self::Nushell | Self::BashWithBle => Some(0),
             Self::Bash => None,
         }
     }
@@ -113,12 +118,18 @@ impl Shell {
         matches!(self, Self::Zsh | Self::Fish)
     }
 
+    /// Whether the shell redraws its prompt in place for a new width: ble.sh
+    /// leaves the tail of a filled line on the row below it.
+    const fn redraws_in_place_for_a_new_width(self) -> bool {
+        !matches!(self, Self::BashWithBle)
+    }
+
     /// The command that turns on the shell's vi key bindings, if it has them.
     const fn vi_key_bindings(self) -> Option<&'static str> {
         match self {
             Self::Zsh => Some("bindkey -v"),
             Self::Fish => Some("fish_vi_key_bindings"),
-            Self::Nushell | Self::Bash => None,
+            Self::Nushell | Self::Bash | Self::BashWithBle => None,
         }
     }
 
@@ -147,9 +158,18 @@ impl Shell {
                     None,
                 )
             }
-            Self::Bash => {
+            Self::Bash | Self::BashWithBle => {
+                let ble = match self {
+                    Self::BashWithBle => {
+                        let ble = std::env::var_os("STARSHIP_TEST_BLE")
+                            .expect("STARSHIP_TEST_BLE names ble.sh");
+                        format!("source '{}'\n", Path::new(&ble).display())
+                    }
+                    _ => String::new(),
+                };
                 let rcfile = fixture.directory.path().join("bashrc");
-                fs::write(&rcfile, "source \"$STARSHIP_INIT\"\n").expect("a bash rcfile");
+                fs::write(&rcfile, format!("{ble}source \"$STARSHIP_INIT\"\n"))
+                    .expect("a bash rcfile");
                 (
                     vec![
                         "--noprofile".into(),
@@ -169,7 +189,7 @@ impl Shell {
             Self::Zsh => &["init", "zsh", "--print-full-init"],
             Self::Fish => &["init", "fish", "--print-full-init"],
             Self::Nushell => &["init", "nu"],
-            Self::Bash => &["init", "bash", "--print-full-init"],
+            Self::Bash | Self::BashWithBle => &["init", "bash", "--print-full-init"],
         }
     }
 
@@ -1041,15 +1061,16 @@ fn redraws_keep_the_layout(shell: Shell) {
     session.assert_drawn(&above, COLUMNS, erased, "erasing across where it wraps");
     session.send(&"\x7f".repeat(erased.len() - typed.len()));
     session.assert_drawn(&above, COLUMNS, typed, "erasing");
-    session.resize(COLUMNS + 20);
-    // Time for the shell to take the new width in.
-    session.pump(Duration::from_secs(1));
-    let width = if shell.renders_for_a_new_width() {
-        COLUMNS + 20
-    } else {
-        COLUMNS
-    };
-    session.assert_drawn(&above, width, typed, "a resize");
+    let mut width = COLUMNS;
+    if shell.redraws_in_place_for_a_new_width() {
+        session.resize(COLUMNS + 20);
+        // Time for the shell to take the new width in.
+        session.pump(Duration::from_secs(1));
+        if shell.renders_for_a_new_width() {
+            width = COLUMNS + 20;
+        }
+        session.assert_drawn(&above, width, typed, "a resize");
+    }
     // A cleared screen shows the prompt from its top row, and what was above
     // it in the scrollback alone, if at all.
     session.send("\x0c");
@@ -1119,6 +1140,14 @@ in_shells! {
     Bash, "requires bash":
         bash_shows_text_as_it_is => text_is_shown_as_it_is,
         bash_redraws_keep_the_layout => redraws_keep_the_layout;
+    BashWithBle, "requires bash 4.2 or later, and STARSHIP_TEST_BLE naming ble.sh":
+        bash_with_ble_streams => streams,
+        bash_with_ble_redraws_keep_the_layout => redraws_keep_the_layout,
+        bash_with_ble_leaves_an_accepted_line_alone => an_accepted_line_is_left_alone,
+        bash_with_ble_shows_text_as_it_is => text_is_shown_as_it_is,
+        bash_with_ble_keeps_the_right_prompt_current => the_right_prompt_is_kept_current,
+        bash_with_ble_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
+        bash_with_ble_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint;
 }
 
 #[test]
