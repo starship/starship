@@ -5128,7 +5128,7 @@ format = 'via [$symbol$workspace]($style) '
 ## Time
 
 The `time` module shows the current **local** time.
-The `format` configuration value is used by the [`jiff`](https://crates.io/crates/jiff) crate to control how the time is displayed. Take a look [at the jiff strftime docs](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html) to see what options are available.
+The `time_format` configuration value is used by the [`jiff`](https://crates.io/crates/jiff) crate to control how the time is displayed. Take a look [at the jiff strftime docs](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html) to see what options are available.
 
 > [!TIP]
 > This module is disabled by default.
@@ -5519,7 +5519,8 @@ These modules will be shown if any of the following conditions are met:
 > its terminal control characters as text, such as `^[` for an escape, keeping only line breaks, tabs, SGR styling
 > sequences (`\e[...m`) and `http(s)` hyperlinks (`\e]8;;https://...\e\\`) as they are.
 >
-> When `unsafe_no_escape` is enabled, whatever output the command generates is printed unmodified in the prompt. This means if the output
+> When `unsafe_no_escape` is enabled, the output (trimmed of surrounding whitespace, as always) is not escaped for the shell,
+> and its terminal control characters are kept as they are. This means if the output
 > contains shell-specific interpretable sequences or terminal control sequences, they could be interpreted on display.
 > Depending on the shell, this can mean that e.g. strings enclosed by backticks are executed by the shell.
 > Such sequences are usually shell specific, e.g. you can write a command module that writes bash sequences,

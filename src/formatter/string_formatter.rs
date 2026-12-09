@@ -110,8 +110,9 @@ impl<'a> StringFormatter<'a> {
     ///
     /// - `Some(Ok(_))`: The value of this variable will be displayed in the format string.
     ///
-    /// A value may hold text from outside the configuration, so it is shown without the
-    /// terminal control characters it may contain: see `Segment::untrusted`.
+    /// A value may hold text from outside the configuration, so it is shown as
+    /// [`Segment::untrusted`] shows such text: every control character visible, but for whole
+    /// styling and web links, which end with the value.
     #[must_use]
     pub fn map<T, M>(mut self, mapper: M) -> Self
     where
