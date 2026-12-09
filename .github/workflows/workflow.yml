@@ -213,9 +213,18 @@ jobs:
             --accept-source-agreements
           Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Mercurial" -Encoding utf8
 
-      # Run the ignored tests that expect the above setup
+      - name: Setup | Shells (macOS)
+        if: matrix.os == 'macOS-latest'
+        run: |
+          brew install bash
+          echo "STARSHIP_TEST_BASH=$(brew --prefix bash)/bin/bash" >> "$GITHUB_ENV"
+
+      # Run the ignored tests that expect the above setup. Shell tests stop
+      # instrumented processes, which can leave partial profiles: keep the valid
+      # ones, while failing tests and wholly unreadable coverage still fail.
       - name: Build | Test
         run: "cargo llvm-cov
+          --failure-mode all
           --all-features
           --locked
           --workspace
