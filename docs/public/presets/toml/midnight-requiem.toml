@@ -1,0 +1,192 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# MIDNIGHT REQUIEM
+# A symphony of shadows, written in code.
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+palette = "midnight_requiem"
+add_newline = true
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Layout
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+format = """
+$directory\
+([](fg:pink)$git_branch$git_status[](fg:pink) )\
+$character"""
+
+right_format = """
+$nodejs\
+$bun\
+$python\
+$rust\
+$golang\
+$php\
+$time"""
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Midnight Requiem colour palette
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[palettes.midnight_requiem]
+
+# Nocturnal Amethyst
+purple = "#60466F"
+
+# Withered Rose
+pink = "#743C55"
+
+# Haunted Emerald
+green = "#41695C"
+
+# Antique Gold
+yellow = "#C4AA78"
+
+# Blood Moon
+red = "#A45160"
+
+# Burnt Copper
+orange = "#805441"
+
+# Moonlit Mist
+cyan = "#48666F"
+
+# Ashen Silver
+muted = "#777386"
+
+# Ivory Bone
+foreground = "#E1DCE5"
+
+# Midnight Veil
+background = "#191720"
+
+# Obsidian
+current_line = "#302A38"
+
+# Eternal Darkness
+dark = "#100E15"
+
+# Spectral accents
+success = "#91B9A4"
+error = "#D6818A"
+moonlight = "#B9A7CF"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Directory
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[directory]
+style = "fg:foreground bg:purple bold"
+format = "[](fg:purple)[  $path ]($style)[](fg:purple) "
+truncation_length = 3
+truncation_symbol = ""
+truncate_to_repo = true
+
+[directory.substitutions]
+"Documents" = "󰈙 "
+"Downloads" = " "
+"Music" = " "
+"Pictures" = " "
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Git
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[git_branch]
+symbol = ""
+style = "fg:foreground bg:pink bold"
+format = "[ $symbol $branch ]($style)"
+
+[git_status]
+style = "fg:foreground bg:pink bold"
+format = "([$all_status$ahead_behind ]($style))"
+
+conflicted = "="
+ahead = "⇡"
+behind = "⇣"
+diverged = "⇕"
+untracked = "?"
+stashed = '\$'
+modified = "!"
+staged = "+"
+renamed = "»"
+deleted = "✘"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Package
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[package]
+disabled = true
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Node.js
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[nodejs]
+style = "fg:foreground bg:green bold"
+format = "([](fg:green)[ 🟩 $version ]($style)[](fg:green) )"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Bun
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[bun]
+style = "fg:foreground bg:green bold"
+format = "([](fg:green)[ 🥟 $version ]($style)[](fg:green) )"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Python
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[python]
+style = "fg:foreground bg:purple bold"
+format = "([](fg:purple)[ 🐍 $version ]($style)[](fg:purple) )"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Rust
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[rust]
+style = "fg:foreground bg:orange bold"
+format = "([](fg:orange)[ 🦀 $version ]($style)[](fg:orange) )"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Go
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[golang]
+style = "fg:foreground bg:cyan bold"
+format = "([](fg:cyan)[ 🐹 $version ]($style)[](fg:cyan) )"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# PHP
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[php]
+style = "fg:foreground bg:purple bold"
+format = "([](fg:purple)[ 🐘 $version ]($style)[](fg:purple) )"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Clock
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[time]
+disabled = false
+time_format = "%R"
+style = "fg:yellow bg:current_line bold"
+format = "[](fg:current_line)[  $time ]($style)[](fg:current_line)"
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Prompt character
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[character]
+success_symbol = "[❯](bold success)"
+error_symbol = "[❯](bold error)"
+vimcmd_symbol = "[❮](bold moonlight)"
+vimcmd_replace_one_symbol = "[❮](bold error)"
+vimcmd_replace_symbol = "[❮](bold error)"
+vimcmd_visual_symbol = "[❮](bold yellow)"
