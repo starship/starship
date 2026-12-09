@@ -387,6 +387,10 @@ how often it redraws them for shells that can only redraw so often. Warnings it 
 first paint, such as those about the configuration, are shown ahead of the prompt; those it reports
 later are written only to the log, so that none land in the line being typed.
 
+Supported shell integrations:
+
+- zsh streams both prompts, including refreshes, vi mode changes, and terminal resizing.
+
 ### Options
 
 | Option         | Default | Description                                                                                                                                                                     |

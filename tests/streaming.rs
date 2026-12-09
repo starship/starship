@@ -56,6 +56,7 @@ static ONE_SHELL_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Copy)]
 enum Shell {
+    Zsh,
     /// bash with readline, which draws each prompt once.
     Bash,
 }
@@ -63,12 +64,13 @@ enum Shell {
 impl Shell {
     const fn name(self) -> &'static str {
         match self {
+            Self::Zsh => "zsh",
             Self::Bash => "bash",
         }
     }
 
     /// The shell's program: the one `STARSHIP_TEST_<NAME>` names, such as
-    /// `STARSHIP_TEST_BASH`, or else the one on `PATH`.
+    /// `STARSHIP_TEST_ZSH`, or else the one on `PATH`.
     fn program(self) -> PathBuf {
         std::env::var_os(format!("STARSHIP_TEST_{}", self.name().to_uppercase()))
             .map_or_else(|| PathBuf::from(self.name()), PathBuf::from)
@@ -78,7 +80,15 @@ impl Shell {
     /// being refined.
     const fn input(self) -> &'static str {
         match self {
-            Self::Bash => "printf 'RESULT:%s\\n' typed",
+            Self::Zsh | Self::Bash => "printf 'RESULT:%s\\n' typed",
+        }
+    }
+
+    /// A command line that waits until the prompt it was typed at is long
+    /// finished, then prints `RESULT:typed`.
+    const fn sleep_then_input(self) -> &'static str {
+        match self {
+            Self::Zsh | Self::Bash => "sleep 3; printf 'RESULT:%s\\n' typed",
         }
     }
 
@@ -86,20 +96,20 @@ impl Shell {
     /// one.
     const fn right_prompt_indent(self) -> Option<usize> {
         match self {
+            Self::Zsh => Some(1),
             Self::Bash => None,
         }
     }
 
     /// Whether the shell renders its prompt again for a new width.
     const fn renders_for_a_new_width(self) -> bool {
-        match self {
-            Self::Bash => false,
-        }
+        matches!(self, Self::Zsh)
     }
 
     /// The command that turns on the shell's vi key bindings, if it has them.
     const fn vi_key_bindings(self) -> Option<&'static str> {
         match self {
+            Self::Zsh => Some("bindkey -v"),
             Self::Bash => None,
         }
     }
@@ -107,7 +117,9 @@ impl Shell {
     /// The shell's arguments, and the command that then loads starship, if
     /// they do not.
     fn arguments(self, fixture: &Fixture) -> (Vec<String>, Option<&'static str>) {
+        let source = Some("source \"$STARSHIP_INIT\"\n");
         match self {
+            Self::Zsh => (vec!["-f".into(), "-i".into()], source),
             Self::Bash => {
                 let rcfile = fixture.directory.path().join("bashrc");
                 fs::write(&rcfile, "source \"$STARSHIP_INIT\"\n").expect("a bash rcfile");
@@ -127,6 +139,7 @@ impl Shell {
     /// The arguments that make starship print the shell's whole init script.
     const fn init_arguments(self) -> &'static [&'static str] {
         match self {
+            Self::Zsh => &["init", "zsh", "--print-full-init"],
             Self::Bash => &["init", "bash", "--print-full-init"],
         }
     }
@@ -612,6 +625,61 @@ impl Drop for Session {
     }
 }
 
+/// A prompt with a module that renders at once and one that takes two
+/// seconds.
+const FAST_AND_SLOW: &str = r#"
+format = "${custom.fast}${custom.slow}$line_break$character"
+add_newline = true
+
+[custom.fast]
+command = "printf FAST"
+when = true
+shell = ["/bin/sh"]
+
+[custom.slow]
+command = "sleep 2; printf SLOW"
+when = true
+shell = ["/bin/sh"]
+ignore_timeout = true
+
+[character]
+success_symbol = ">"
+"#;
+
+fn streams(shell: Shell) {
+    let mut session = Session::start(shell, FAST_AND_SLOW);
+    let first = session.wait_for("FAST");
+    assert!(!first.contains("SLOW"), "the first paint waited:\n{first}");
+
+    session.send(shell.input());
+    let refined = session.wait_for("SLOW");
+    assert!(
+        refined.contains(shell.input()),
+        "typing was lost:\n{refined}"
+    );
+
+    session.enter();
+    session.wait_for("RESULT:typed");
+    session.close();
+}
+
+fn an_accepted_line_is_left_alone(shell: Shell) {
+    let mut session = Session::start(shell, FAST_AND_SLOW);
+    let first = session.wait_for(">");
+    assert!(!first.contains("SLOW"), "the first paint waited:\n{first}");
+    session.send(shell.sleep_then_input());
+    session.wait_for(shell.sleep_then_input());
+    session.enter();
+    session.wait_for("RESULT:typed");
+    let screen = session.wait_for("SLOW");
+    assert_eq!(
+        screen.matches("SLOW").count(),
+        1,
+        "the prompt of the accepted line was refined:\n{screen}"
+    );
+    session.close();
+}
+
 /// Text that a shell would expand, were it not escaped for that shell.
 const LITERAL: &str = r"$(echo EXPANDED) `echo EXPANDED` %n \w {user} 100% \$HOME \$(echo EXPANDED) \`echo EXPANDED` \\$HOME \\";
 
@@ -631,6 +699,208 @@ shell = ["/bin/sh"]
         screen.contains(LITERAL),
         "{} did not show {LITERAL:?}:\n{screen}",
         shell.name()
+    );
+    session.close();
+}
+
+fn the_right_prompt_is_kept_current(shell: Shell) {
+    let mut session = Session::start(
+        shell,
+        r#"
+format = "MARK$character"
+right_format = "${custom.right}"
+add_newline = false
+
+[custom.right]
+command = "if test -f right-text; then cat right-text; else printf RIGHT_BEFORE; fi"
+when = true
+shell = ["/bin/sh"]
+format = "$output"
+refresh = 100
+"#,
+    );
+    session.wait_for("RIGHT_BEFORE");
+    fs::write(
+        session._fixture.directory.path().join("right-text"),
+        "RIGHT_AFTER",
+    )
+    .unwrap();
+    let screen = session.wait_for("RIGHT_AFTER");
+    assert!(
+        screen.contains("MARK"),
+        "the main prompt was lost:\n{screen}"
+    );
+    assert!(
+        !screen.contains("RIGHT_BEFORE"),
+        "stale right prompt:\n{screen}"
+    );
+    session.close();
+}
+
+fn vi_mode_redraws_the_indicator(shell: Shell) {
+    let mut session = Session::start(
+        shell,
+        r#"
+format = "MARK$character"
+add_newline = false
+
+[character]
+success_symbol = "INSERT"
+vimcmd_symbol = "NORMAL"
+"#,
+    );
+    session.wait_for("INSERT");
+    session.send("bindkey -v");
+    session.enter();
+    session.wait_for("INSERT");
+    session.send("\x1b");
+    session.wait_for("NORMAL");
+    // Back to insert mode, so that `exit` is typed rather than run as commands.
+    session.send("i");
+    session.wait_for("INSERT");
+    session.close();
+}
+
+/// A stream started while the line is edited, as for the vi command keymap,
+/// reports into the log alone: here the keymap's malformed symbol, which
+/// nothing reported before, must not land in the line.
+fn a_stream_started_while_editing_reports_into_the_log_alone(shell: Shell) {
+    let mut session = Session::start(
+        shell,
+        r#"
+format = "MARK$character"
+add_newline = false
+
+[character]
+success_symbol = "INSERT"
+vimcmd_symbol = "[NORMAL"
+"#,
+    );
+    session.wait_for("MARKINSERT");
+    let bindings = shell
+        .vi_key_bindings()
+        .expect("a shell with vi key bindings");
+    session.send(bindings);
+    session.wait_for(bindings);
+    session.enter();
+    session.settle();
+    session.send("\x1b");
+    let logs = session._fixture.directory.path().join(".cache/starship");
+    let deadline = Instant::now() + TIMEOUT;
+    while !logged(&logs, "Error in module `character`") {
+        assert!(
+            Instant::now() < deadline,
+            "the vi command keymap was never drawn"
+        );
+        session.pump(Duration::from_millis(25));
+    }
+    session.pump(QUIET);
+    let screen = session.screen();
+    assert!(
+        !screen.contains("Error in module"),
+        "a report landed in the line:\n{screen}"
+    );
+    // Back to insert mode, so that `exit` is typed rather than run as commands.
+    session.send("i");
+    session.close();
+}
+
+/// A stream ends as the command typed at its prompt starts, rather than
+/// render and refresh while the command runs, and ends the commands its
+/// modules still run with it.
+fn a_command_runs_without_its_stream(shell: Shell) {
+    let mut session = Session::start(
+        shell,
+        r#"
+format = "${custom.stream}${custom.slow}$character"
+add_newline = false
+
+[custom.stream]
+command = 'echo $PPID > "$HOME/stream"; printf LIVE'
+when = true
+shell = ["/bin/sh"]
+format = "$output"
+refresh = 100
+
+[custom.slow]
+command = 'echo $$ > "$HOME/command"; exec sleep 30'
+when = true
+shell = ["/bin/sh"]
+ignore_timeout = true
+
+[character]
+success_symbol = ">"
+"#,
+    );
+    session.wait_for("LIVE>");
+    // The modules' commands record the process that runs them, the stream,
+    // and the one that never finishes.
+    let directory = session._fixture.directory.path().to_path_buf();
+    let stream = rendering(&directory.join("stream"));
+    let command = rendering(&directory.join("command"));
+    session.send(shell.sleep_then_input());
+    session.wait_for(shell.sleep_then_input());
+    session.enter();
+    // Both end as the command starts, so long before it prints, three
+    // seconds after, however long the shell takes to start it.
+    let deadline = Instant::now() + TIMEOUT;
+    while signal::kill(stream, None).is_ok() || signal::kill(command, None).is_ok() {
+        let screen = session.screen();
+        assert!(
+            !screen.contains("RESULT:typed"),
+            "the stream, or a module's command, outlived the start of the command:\n{screen}"
+        );
+        assert!(Instant::now() < deadline, "the command never ran");
+        session.pump(Duration::from_millis(25));
+    }
+    // Ended by the next prompt, they would end in the same moment it prints,
+    // which may still wait to be read.
+    session.pump(QUIET);
+    let screen = session.screen();
+    assert!(
+        !screen.contains("RESULT:typed"),
+        "the stream, or a module's command, ended only once the command did:\n{screen}"
+    );
+    session.wait_for("RESULT:typed");
+    session.close();
+}
+
+/// What a stream reports before its first paint shows above the prompt, and
+/// what it reports later goes to the log alone.
+fn warnings_are_shown_only_before_the_first_paint(shell: Shell) {
+    let mut session = Session::start(
+        shell,
+        r#"
+format = "${custom.late}MARK$character"
+add_newline = false
+command_timeout = 500
+
+[character]
+success_symbol = ">"
+unknown_option = true
+
+[custom.late]
+command = "sleep 2"
+when = true
+shell = ["/bin/sh"]
+"#,
+    );
+    let screen = session.wait_for("MARK>");
+    assert!(
+        screen.contains("unknown_option"),
+        "the configuration's warning is missing:\n{screen}"
+    );
+    let logs = session._fixture.directory.path().join(".cache/starship");
+    let deadline = Instant::now() + TIMEOUT;
+    while !logged(&logs, "timed out") {
+        assert!(Instant::now() < deadline, "the module never timed out");
+        session.pump(Duration::from_millis(25));
+    }
+    session.pump(QUIET);
+    let screen = session.screen();
+    assert!(
+        !screen.contains("timed out"),
+        "a warning landed after the first paint:\n{screen}"
     );
     session.close();
 }
@@ -767,6 +1037,15 @@ fn redraws_keep_the_layout(shell: Shell) {
     session.close();
 }
 
+/// Whether a session's log in `directory` holds `text`.
+fn logged(directory: &Path, text: &str) -> bool {
+    fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| read_file(entry.path()).is_ok_and(|log| log.contains(text)))
+}
+
 /// Each behavior, as a test in each shell that has it, named for both.
 macro_rules! in_shells {
     ($($shell:ident, $requirement:literal: $($test:ident => $behavior:ident),+;)+) => {
@@ -781,9 +1060,41 @@ macro_rules! in_shells {
 }
 
 in_shells! {
+    Zsh, "requires zsh":
+        zsh_streams => streams,
+        zsh_redraws_keep_the_layout => redraws_keep_the_layout,
+        zsh_leaves_an_accepted_line_alone => an_accepted_line_is_left_alone,
+        zsh_shows_text_as_it_is => text_is_shown_as_it_is,
+        zsh_keeps_the_right_prompt_current => the_right_prompt_is_kept_current,
+        zsh_redraws_the_vi_mode_indicator => vi_mode_redraws_the_indicator,
+        zsh_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
+        zsh_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint,
+        zsh_reports_into_the_log_alone_while_editing => a_stream_started_while_editing_reports_into_the_log_alone;
     Bash, "requires bash":
         bash_shows_text_as_it_is => text_is_shown_as_it_is,
         bash_redraws_keep_the_layout => redraws_keep_the_layout;
+}
+
+#[test]
+#[ignore = "requires zsh"]
+fn zsh_draws_what_later_precmd_hooks_leave() {
+    let mut session = Session::start(
+        Shell::Zsh,
+        r#"
+format = "${env_var.STREAM_TEST}>"
+add_newline = false
+
+[env_var.STREAM_TEST]
+default = "old"
+format = "$env_value"
+"#,
+    );
+    session.wait_for("old>");
+    session.send("late() { export STREAM_TEST=updated }; add-zsh-hook precmd late");
+    session.wait_for("add-zsh-hook precmd late");
+    session.enter();
+    session.wait_for("updated>");
+    session.close();
 }
 
 /// A module whose command never finishes, writing the command's process ID to
