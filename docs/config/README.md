@@ -381,8 +381,8 @@ do, ending on what `starship prompt` prints. A redraw waits for modules still re
 than the fallback, so that results landing close together are drawn together.
 
 A stream writes the main and right prompts, each followed by a NUL, every time they change. It ends
-once nothing will change them again, and `--redraws` limits how often it redraws them for shells
-that can only redraw so often.
+once nothing will change them again, or the moment the shell stops reading, and `--redraws` limits
+how often it redraws them for shells that can only redraw so often.
 
 ### Options
 
