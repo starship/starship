@@ -58,6 +58,7 @@ static ONE_SHELL_AT_A_TIME: Mutex<()> = Mutex::new(());
 enum Shell {
     Zsh,
     Fish,
+    Nushell,
     /// bash with readline, which draws each prompt once.
     Bash,
 }
@@ -67,6 +68,7 @@ impl Shell {
         match self {
             Self::Zsh => "zsh",
             Self::Fish => "fish",
+            Self::Nushell => "nu",
             Self::Bash => "bash",
         }
     }
@@ -83,6 +85,7 @@ impl Shell {
     const fn input(self) -> &'static str {
         match self {
             Self::Zsh | Self::Fish | Self::Bash => "printf 'RESULT:%s\\n' typed",
+            Self::Nushell => "print ('RESULT:' + 'typed')",
         }
     }
 
@@ -91,6 +94,7 @@ impl Shell {
     const fn sleep_then_input(self) -> &'static str {
         match self {
             Self::Zsh | Self::Fish | Self::Bash => "sleep 3; printf 'RESULT:%s\\n' typed",
+            Self::Nushell => "sleep 3sec; print ('RESULT:' + 'typed')",
         }
     }
 
@@ -99,7 +103,7 @@ impl Shell {
     const fn right_prompt_indent(self) -> Option<usize> {
         match self {
             Self::Zsh => Some(1),
-            Self::Fish => Some(0),
+            Self::Fish | Self::Nushell => Some(0),
             Self::Bash => None,
         }
     }
@@ -114,7 +118,7 @@ impl Shell {
         match self {
             Self::Zsh => Some("bindkey -v"),
             Self::Fish => Some("fish_vi_key_bindings"),
-            Self::Bash => None,
+            Self::Nushell | Self::Bash => None,
         }
     }
 
@@ -125,6 +129,24 @@ impl Shell {
         match self {
             Self::Zsh => (vec!["-f".into(), "-i".into()], source),
             Self::Fish => (vec!["--no-config".into(), "--interactive".into()], source),
+            Self::Nushell => {
+                let environment = fixture.directory.path().join("env.nu");
+                fs::write(&environment, "$env.config.show_banner = false\n")
+                    .expect("a nushell environment");
+                let arguments = [
+                    "--env-config".as_ref(),
+                    environment.as_os_str(),
+                    "--config".as_ref(),
+                    fixture.init.as_os_str(),
+                ];
+                (
+                    arguments
+                        .iter()
+                        .map(|argument| argument.to_string_lossy().into_owned())
+                        .collect(),
+                    None,
+                )
+            }
             Self::Bash => {
                 let rcfile = fixture.directory.path().join("bashrc");
                 fs::write(&rcfile, "source \"$STARSHIP_INIT\"\n").expect("a bash rcfile");
@@ -146,6 +168,7 @@ impl Shell {
         match self {
             Self::Zsh => &["init", "zsh", "--print-full-init"],
             Self::Fish => &["init", "fish", "--print-full-init"],
+            Self::Nushell => &["init", "nu"],
             Self::Bash => &["init", "bash", "--print-full-init"],
         }
     }
@@ -1085,6 +1108,14 @@ in_shells! {
         fish_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
         fish_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint,
         fish_reports_into_the_log_alone_while_editing => a_stream_started_while_editing_reports_into_the_log_alone;
+    Nushell, "requires nu 0.115 or later":
+        nushell_streams => streams,
+        nushell_redraws_keep_the_layout => redraws_keep_the_layout,
+        nushell_leaves_an_accepted_line_alone => an_accepted_line_is_left_alone,
+        nushell_shows_text_as_it_is => text_is_shown_as_it_is,
+        nushell_keeps_the_right_prompt_current => the_right_prompt_is_kept_current,
+        nushell_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
+        nushell_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint;
     Bash, "requires bash":
         bash_shows_text_as_it_is => text_is_shown_as_it_is,
         bash_redraws_keep_the_layout => redraws_keep_the_layout;
