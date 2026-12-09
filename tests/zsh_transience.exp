@@ -1,0 +1,109 @@
+# Usage: expect -f tests/zsh_transience.exp path/to/starship
+if {$argc != 1} { error "expected the path to the Starship binary" }
+set env(STARSHIP_BIN) [file normalize [lindex $argv 0]]
+set workdir [file normalize [exec mktemp -d]]
+exit -onexit [list file delete -force -- $workdir]
+cd $workdir
+
+set timeout 8
+set stty_init {rows 24 columns 100}
+set env(TERM) xterm-256color
+set env(ZDOTDIR) [pwd]
+set env(HOME) [pwd]
+set env(STARSHIP_CACHE) [pwd]
+set env(STARSHIP_CONFIG) [file join [pwd] starship.toml]
+
+set config [open $env(STARSHIP_CONFIG) w]
+puts $config {add_newline = false
+format = 'LIVE> '
+right_format = 'LIVE-R'
+[profiles]
+transient = 'SHORT$status> '
+[status]
+disabled = false
+format = '$status'}
+close $config
+
+set rc [open .zshrc w]
+puts $rc {bindkey -e
+before_init() { : > "$ZDOTDIR/editing" }
+zle -N zle-line-init before_init
+before_finish() { print before >> "$ZDOTDIR/hooks" }
+zle -N zle-line-finish before_finish
+after_finish() { print after >> "$ZDOTDIR/hooks" }
+customize() {
+    starship_transient_prompt_func() {
+        print transient >> "$ZDOTDIR/hooks"
+        "$STARSHIP_BIN" prompt --profile transient "$@"
+    }
+    starship_transient_rprompt_func() { print -rn SHORT-R }
+}
+eval "$("$STARSHIP_BIN" init zsh)"}
+close $rc
+
+proc see {pattern} {
+    global spawn_id
+    expect {
+        -exact $pattern { return }
+        timeout { error "timed out waiting for '$pattern'" }
+        eof { error "shell exited while waiting for '$pattern'" }
+    }
+}
+proc live {} {
+    see {LIVE> }
+    # Bracketed paste starts a new editing session. Job notifications can also redraw LIVE>.
+    see "\033\[?2004h"
+}
+proc enter {line} { send -- "$line\r" }
+proc hooks {} {
+    set file [open hooks r]
+    set result [read $file]
+    close $file
+    return $result
+}
+
+spawn -noecho zsh -di
+live
+file delete editing
+enter {enable_transience; enable_transience; add-zle-hook-widget line-finish after_finish}
+live
+if {![file exists editing]} { error "enable_transience replaced the line-init widget" }
+enter {customize; : > "$ZDOTDIR/hooks"}
+see {❯}
+live
+enter {false}
+see {SHORT> false}
+see {SHORT-R}
+live
+if {[hooks] ne "before\ntransient\nafter\n"} { error "unexpected enabled hooks: [hooks]" }
+enter {sleep 1 &}
+see {SHORT1> }
+live
+# Job notifications must arrive while ZLE is waiting for input.
+see {done}
+enter {disable_transience; disable_transience; : > "$ZDOTDIR/hooks"}
+live
+enter {:}
+live
+if {[hooks] ne "before\nafter\n"} { error "unexpected remaining hooks: [hooks]" }
+enter {enable_transience; : > "$ZDOTDIR/hooks"}
+live
+send -- ": > canceled"
+see {> canceled}
+send -- "\003\r"
+live
+enter {print -r -- "${ZSH_NAME}:ready"}
+see {zsh:ready}
+live
+if {[file exists canceled] || [regexp -all {transient\n} [hooks]] != 1} {
+    error "canceled or empty input was submitted: [hooks]"
+}
+enter {(exit 42)}
+live
+send -- "\004"
+expect {
+    eof {}
+    timeout { error "Ctrl-D did not exit the shell" }
+}
+set result [wait]
+if {[lrange $result 2 3] ne {0 42}} { error "unexpected exit status: $result" }
