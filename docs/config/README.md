@@ -396,8 +396,11 @@ later are written only to the log, so that none land in the line being typed.
 | `bus.adaptive` | `true`  | Use previous module timings to schedule redraws. Disable to use the fallback waiting budget for every module.                                                                   |
 | `bus.fallback` | `50`    | Waiting budget of a redraw, in milliseconds, shared by all it draws. A module never measured is waited for this long. Process startup and configuration loading are additional. |
 
-While the prompt is shown, a custom module renders again every `refresh` milliseconds on the wall
-clock, and the prompt is redrawn if that changes it. Set `[async].refresh = false` to stop them.
+While the prompt is shown, modules that go stale render again on the wall clock, and the prompt is
+redrawn if that changes it: `time` as often as what it shows turns over, at least every second with
+a `time_range`, and never when it shows no time outside one; `memory_usage` every five seconds;
+`battery` and `localip` every thirty; and a custom module every `refresh` milliseconds. Set
+`[async].refresh = false`, or a built-in module's `refresh = false`, to stop them.
 
 ### Example
 
@@ -566,17 +569,18 @@ The module is only visible when the device's battery is below 10%.
 
 ### Options
 
-| Option               | Default                           | Description                                         |
-| -------------------- | --------------------------------- | --------------------------------------------------- |
-| `full_symbol`        | `'󰁹 '`                            | The symbol shown when the battery is full.          |
-| `charging_symbol`    | `'󰂄 '`                            | The symbol shown when the battery is charging.      |
-| `discharging_symbol` | `'󰂃 '`                            | The symbol shown when the battery is discharging.   |
-| `unknown_symbol`     | `'󰂑 '`                            | The symbol shown when the battery state is unknown. |
-| `empty_symbol`       | `'󰂎 '`                            | The symbol shown when the battery state is empty.   |
-| `paused_symbol`      | `'󱞜 '`                            | The symbol shown when charging is paused.           |
-| `format`             | `'[$symbol$percentage]($style) '` | The format for the module.                          |
-| `display`            | [link](#battery-display)          | Display threshold and style for the module.         |
-| `disabled`           | `false`                           | Disables the `battery` module.                      |
+| Option               | Default                           | Description                                                       |
+| -------------------- | --------------------------------- | ----------------------------------------------------------------- |
+| `full_symbol`        | `'󰁹 '`                            | The symbol shown when the battery is full.                        |
+| `charging_symbol`    | `'󰂄 '`                            | The symbol shown when the battery is charging.                    |
+| `discharging_symbol` | `'󰂃 '`                            | The symbol shown when the battery is discharging.                 |
+| `unknown_symbol`     | `'󰂑 '`                            | The symbol shown when the battery state is unknown.               |
+| `empty_symbol`       | `'󰂎 '`                            | The symbol shown when the battery state is empty.                 |
+| `paused_symbol`      | `'󱞜 '`                            | The symbol shown when charging is paused.                         |
+| `format`             | `'[$symbol$percentage]($style) '` | The format for the module.                                        |
+| `display`            | [link](#battery-display)          | Display threshold and style for the module.                       |
+| `disabled`           | `false`                           | Disables the `battery` module.                                    |
+| `refresh`            | `true`                            | Redraw the charge every thirty seconds while the prompt is shown. |
 
 ### Example
 
@@ -3146,12 +3150,13 @@ The `localip` module shows the IPv4 address of the primary network interface.
 
 ### Options
 
-| Option     | Default                   | Description                                            |
-| ---------- | ------------------------- | ------------------------------------------------------ |
-| `ssh_only` | `true`                    | Only show IP address when connected to an SSH session. |
-| `format`   | `'[$localipv4]($style) '` | The format for the module.                             |
-| `style`    | `'bold yellow'`           | The style for the module.                              |
-| `disabled` | `true`                    | Disables the `localip` module.                         |
+| Option     | Default                   | Description                                                        |
+| ---------- | ------------------------- | ------------------------------------------------------------------ |
+| `ssh_only` | `true`                    | Only show IP address when connected to an SSH session.             |
+| `format`   | `'[$localipv4]($style) '` | The format for the module.                                         |
+| `style`    | `'bold yellow'`           | The style for the module.                                          |
+| `disabled` | `true`                    | Disables the `localip` module.                                     |
+| `refresh`  | `true`                    | Redraw the address every thirty seconds while the prompt is shown. |
 
 ### Variables
 
@@ -3262,13 +3267,14 @@ By default the swap usage is displayed if the total system swap is non-zero.
 
 ### Options
 
-| Option      | Default                                   | Description                                              |
-| ----------- | ----------------------------------------- | -------------------------------------------------------- |
-| `threshold` | `75`                                      | Hide the memory usage unless it exceeds this percentage. |
-| `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | The format for the module.                               |
-| `symbol`    | `'🐏 '`                                   | The symbol used before displaying the memory usage.      |
-| `style`     | `'bold dimmed white'`                     | The style for the module.                                |
-| `disabled`  | `true`                                    | Disables the `memory_usage` module.                      |
+| Option      | Default                                   | Description                                                    |
+| ----------- | ----------------------------------------- | -------------------------------------------------------------- |
+| `threshold` | `75`                                      | Hide the memory usage unless it exceeds this percentage.       |
+| `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | The format for the module.                                     |
+| `symbol`    | `'🐏 '`                                   | The symbol used before displaying the memory usage.            |
+| `style`     | `'bold dimmed white'`                     | The style for the module.                                      |
+| `disabled`  | `true`                                    | Disables the `memory_usage` module.                            |
+| `refresh`   | `true`                                    | Redraw the usage every five seconds while the prompt is shown. |
 
 ### Variables
 
@@ -5179,6 +5185,7 @@ The `time_format` configuration value is used by the [`jiff`](https://crates.io/
 | `style`           | `'bold yellow'`         | The style for the module time                                                                                                                             |
 | `utc_time_offset` | `'local'`               | Sets the UTC offset to use. Either an IANA time zone name or a range from -24 &lt; x &lt; 24. Allows floats to accommodate 30/45 minute timezone offsets. |
 | `disabled`        | `true`                  | Disables the `time` module.                                                                                                                               |
+| `refresh`         | `true`                  | Redraw the time while the prompt is shown, as often as what it shows changes.                                                                             |
 | `time_range`      | `'-'`                   | Sets the time range during which the module will be shown. Times must be specified in 24-hours format                                                     |
 
 If `use_12hr` is `true`, then `time_format` defaults to `'%r'`. Otherwise, it defaults to `'%T'`.

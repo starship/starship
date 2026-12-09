@@ -1487,6 +1487,60 @@ mod tests {
         assert!(!simulated.ended, "both run again each second");
     }
 
+    #[test]
+    fn time_refreshes_follow_configured_zone_boundaries_and_dst() {
+        for (format, zone, wall, before, after) in [
+            (
+                "%F",
+                "-4",
+                "2026-10-16T03:59:59.750Z",
+                "2026-10-15",
+                "2026-10-16",
+            ),
+            ("%H", "+5.75", "2026-10-16T06:14:59.750Z", "11", "12"),
+            (
+                "%Z",
+                "America/New_York",
+                "2026-11-01T05:59:59.750Z",
+                "EDT",
+                "EST",
+            ),
+            (
+                "%:z",
+                "America/New_York",
+                "2026-11-01T05:59:59.750Z",
+                "-04:00",
+                "-05:00",
+            ),
+        ] {
+            let mut configuration = toml::toml! {
+                add_newline = false
+                format = "$time"
+                time.disabled = false
+            };
+            let time = configuration["time"].as_table_mut().unwrap();
+            time.insert("time_format".to_owned(), format.into());
+            time.insert("utc_time_offset".to_owned(), zone.into());
+            let wall: jiff::Timestamp = wall.parse().unwrap();
+            let renders = [(1, before), (1, after)];
+            let simulated = simulate_in(
+                Settings {
+                    wall: u64::try_from(wall.as_millisecond()).unwrap(),
+                    horizon: 500,
+                    ..Settings::default()
+                },
+                &context(configuration),
+                "time=1",
+                &[("time", &renders)],
+            );
+            assert_eq!(
+                simulated.mains(),
+                vec![(1, before), (251, after)],
+                "{format} in {zone}"
+            );
+        }
+    }
+
     /// The prompts drawn as `bytes`, in order.
     fn read_prompts(bytes: &[u8]) -> Vec<Prompts> {
         let fields: Vec<String> = std::str::from_utf8(bytes)
@@ -1512,6 +1566,110 @@ mod tests {
         assert_eq!(
             vec![[DUMB_TERMINAL_PROMPT, DUMB_TERMINAL_PROMPT].map(str::to_owned)],
             read_prompts(&output)
+        );
+    }
+
+    /// A shell that stops reading at a deadline.
+    struct ClosesAt {
+        written: Vec<u8>,
+        deadline: Instant,
+    }
+
+    impl Write for ClosesAt {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if Instant::now() >= self.deadline {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            self.written.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_stream_keeps_its_prompt_current_until_the_shell_stops_reading() {
+        let context = context(toml::toml! {
+            add_newline = false
+            format = "$time"
+            time.disabled = false
+            time.time_format = "%T%.f"
+        });
+        let mut output = ClosesAt {
+            written: Vec::new(),
+            deadline: Instant::now() + milliseconds(300),
+        };
+
+        let error = run(&context, None, &mut output, identity).unwrap_err();
+        assert_eq!(io::ErrorKind::BrokenPipe, error.kind());
+        let mains: Vec<_> = read_prompts(&output.written)
+            .into_iter()
+            .map(|[main, _]| main)
+            .collect();
+        assert!(mains.len() >= 2, "the time turned over: {mains:?}");
+        assert!(mains.windows(2).all(|pair| pair[0] != pair[1]));
+    }
+
+    /// A shell that creates a marker once drawn the first prompts, and stops
+    /// reading once drawn prompts showing `until`, or at a deadline.
+    #[cfg(unix)]
+    struct Watching {
+        written: Vec<u8>,
+        marker: PathBuf,
+        until: &'static str,
+        deadline: Instant,
+    }
+
+    #[cfg(unix)]
+    impl Write for Watching {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let shown = String::from_utf8_lossy(&self.written).contains(self.until);
+            if shown || Instant::now() >= self.deadline {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            self.written.extend_from_slice(bytes);
+            std::fs::write(&self.marker, "")?;
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_module_rendering_again_finds_what_appeared_since() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut context = context(toml::toml! {
+            add_newline = false
+            format = "${custom.found}$time"
+            time.disabled = false
+            time.time_format = "%.3f"
+            [custom.found]
+            command = "printf found"
+            detect_files = ["marker"]
+            when = false
+            format = "$output"
+            refresh = 50
+        });
+        context.current_dir = directory.path().to_path_buf();
+        let mut shell = Watching {
+            written: Vec::new(),
+            marker: directory.path().join("marker"),
+            until: "found",
+            deadline: Instant::now() + Duration::from_secs(3),
+        };
+
+        let error = run(&context, None, &mut shell, identity).unwrap_err();
+        assert_eq!(io::ErrorKind::BrokenPipe, error.kind());
+        let prompts = read_prompts(&shell.written);
+        assert!(!prompts[0][0].contains("found"), "{:?}", prompts[0]);
+        assert!(
+            prompts.iter().any(|[main, _]| main.contains("found")),
+            "a refresh kept what the first render observed, to {:?}",
+            prompts.last()
         );
     }
 

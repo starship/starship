@@ -120,6 +120,10 @@ pub use self::battery::BatteryInfo;
 pub use self::battery::{BatteryInfoProvider, BatteryInfoProviderImpl};
 
 use crate::config::ModuleConfig;
+#[cfg(feature = "battery")]
+use crate::configs::battery::BatteryConfig;
+use crate::configs::localip::LocalipConfig;
+use crate::configs::memory_usage::MemoryConfig;
 use crate::context::{Context, Detected, Shell};
 use crate::module::Module;
 use std::time::{Duration, Instant};
@@ -297,9 +301,29 @@ pub fn handle<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
     m
 }
 
-/// How often `module` renders again while the prompt is shown, if it does.
+/// Refresh cadence for an enabled module with refresh configured.
 pub fn period(module: &str, context: &Context) -> Option<Duration> {
-    custom::period(module.strip_prefix("custom.")?, context)
+    let configuration = || context.config.get_module_config(module);
+    let every = |seconds, refresh: bool, disabled: bool| {
+        (refresh && !disabled).then(|| Duration::from_secs(seconds))
+    };
+    match module {
+        "time" => time::period(context),
+        #[cfg(feature = "battery")]
+        "battery" => {
+            let battery = BatteryConfig::try_load(configuration());
+            every(30, battery.refresh, battery.disabled)
+        }
+        "memory_usage" => {
+            let memory = MemoryConfig::try_load(configuration());
+            every(5, memory.refresh, memory.disabled)
+        }
+        "localip" => {
+            let localip = LocalipConfig::try_load(configuration());
+            every(30, localip.refresh, localip.disabled)
+        }
+        custom => custom::period(custom.strip_prefix("custom.")?, context),
+    }
 }
 
 pub fn description(module: &str) -> &'static str {
@@ -310,12 +334,27 @@ pub fn description(module: &str) -> &'static str {
 mod test {
     use super::*;
 
-    /// A custom module renders again as often as its `refresh` says, if it is
-    /// enabled; nothing else does.
+    /// Each module that goes stale on its own renders again so often, if it
+    /// is enabled and its own `refresh` allows; nothing else does.
     #[test]
     fn modules_render_again_as_often_as_they_go_stale_if_enabled_and_allowed() {
         let seconds = |seconds| Some(Duration::from_secs(seconds));
         for (module, configuration, expected) in [
+            ("memory_usage", "memory_usage.disabled = false", seconds(5)),
+            ("memory_usage", "memory_usage.disabled = true", None),
+            (
+                "memory_usage",
+                "memory_usage = { disabled = false, refresh = false }",
+                None,
+            ),
+            ("localip", "localip.disabled = false", seconds(30)),
+            (
+                "localip",
+                "localip = { disabled = false, refresh = false }",
+                None,
+            ),
+            ("time", "", None),
+            ("time", "time = { disabled = false, refresh = false }", None),
             ("git_status", "", None),
             (
                 "custom.weather",
@@ -329,6 +368,12 @@ mod test {
             ),
             ("custom.once", "custom.once.command = 'true'", None),
             ("custom.missing", "", None),
+            #[cfg(feature = "battery")]
+            ("battery", "", seconds(30)),
+            #[cfg(feature = "battery")]
+            ("battery", "battery.refresh = false", None),
+            #[cfg(feature = "battery")]
+            ("battery", "battery.disabled = true", None),
         ] {
             let context =
                 crate::test::default_context().set_config(toml::from_str(configuration).unwrap());

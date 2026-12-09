@@ -116,7 +116,8 @@
           }
         ],
         "disabled": false,
-        "format": "[$symbol$percentage]($style) "
+        "format": "[$symbol$percentage]($style) ",
+        "refresh": true
       }
     },
     "buf": {
@@ -1107,7 +1108,8 @@
         "ssh_only": true,
         "format": "[$localipv4]($style) ",
         "style": "yellow bold",
-        "disabled": true
+        "disabled": true,
+        "refresh": true
       }
     },
     "lua": {
@@ -1155,7 +1157,8 @@
         "format": "via $symbol[$ram( | $swap)]($style) ",
         "style": "white bold dimmed",
         "symbol": "🐏 ",
-        "disabled": true
+        "disabled": true,
+        "refresh": true
       }
     },
     "meson": {
@@ -1890,7 +1893,8 @@
         "use_12hr": false,
         "disabled": true,
         "utc_time_offset": "local",
-        "time_range": "-"
+        "time_range": "-",
+        "refresh": true
       }
     },
     "typst": {
@@ -2197,6 +2201,11 @@
         "format": {
           "type": "string",
           "default": "[$symbol$percentage]($style) "
+        },
+        "refresh": {
+          "description": "Redraw the charge every thirty seconds while the prompt is shown.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false
@@ -5092,6 +5101,11 @@
         "disabled": {
           "type": "boolean",
           "default": true
+        },
+        "refresh": {
+          "description": "Redraw the address every thirty seconds while the prompt is shown.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false
@@ -5229,6 +5243,11 @@
           "default": "🐏 "
         },
         "disabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "refresh": {
+          "description": "Redraw the usage every five seconds while the prompt is shown.",
           "type": "boolean",
           "default": true
         }
@@ -7220,6 +7239,11 @@
         "time_range": {
           "type": "string",
           "default": "-"
+        },
+        "refresh": {
+          "description": "Redraw the time while the prompt is shown, as often as what it shows\nturns over.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false
