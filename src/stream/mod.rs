@@ -7,6 +7,8 @@
 //! its own, which the stream never waits for: it ends the process instead.
 
 mod bus;
+#[cfg(unix)]
+mod snapshot;
 #[cfg(test)]
 mod testing;
 mod timings;
@@ -25,6 +27,9 @@ use crate::segment::Segment;
 
 use bus::{Bus, Estimate, Rendering, Span};
 use timings::Timings;
+
+#[cfg(unix)]
+pub use snapshot::detach;
 
 /// The main prompt and the right one.
 type Prompts = [String; 2];
@@ -53,6 +58,24 @@ pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
         &mut Reporting::new(io::stdout().lock()),
         end,
     )
+}
+
+/// Streams both prompts to fish, which it signals as `shell`; see [`snapshot`].
+#[cfg(unix)]
+pub fn publish(properties: Properties, shell: i32) -> ! {
+    let context = Context::new(properties, Target::Main);
+    match snapshot::Snapshot::for_fish(nix::unistd::Pid::from_raw(shell)) {
+        Ok(snapshot) => run(
+            &context,
+            None,
+            &mut Reporting::new(snapshot),
+            |streamed| match streamed {
+                Ok(()) => snapshot::linger(),
+                Err(error) => end(Err(error)),
+            },
+        ),
+        Err(error) => end(Err(error)),
+    }
 }
 
 /// Draws on a sink, closing the error output first: what was reported before

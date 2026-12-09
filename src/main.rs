@@ -142,6 +142,12 @@ enum Commands {
         /// paint, the last time once they are complete, then end the stream
         #[clap(long, requires = "stream")]
         redraws: Option<usize>,
+        /// Stream in the background to a file in a new directory, named on
+        /// standard output once the first prompts are there, and send this
+        /// process `SIGUSR1` whenever they change (used by fish)
+        #[cfg(unix)]
+        #[clap(long, requires = "stream", conflicts_with = "redraws", value_parser = clap::value_parser!(i32).range(1..))]
+        signal_pid: Option<i32>,
         #[clap(flatten)]
         properties: Properties,
     },
@@ -178,13 +184,6 @@ fn main() {
     // Configure the current terminal on windows to support ANSI escape sequences.
     #[cfg(windows)]
     let _ = nu_ansi_term::enable_ansi_support();
-    logger::init();
-
-    // Delete old log files
-    std::thread::spawn(|| {
-        let log_dir = logger::get_log_dir();
-        logger::cleanup_log_files(log_dir);
-    });
 
     let args = match Cli::try_parse() {
         Ok(args) => args,
@@ -219,6 +218,25 @@ fn main() {
             std::process::exit(exit_code);
         }
     };
+
+    // A stream that publishes to a file goes into the background, which has
+    // to happen before any thread starts.
+    #[cfg(unix)]
+    if let Commands::Prompt {
+        signal_pid: Some(_),
+        ..
+    } = args.command
+    {
+        stream::detach();
+    }
+
+    logger::init();
+
+    // Delete old log files
+    std::thread::spawn(|| {
+        let log_dir = logger::get_log_dir();
+        logger::cleanup_log_files(log_dir);
+    });
     log::trace!("Parsed arguments: {args:#?}");
 
     match args.command {
@@ -235,9 +253,17 @@ fn main() {
         Commands::Prompt {
             stream: true,
             redraws,
+            #[cfg(unix)]
+            signal_pid,
             properties,
             ..
-        } => stream::stream(properties, redraws),
+        } => {
+            #[cfg(unix)]
+            if let Some(shell) = signal_pid {
+                stream::publish(properties, shell)
+            }
+            stream::stream(properties, redraws)
+        }
         Commands::Prompt {
             properties,
             right,

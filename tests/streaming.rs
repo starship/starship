@@ -1189,6 +1189,43 @@ fn a_stream_ends_once_its_shell_stops_reading(asynchronous: bool) {
     assert!(ends(command), "the module's command outlived the stream");
 }
 
+/// Fish can stop waiting for the first prompts before it knows where they
+/// will be, and so before it could ask the stream to stop: the stream stops,
+/// removing its directory and ending the command its module runs.
+#[test]
+fn a_stream_for_fish_ends_once_fish_stops_waiting_for_the_first_prompts() {
+    let fixture = Fixture::new(Shell::Bash, &never_finishing(false));
+    let rendering = fixture.directory.path().join("rendering");
+    let temporary = fixture.directory.path().join("temporary");
+    fs::create_dir(&temporary).unwrap();
+    let mut fish = command("sleep").arg("30").spawn().unwrap();
+    let mut stream = command(starship())
+        .args(["prompt", "--stream", &format!("--signal-pid={}", fish.id())])
+        .envs(fixture.environment(Shell::Bash))
+        .env("STARSHIP_RENDERING", &rendering)
+        .env("TMPDIR", &temporary)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let waiting = stream.stdout.take().unwrap();
+    let command = self::rendering(&rendering);
+    assert_eq!(1, fs::read_dir(&temporary).unwrap().count(), "a directory");
+
+    drop(waiting);
+    let stopped = ends(command);
+    let _ = stream.wait();
+    let _ = fish.kill();
+    let _ = fish.wait();
+    assert!(stopped, "the module's command outlived the stream");
+    assert_eq!(
+        0,
+        fs::read_dir(&temporary).unwrap().count(),
+        "the directory remains"
+    );
+}
+
 /// The shells run under a locale the C library loads as UTF-8, and a locale
 /// it does not have is not taken for one.
 #[test]
