@@ -22,7 +22,6 @@ use crate::modules;
 use crate::painted::Painted;
 use crate::segment::Segment;
 use crate::shadow;
-use crate::utils::wrap_colorseq_for_shell;
 
 pub struct Grapheme<'a>(pub &'a str);
 
@@ -310,11 +309,7 @@ fn shell_prompt(painted: &Painted, context: &Context, target: &Target) -> String
         // continuation prompts normally do not include newlines, but they can
         writeln!(buf).unwrap();
     }
-    // Painting collapses redundant ANSI color sequences, so apply it before modifying the ANSI
-    // color sequences for this specific shell
-    let shell_wrapped_output =
-        wrap_colorseq_for_shell(painted.escaped_for(context.shell), context.shell);
-    write!(buf, "{shell_wrapped_output}").unwrap();
+    buf.push_str(&painted.prompt_for(context.shell));
 
     if *target == Target::Right {
         // right prompts generally do not allow newlines

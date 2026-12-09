@@ -13,7 +13,6 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::context::Context;
-use crate::context::Shell;
 
 /// Default timeout for command execution in milliseconds
 pub const DEFAULT_COMMAND_TIMEOUT_MS: u64 = 500;
@@ -699,45 +698,6 @@ CMake suite maintained and supported by Kitware (kitware.com/cmake).\n",
     Some(out)
 }
 
-/// Wraps ANSI color escape sequences in the shell-appropriate wrappers.
-/// Many shells cannot deal with raw unprintable characters and miscompute the cursor position,
-/// leading to strange visual bugs like duplicated/missing chars. This function wraps every
-/// control sequence, as a terminal parses it, in shell-specific escapes to avoid these problems.
-pub fn wrap_colorseq_for_shell(ansi: String, shell: Shell) -> String {
-    let (beg, end) = match shell {
-        // \[ and \]
-        Shell::Bash => ("\u{5c}\u{5b}", "\u{5c}\u{5d}"),
-        // %{ and %}
-        Shell::Tcsh | Shell::Zsh => ("\u{25}\u{7b}", "\u{25}\u{7d}"),
-        _ => return ansi,
-    };
-
-    let printables = anstream::adapter::strip_str(&ansi)
-        .map(|printable| (printable.as_ptr().addr() - ansi.as_ptr().addr(), printable));
-    let mut wrapped = String::with_capacity(ansi.len());
-    let mut drawn = 0;
-    // Each printable run after the controls before it, and the controls left.
-    for (mut start, mut printable) in printables.chain([(ansi.len(), "")]) {
-        // Bash escaping wrote a terminator's backslash as four; all belong to it.
-        if shell == Shell::Bash
-            && ansi[drawn..start].ends_with("\x1b\\")
-            && let Some(rest) = printable.strip_prefix(r"\\\")
-        {
-            start += printable.len() - rest.len();
-            printable = rest;
-        }
-        let controls = &ansi[drawn..start];
-        if !controls.is_empty() {
-            wrapped.push_str(beg);
-            wrapped.push_str(controls);
-            wrapped.push_str(end);
-        }
-        wrapped.push_str(printable);
-        drawn = start + printable.len();
-    }
-    wrapped
-}
-
 fn internal_exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
     cmd: T,
     args: &[U],
@@ -1098,73 +1058,6 @@ mod tests {
         let expected = None;
 
         assert_eq!(result, expected);
-    }
-
-    #[test]
-    fn test_color_sequence_wrappers() {
-        for (ansi, zsh, bash) in [
-            (
-                "\x1b[31mred\x1b[0m",
-                "%{\x1b[31m%}red%{\x1b[0m%}",
-                "\\[\x1b[31m\\]red\\[\x1b[0m\\]",
-            ),
-            // A hyperlink, terminated either way, draws only its text.
-            (
-                "\x1b]8;;https://x\x1b\\aaa\x1b]8;;\x07|",
-                "%{\x1b]8;;https://x\x1b\\%}aaa%{\x1b]8;;\x07%}|",
-                "\\[\x1b]8;;https://x\x1b\\\\]aaa\\[\x1b]8;;\x07\\]|",
-            ),
-            ("\x1b[J", "%{\x1b[J%}", "\\[\x1b[J\\]"),
-            // Bash escaped the backslash of a terminator, and all belong to it.
-            (
-                "\x1b]8;;x\x1b\\\\\\\\a",
-                "%{\x1b]8;;x\x1b\\%}\\\\\\a",
-                "\\[\x1b]8;;x\x1b\\\\\\\\\\]a",
-            ),
-            ("a\x07b", "a%{\x07%}b", "a\\[\x07\\]b"),
-            ("one\ntwo", "one\ntwo", "one\ntwo"),
-            ("herpaderp", "herpaderp", "herpaderp"),
-            ("", "", ""),
-        ] {
-            assert_eq!(zsh, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Zsh));
-            assert_eq!(zsh, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Tcsh));
-            assert_eq!(bash, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Bash));
-            assert_eq!(ansi, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Fish));
-        }
-    }
-
-    #[test]
-    fn bash_draws_a_prompt_as_the_terminal_is_given_it() {
-        use crate::config::parse_style_string;
-        use crate::painted::Painted;
-        use crate::segment::Segment;
-
-        let mut segments =
-            Segment::from_text(None, "\x1b]8;;https://x\x1b\\a\\b$c`d\x1b]8;;\x1b\\ ");
-        segments.extend(Segment::untrusted(
-            parse_style_string("red", None),
-            "\x1b]8;;https://x\x1b\\v\\1$x\x1b]8;;\x07\x1b[1m%",
-        ));
-        segments.extend(Segment::from_text(None, r"\a$b"));
-        let painted = Painted::new(&segments, None);
-        let prompt = wrap_colorseq_for_shell(painted.escaped_for(Shell::Bash), Shell::Bash);
-
-        // An interactive bash marks where each control begins and ends.
-        // Expanding a prompt with `@P` needs bash 4.4.
-        let script = r#"[ -n "$BASH_VERSION" ] && printf '%s' "${1@P}""#;
-        let arguments = ["--norc", "--noprofile", "-i", "-c", script, "bash", &prompt];
-        let Some(output) = exec_cmd("bash", &arguments, Duration::from_secs(10)) else {
-            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
-            return;
-        };
-        let drawn = painted.to_string();
-        assert_eq!(drawn, output.stdout.replace(['\x01', '\x02'], ""));
-        let unmarked: String = output
-            .stdout
-            .split('\x01')
-            .map(|part| part.split_once('\x02').map_or(part, |(_, after)| after))
-            .collect();
-        assert_eq!(anstream::adapter::strip_str(&drawn).to_string(), unmarked);
     }
 
     #[test]
