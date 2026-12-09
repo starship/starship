@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.28.1](https://github.com/starship/starship/compare/v1.28.0...v1.28.1) - 2026-12-09
+
+### Other
+
+- *(deps)* update rust crate jsonc-parser to 0.34.2 ([#7943](https://github.com/starship/starship/pull/7943))
+- unignore lockfile in git ([#7946](https://github.com/starship/starship/pull/7946))
+- *(deps)* update rust crate which to 8.0.7 ([#7944](https://github.com/starship/starship/pull/7944))
+- *(deps)* update rust crate anstream to 1.0.1
+
 ## [1.28.0](https://github.com/starship/starship/compare/v1.27.0...v1.28.0) (2026-12-06)
 
 
