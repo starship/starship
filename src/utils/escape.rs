@@ -20,8 +20,10 @@ const CARET_NOTATION_BIT: u8 = b'@';
 ///
 /// Bash assumes direct insertion into a prompt with `promptvars` enabled:
 /// backslash decoding is followed by expansion and quote removal, so both
-/// phases must be escaped. Zsh/tcsh escape percent prompt directives; xonsh
-/// escapes format braces. Other shells pass text through.
+/// phases must be escaped. Zsh escapes percent prompt directives, and tcsh
+/// those and the backslash and caret notation it decodes as controls, as
+/// `^[` for an escape; xonsh escapes format braces. Other shells pass text
+/// through.
 ///
 /// This is not shell-source quoting. In particular, zsh's optional
 /// `PROMPT_SUBST` and history expansion are outside the percent-escape phase.
@@ -37,10 +39,17 @@ pub fn shell_prompt_escape<'a>(text: impl Into<Cow<'a, str>>, shell: Shell) -> C
             b'`' => Some(r"\\`"),
             _ => None,
         }),
-        Shell::Zsh | Shell::Tcsh => escape_ascii(text, |byte| match byte {
-            // % is an escape in zsh and tcsh, see PROMPT in `man zshmisc`
-            // and prompt in `man tcsh`
+        Shell::Zsh => escape_ascii(text, |byte| match byte {
+            // % is an escape in zsh, see PROMPT in `man zshmisc`
             b'%' => Some("%%"),
+            _ => None,
+        }),
+        Shell::Tcsh => escape_ascii(text, |byte| match byte {
+            // tcsh decodes `\` and `^` as `bindkey` does, see prompt in
+            // `man tcsh`: the controls shown as `^[` would be controls again.
+            b'%' => Some("%%"),
+            b'\\' => Some(r"\\"),
+            b'^' => Some(r"\^"),
             _ => None,
         }),
         Shell::Xonsh => escape_ascii(text, |byte| match byte {
@@ -226,6 +235,7 @@ mod tests {
             (Shell::Bash, "`id`", r"\\`id\\`"),
             (Shell::Zsh, "%{x%}$HOME", "%%{x%%}$HOME"),
             (Shell::Tcsh, "50% done", "50%% done"),
+            (Shell::Tcsh, r"^[]52;c;SGk=^G \w", r"\^[]52;c;SGk=\^G \\w"),
             (Shell::Xonsh, "{{x}", "{{{{x}}"),
             // Characters past ASCII sit between and around the escapes.
             (Shell::Bash, "é$ü`目\\🚀", r"é\\$ü\\`目\\\\🚀"),
