@@ -37,8 +37,82 @@ pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
         let _ = unsafe { signal::signal(Signal::SIGTTOU, SigHandler::SigIgn) };
         end_with_reader();
     }
+    #[cfg(windows)]
+    keep_error_output_from_commands();
     let context = Context::new(properties, Target::Main);
-    run(&context, redraws, &mut io::stdout().lock(), end)
+    run(
+        &context,
+        redraws,
+        &mut Reporting::new(io::stdout().lock()),
+        end,
+    )
+}
+
+/// Draws on a sink, closing the error output first: what was reported before
+/// the first paint shows above the prompt, and nothing later can land in the
+/// line being typed. The log keeps all of it.
+struct Reporting<S> {
+    sink: S,
+    open: bool,
+}
+
+impl<S> Reporting<S> {
+    const fn new(sink: S) -> Self {
+        Self { sink, open: true }
+    }
+}
+
+impl<S: Sink> Sink for Reporting<S> {
+    fn draw(&mut self, prompts: &Prompts) -> io::Result<()> {
+        if std::mem::take(&mut self.open) {
+            close_error_output();
+        }
+        self.sink.draw(prompts)
+    }
+}
+
+/// Closes the inherited error output, so that what reads it, such as
+/// PowerShell, sees it end.
+fn close_error_output() {
+    #[cfg(unix)]
+    if let Ok(null) = std::fs::File::options().write(true).open("/dev/null") {
+        let _ = nix::unistd::dup2_stderr(null);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::{AsRawHandle, IntoRawHandle};
+        use windows::Win32::Foundation::{CloseHandle, HANDLE};
+        use windows::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, SetStdHandle};
+        let Ok(null) = std::fs::File::options().write(true).open("NUL") else {
+            return;
+        };
+        // Standard output can share the inherited handle.
+        let shared = [io::stdout().as_raw_handle(), io::stdin().as_raw_handle()];
+        // SAFETY: the null device's handle is open and stays so for the rest
+        // of the process, and the inherited one is closed only once replaced.
+        unsafe {
+            let inherited = GetStdHandle(STD_ERROR_HANDLE);
+            if SetStdHandle(STD_ERROR_HANDLE, HANDLE(null.into_raw_handle())).is_ok()
+                && let Ok(inherited) = inherited
+                && !shared.contains(&inherited.0)
+            {
+                let _ = CloseHandle(inherited);
+            }
+        }
+    }
+}
+
+/// Keeps module commands from inheriting, and holding open, the error output.
+#[cfg(windows)]
+fn keep_error_output_from_commands() {
+    use windows::Win32::Foundation::{HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation};
+    use windows::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE};
+    // SAFETY: changing whether a handle is inherited leaves it open as it was.
+    unsafe {
+        if let Ok(inherited) = GetStdHandle(STD_ERROR_HANDLE) {
+            let _ = SetHandleInformation(inherited, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0));
+        }
+    }
 }
 
 /// Ends the process once its stream has, whatever still renders.
