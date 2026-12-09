@@ -16,7 +16,9 @@ Language segments remain hidden when their respective runtime versions are unava
 
 ### Prerequisites
 
-- A [Nerd Font](https://www.nerdfonts.com/) installed and enabled in your terminal.
+- A [Nerd Font](https://www.nerdfonts.com/) installed and enabled in your terminal
+- Emoji support in your terminal
+- A shell that supports right-sided prompts for the complete split layout
 
 ### Configuration
 
