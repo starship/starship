@@ -2,7 +2,7 @@
 
 # Midnight Requiem Preset
 
-*A symphony of shadows, written in code.*
+_A symphony of shadows, written in code._
 
 Midnight Requiem is a Gothic-inspired preset featuring a carefully crafted palette of muted amethyst, withered rose, haunted emerald, and antique gold.
 
