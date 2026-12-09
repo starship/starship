@@ -148,13 +148,17 @@ pub fn prompt_with_claude_code(args: Properties, target: Target) {
     write!(handle, "{}", get_prompt(&context)).unwrap();
 }
 
+/// What starship shows in place of a prompt under a terminal that cannot draw one.
+pub(crate) const DUMB_TERMINAL_PROMPT: &str = "Starship disabled due to TERM=dumb > ";
+
+pub(crate) fn is_dumb_terminal(context: &Context) -> bool {
+    context.get_env("TERM").as_deref() == Some("dumb")
+}
+
 pub fn get_prompt(context: &Context) -> String {
-    match context.get_env("TERM") {
-        Some(term) if term == "dumb" => {
-            log::error!("Under a 'dumb' terminal (TERM=dumb).");
-            return "Starship disabled due to TERM=dumb > ".to_owned();
-        }
-        _ => {}
+    if is_dumb_terminal(context) {
+        log::error!("Under a 'dumb' terminal (TERM=dumb).");
+        return DUMB_TERMINAL_PROMPT.to_owned();
     }
 
     let plan = Plan::new(context, [context.target.clone()]);
@@ -164,15 +168,15 @@ pub fn get_prompt(context: &Context) -> String {
 }
 
 /// Prompt formats sharing one ordered set of modules to render.
-struct Plan<'a, const PROMPTS: usize> {
+pub(crate) struct Plan<'a, const PROMPTS: usize> {
     /// Deduplicated modules: those of each prompt in turn, alphabetically.
-    modules: IndexSet<String>,
+    pub(crate) modules: IndexSet<String>,
     /// The format of each requested prompt, in the order requested.
     formats: [PromptFormat<'a>; PROMPTS],
 }
 
 impl<'a, const PROMPTS: usize> Plan<'a, PROMPTS> {
-    fn new(context: &'a Context, targets: [Target; PROMPTS]) -> Self {
+    pub(crate) fn new(context: &'a Context, targets: [Target; PROMPTS]) -> Self {
         let mut modules = IndexSet::new();
         let formats = targets.map(|target| PromptFormat::new(context, target, &mut modules));
         Self { modules, formats }
@@ -193,7 +197,7 @@ impl<'a, const PROMPTS: usize> Plan<'a, PROMPTS> {
     }
 
     /// Compose shell-ready prompts from plan-indexed segments.
-    fn prompts<'s>(
+    pub(crate) fn prompts<'s>(
         &self,
         shown: &impl Fn(usize) -> &'s [Segment],
         context: &Context,
@@ -206,7 +210,7 @@ impl<'a, const PROMPTS: usize> Plan<'a, PROMPTS> {
 
 /// What `module` shows: nothing if it panics while rendering, which takes no
 /// other module down with it.
-fn render(module: &str, context: &Context) -> Vec<Segment> {
+pub(crate) fn render(module: &str, context: &Context) -> Vec<Segment> {
     match catch_unwind(AssertUnwindSafe(|| modules::handle(module, context))) {
         Ok(rendered) => rendered.map_or_else(Vec::new, |rendered| rendered.segments),
         Err(_) => {
@@ -220,7 +224,7 @@ fn render(module: &str, context: &Context) -> Vec<Segment> {
 /// own. The threads start one another, each the next two of a binary tree, so
 /// that starting a hundred takes about as long as starting seven in turn. A
 /// job whose thread cannot start runs on the thread that tried to start it.
-fn fan_out<'scope, F>(scope: &'scope Scope<'scope, '_>, count: usize, job: F)
+pub(crate) fn fan_out<'scope, F>(scope: &'scope Scope<'scope, '_>, count: usize, job: F)
 where
     F: Fn(usize) + Send + Copy + 'scope,
 {

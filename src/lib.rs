@@ -22,6 +22,7 @@ mod modules;
 mod painted;
 pub mod print;
 mod segment;
+pub mod stream;
 mod utils;
 
 #[cfg(test)]

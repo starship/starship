@@ -374,6 +374,30 @@ modules you explicitly add to the format will not be duplicated. Eg.
 format = '$all$directory$character'
 ```
 
+## Async
+
+`starship prompt --stream` draws the prompts before slow modules finish, then redraws them as they
+do, ending on what `starship prompt` prints. A redraw waits for modules still rendering no longer
+than the fallback, so that results landing close together are drawn together.
+
+A stream writes the main and right prompts, each followed by a NUL, every time they change. It ends
+once nothing will change them again, and `--redraws` limits how often it redraws them for shells
+that can only redraw so often.
+
+### Options
+
+| Option         | Default | Description                                                                                                                                                                     |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`      | `true`  | Allow a partial prompt while modules render. Set to `false` to wait for all modules.                                                                                            |
+| `bus.fallback` | `50`    | Waiting budget of a redraw, in milliseconds, shared by all it draws. A module never measured is waited for this long. Process startup and configuration loading are additional. |
+
+### Example
+
+```toml
+[async.bus]
+fallback = 100
+```
+
 ## AWS
 
 The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.
