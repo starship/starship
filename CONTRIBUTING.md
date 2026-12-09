@@ -20,7 +20,7 @@ If you spot anywhere that we could trim some time or reduce the prompt's workloa
 
 ## Architecture
 
-The project begins in [`main.rs`](src/main.rs), where the appropriate `print::` method is called based on which arguments are given to [clap](https://crates.io/crates/clap). When printing the full prompt, we use [rayon](https://crates.io/crates/rayon) to parallelize the computation of modules.
+The project begins in [`main.rs`](src/main.rs), where the appropriate `print::` method is called based on which arguments are given to [clap](https://crates.io/crates/clap). When printing the full prompt, every module it shows renders at once, each on a thread of its own.
 
 Any styling that is applied to a module is inherited by its segments. Module prefixes and suffixes by default don't have any styling applied to them.
 
@@ -298,10 +298,9 @@ everyone remember what they are. Don't worry: most of them are quite simple!
       following:
   - [ ] An entry in `PROMPT_ORDER` (`src/configs/starship_root.rs`)
   - [ ] An entry in `FullConfig` and the `Default` impl (`src/configs/mod.rs`)
-  - [ ] An entry in `ALL_MODULES` (`src/module.rs`)
   - [ ] A `mod` declaration at the top of `src/modules/mod.rs`
-  - [ ] An entry in `handle()` (`src/modules/mod.rs`)
-  - [ ] A description for the `description()` function (`src/modules/mod.rs`)
+  - [ ] An entry, with its description, in the alphabetical `builtin_modules!`
+        table (`src/modules/mod.rs`)
 
 Finally, you should make sure to write your module's code in `src/modules`
 and add any commands that need to be mocked when testing in

@@ -1,9 +1,10 @@
 //! Segments painted for the terminal: every style resolved, every fill stretched.
 
 use std::borrow::Cow;
-use std::fmt;
+use std::fmt::{self, Write as _};
 
-use nu_ansi_term::{AnsiString, AnsiStrings, Style as AnsiStyle};
+use anstream::adapter::StripBytes;
+use nu_ansi_term::Style as AnsiStyle;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::config::Style;
@@ -45,41 +46,178 @@ impl<'a> Painted<'a> {
         }
     }
 
-    /// Escape text and fills for the shell, preserving verbatim runs.
+    /// The text as `shell` reads it, escaped.
     pub fn escaped_for(&self, shell: Shell) -> String {
-        AnsiStrings(&self.ansi_strings(|run| match run.kind {
-            Kind::Text | Kind::Untrusted | Kind::Fill => shell_prompt_escape(&*run.text, shell),
-            Kind::Verbatim => Cow::Borrowed(&run.text),
-        }))
-        .to_string()
+        self.written(shell, None, false)
     }
 
-    /// Preserve line breaks while allowing ANSI sequences to collapse.
-    fn ansi_strings<'s>(
-        &'s self,
-        text: impl Fn(&'s Run<'a>) -> Cow<'s, str>,
-    ) -> Vec<AnsiString<'s>> {
-        let runs: usize = self.lines.iter().map(Vec::len).sum();
-        let mut strings = Vec::with_capacity(runs + self.lines.len().saturating_sub(1));
+    /// The prompt as `shell` reads it: escaped, with its controls marked as
+    /// drawing nothing, or left out where the shell would show them.
+    pub fn prompt_for(&self, shell: Shell) -> String {
+        let (marks, styles_only) = match shell {
+            Shell::Bash => (Some((r"\[", r"\]")), false),
+            Shell::Zsh | Shell::Tcsh => (Some(("%{", "%}")), false),
+            // prompt_toolkit writes what is between these as it is.
+            Shell::Xonsh => (Some(("\x01", "\x02")), true),
+            Shell::Elvish => (None, true),
+            _ => (None, false),
+        };
+        self.written(shell, marks, styles_only)
+    }
+
+    fn written(&self, shell: Shell, marks: Option<Marks>, styles_only: bool) -> String {
+        let mut encoder = Encoder::new(String::new(), shell, marks, styles_only);
+        self.encode(&mut encoder)
+            .expect("writing to a String cannot fail");
+        encoder.output
+    }
+
+    /// Writes every run, styles changing between them as little as they can.
+    fn encode(&self, encoder: &mut Encoder<impl fmt::Write>) -> fmt::Result {
+        let mut style = AnsiStyle::default();
         for (index, line) in self.lines.iter().enumerate() {
             if index > 0 {
-                strings.push(AnsiString::from("\n"));
+                writeln!(encoder, "{}", style.infix(AnsiStyle::default()))?;
+                style = AnsiStyle::default();
             }
             for run in line {
-                strings.push(run.style.paint(text(run)));
+                write!(encoder, "{}", style.infix(run.style))?;
+                encoder.kind = run.kind;
+                encoder.write_str(&run.text)?;
+                encoder.kind = Kind::Text;
+                style = run.style;
                 // Styling an untrusted value brought is unknown to the runs
-                // after it. Unstyled text ends the style of the run, the
-                // reset in it ends the value's, and the next run starts anew.
-                // A link the value opened is closed after the reset.
+                // after it. The reset ends it with the style of the run, and
+                // the next run starts anew. A link the value opened is closed
+                // after the reset.
                 if run.kind == Kind::Untrusted && run.text.contains('\x1b') {
-                    strings.push(AnsiString::from(RESET));
+                    encoder.write_str(RESET)?;
                     if run.text.contains("\x1b]8;") {
-                        strings.push(AnsiString::from(LINK_END));
+                        encoder.write_str(LINK_END)?;
                     }
+                    style = AnsiStyle::default();
                 }
             }
         }
-        strings
+        write!(encoder, "{}", style.infix(AnsiStyle::default()))?;
+        encoder.unmark()
+    }
+}
+
+/// Where a shell is told controls begin and end, drawing nothing.
+type Marks = (&'static str, &'static str);
+
+/// Writes text as its shell takes it, escaped unless it is prompt syntax.
+struct Encoder<W> {
+    shell: Shell,
+    output: W,
+    /// Where the shell is told controls draw nothing.
+    marks: Option<Marks>,
+    /// Whether the shell's line editor draws styles itself and shows any
+    /// other control as text.
+    styles_only: bool,
+    /// The terminal's parser, kept across writes: a style comes in pieces.
+    parser: StripBytes,
+    kind: Kind,
+    /// Whether a mark is open.
+    marking: bool,
+}
+
+impl<W: fmt::Write> Encoder<W> {
+    fn new(output: W, shell: Shell, marks: Option<Marks>, styles_only: bool) -> Self {
+        Self {
+            shell,
+            output,
+            marks,
+            styles_only,
+            parser: StripBytes::new(),
+            kind: Kind::Text,
+            marking: false,
+        }
+    }
+
+    fn unmark(&mut self) -> fmt::Result {
+        match self.marks {
+            Some((_, end)) if std::mem::take(&mut self.marking) => self.output.write_str(end),
+            _ => Ok(()),
+        }
+    }
+
+    fn write_text(&mut self, text: &str) -> fmt::Result {
+        match self.kind {
+            Kind::Verbatim => self.output.write_str(text),
+            Kind::Text | Kind::Untrusted | Kind::Fill => self
+                .output
+                .write_str(&shell_prompt_escape(text, self.shell)),
+        }
+    }
+
+    /// Writes `controls`, which draw nothing: marked if the shell is told so,
+    /// and if its line editor draws styles itself, styles apart and the rest
+    /// marked or left out.
+    fn write_controls(&mut self, mut controls: &str) -> fmt::Result {
+        while !controls.is_empty() {
+            let style = (if self.styles_only {
+                next_style(controls)
+            } else {
+                None
+            })
+            .unwrap_or(controls.len()..controls.len());
+            let other = &controls[..style.start];
+            if let Some((begin, _)) = self.marks.filter(|_| !other.is_empty()) {
+                if !std::mem::replace(&mut self.marking, true) {
+                    self.output.write_str(begin)?;
+                }
+                // The shell decodes it as it does anything else.
+                self.output
+                    .write_str(&shell_prompt_escape(other, self.shell))?;
+            } else if !self.styles_only {
+                self.write_text(other)?;
+            }
+            if !style.is_empty() {
+                self.unmark()?;
+                self.output.write_str(&controls[style.clone()])?;
+            }
+            controls = &controls[style.end..];
+        }
+        Ok(())
+    }
+}
+
+/// Where the first SGR style in `controls` is: `ESC [`, digits and
+/// semicolons, then `m`.
+fn next_style(controls: &str) -> Option<std::ops::Range<usize>> {
+    let mut searched = 0;
+    loop {
+        let start = searched + controls[searched..].find("\x1b[")?;
+        let rest =
+            controls[start + 2..].trim_start_matches(|c: char| c.is_ascii_digit() || c == ';');
+        let end = controls.len() - rest.len();
+        if rest.starts_with('m') {
+            return Some(start..end + 1);
+        }
+        searched = end;
+    }
+}
+
+impl<W: fmt::Write> fmt::Write for Encoder<W> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        let mut parser = std::mem::take(&mut self.parser);
+        let bytes = text.as_bytes();
+        let mut parsed = 0;
+        for drawn in parser.strip_next(bytes).chain([&bytes[bytes.len()..]]) {
+            let start = drawn.as_ptr().addr() - bytes.as_ptr().addr();
+            if start > parsed {
+                self.write_controls(&text[parsed..start])?;
+            }
+            if !drawn.is_empty() {
+                self.unmark()?;
+                self.write_text(&text[start..start + drawn.len()])?;
+            }
+            parsed = start + drawn.len();
+        }
+        self.parser = parser;
+        Ok(())
     }
 }
 
@@ -223,11 +361,11 @@ fn stretch(pattern: Cow<'_, str>, width: usize) -> Cow<'_, str> {
     })
 }
 
-/// The bytes a terminal draws, with escape sequences collapsed between runs.
+/// The bytes a terminal draws: the prompt as a shell that escapes nothing
+/// and marks nothing reads it.
 impl fmt::Display for Painted<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let strings = self.ansi_strings(|run| Cow::Borrowed(&run.text));
-        write!(formatter, "{}", AnsiStrings(&strings))
+        self.encode(&mut Encoder::new(formatter, Shell::Unknown, None, false))
     }
 }
 
@@ -235,8 +373,10 @@ impl fmt::Display for Painted<'_> {
 mod tests {
     use super::*;
     use crate::config::parse_style_string;
+    use crate::utils::exec_cmd;
     use nu_ansi_term::Color;
     use proptest::prelude::*;
+    use std::time::Duration;
 
     fn text(style: &str, value: &str) -> Segment {
         Segment::from_text(parse_style_string(style, None), value).remove(0)
@@ -504,6 +644,41 @@ mod tests {
     }
 
     #[test]
+    fn a_shell_receives_literals_escaped_syntax_as_it_is_and_controls_marked() {
+        let mut segments = Segment::from_text(None, "\x1b]8;;x\x1b\\$5 {u} 50%\x1b]8;;\x07");
+        segments.extend(Segment::verbatim(None, "%~"));
+        segments.push(fill("%"));
+        let painted = Painted::new(&segments, Some(13));
+
+        for (shell, prompt) in [
+            (
+                Shell::Bash,
+                concat!(
+                    r"\[",
+                    "\x1b]8;;x\x1b",
+                    r"\\\\\]\\$5 {u} 50%\[",
+                    "\x1b]8;;\x07",
+                    r"\]%~%"
+                ),
+            ),
+            (
+                Shell::Zsh,
+                "%{\x1b]8;;x\x1b\\%}$5 {u} 50%%%{\x1b]8;;\x07%}%~%%",
+            ),
+            // prompt_toolkit writes a control marked so as it is; Elvish has
+            // no mark, and would show the link as text.
+            (
+                Shell::Xonsh,
+                "\x01\x1b]8;;x\x1b\\\x02$5 {{u}} 50%\x01\x1b]8;;\x07\x02%~%",
+            ),
+            (Shell::Elvish, "$5 {u} 50%%~%"),
+            (Shell::Fish, "\x1b]8;;x\x1b\\$5 {u} 50%\x1b]8;;\x07%~%"),
+        ] {
+            assert_eq!(prompt, painted.prompt_for(shell), "{shell:?}");
+        }
+    }
+
+    #[test]
     fn styling_an_untrusted_value_brings_ends_with_it() {
         let red = parse_style_string("red", None);
         for (style, own) in [(None, ""), (red, "\x1b[31m")] {
@@ -514,7 +689,7 @@ mod tests {
             let reset_own = if own.is_empty() { "" } else { "\x1b[0m" };
 
             assert_eq!(
-                format!("{own}v1\x1b[8m{reset_own}\x1b[0m{own} on {reset_own}main"),
+                format!("{own}v1\x1b[8m\x1b[0m{own} on {reset_own}main"),
                 Painted::new(&segments, None).to_string()
             );
         }
@@ -536,21 +711,79 @@ mod tests {
             "\x1b]8;;https://x\x1b\\v1\x1b[0m\x1b]8;;\x07\nv2 on \\main",
             painted.to_string()
         );
-        // Only the value and the text are escaped; the ends need nothing.
+        // The ends are marked with the controls before them.
         assert_eq!(
-            "\x1b]8;;https://x\x1b\\\\\\\\v1\x1b[0m\x1b]8;;\x07\nv2 on \\\\\\\\main",
-            painted.escaped_for(Shell::Bash)
+            concat!(
+                r"\[",
+                "\x1b]8;;https://x\x1b",
+                r"\\\\\]v1\[",
+                "\x1b[0m\x1b]8;;\x07",
+                r"\]",
+                "\nv2 on ",
+                r"\\\\main"
+            ),
+            painted.prompt_for(Shell::Bash)
         );
     }
 
     #[test]
-    fn a_shell_receives_every_run_escaped_except_verbatim_ones() {
-        let mut segments = Segment::from_text(None, "50% ");
-        segments.extend(Segment::verbatim(None, "%~ "));
-        segments.push(fill("%"));
-        let painted = Painted::new(&segments, Some(10));
+    fn test_color_sequence_wrappers() {
+        for (ansi, zsh, bash) in [
+            (
+                "\x1b[31mred\x1b[0m",
+                "%{\x1b[31m%}red%{\x1b[0m%}",
+                "\\[\x1b[31m\\]red\\[\x1b[0m\\]",
+            ),
+            // A hyperlink, terminated either way, draws only its text. Bash
+            // reads a backslash escaped, the terminator's too, within marks.
+            (
+                "\x1b]8;;https://x\x1b\\aaa\x1b]8;;\x07|",
+                "%{\x1b]8;;https://x\x1b\\%}aaa%{\x1b]8;;\x07%}|",
+                "\\[\x1b]8;;https://x\x1b\\\\\\\\\\]aaa\\[\x1b]8;;\x07\\]|",
+            ),
+            ("\x1b[J", "%{\x1b[J%}", "\\[\x1b[J\\]"),
+            ("a\x07b", "a%{\x07%}b", "a\\[\x07\\]b"),
+            ("one\ntwo", "one\ntwo", "one\ntwo"),
+            ("herpaderp", "herpaderp", "herpaderp"),
+            ("", "", ""),
+        ] {
+            let segments = Segment::verbatim(None, ansi);
+            let painted = Painted::new(&segments, None);
+            assert_eq!(zsh, painted.prompt_for(Shell::Zsh));
+            // tcsh decodes backslashes too.
+            assert_eq!(zsh.replace('\\', r"\\"), painted.prompt_for(Shell::Tcsh));
+            assert_eq!(bash, painted.prompt_for(Shell::Bash));
+            assert_eq!(ansi, painted.prompt_for(Shell::Fish));
+        }
+    }
 
-        assert_eq!("50% %~ %%%", painted.to_string());
-        assert_eq!("50%% %~ %%%%%%", painted.escaped_for(Shell::Zsh));
+    #[test]
+    fn bash_draws_a_prompt_as_the_terminal_is_given_it() {
+        let mut segments =
+            Segment::from_text(None, "\x1b]8;;https://x\x1b\\a\\b$c`d\x1b]8;;\x1b\\ ");
+        segments.extend(Segment::untrusted(
+            parse_style_string("red", None),
+            "\x1b]8;;https://x\x1b\\v\\1$x\x1b]8;;\x07\x1b[1m%",
+        ));
+        segments.extend(Segment::from_text(None, r"\a$b"));
+        let painted = Painted::new(&segments, None);
+        let prompt = painted.prompt_for(Shell::Bash);
+
+        // An interactive bash marks where each control begins and ends.
+        // Expanding a prompt with `@P` needs bash 4.4.
+        let script = r#"[ -n "$BASH_VERSION" ] && printf '%s' "${1@P}""#;
+        let arguments = ["--norc", "--noprofile", "-i", "-c", script, "bash", &prompt];
+        let Some(output) = exec_cmd("bash", &arguments, Duration::from_secs(10)) else {
+            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
+            return;
+        };
+        let drawn = painted.to_string();
+        assert_eq!(drawn, output.stdout.replace(['\x01', '\x02'], ""));
+        let unmarked: String = output
+            .stdout
+            .split('\x01')
+            .map(|part| part.split_once('\x02').map_or(part, |(_, after)| after))
+            .collect();
+        assert_eq!(printable(&drawn), unmarked);
     }
 }
