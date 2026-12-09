@@ -1,5 +1,9 @@
 {
     $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+    baseBranchPatterns: [
+        '$default',
+        'v1-main',
+    ],
     extends: [
         'config:best-practices',
         'security:openssf-scorecard',
@@ -29,6 +33,15 @@
         automerge: true,
     },
     packageRules: [
+        {
+            matchBaseBranches: [
+                'v1-main',
+            ],
+            matchManagers: [
+                '!cargo',
+            ],
+            enabled: false,
+        },
         // group updates to related packages
         {
             groupName: 'clap crates',
