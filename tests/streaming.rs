@@ -63,6 +63,7 @@ enum Shell {
     Bash,
     BashWithBle,
     Xonsh,
+    Pwsh,
 }
 
 impl Shell {
@@ -73,6 +74,7 @@ impl Shell {
             Self::Nushell => "nu",
             Self::Bash | Self::BashWithBle => "bash",
             Self::Xonsh => "xonsh",
+            Self::Pwsh => "pwsh",
         }
     }
 
@@ -91,11 +93,13 @@ impl Shell {
                 "printf 'RESULT:%s\\n' typed"
             }
             Self::Nushell | Self::Xonsh => "print ('RESULT:' + 'typed')",
+            Self::Pwsh => "Write-Output ('RESULT:' + 'typed')",
         }
     }
 
     /// A command line that waits until the prompt it was typed at is long
-    /// finished, then prints `RESULT:typed`.
+    /// finished, then prints `RESULT:typed`. PowerShell sleeps in steps,
+    /// since it runs events between them.
     const fn sleep_then_input(self) -> &'static str {
         match self {
             Self::Zsh | Self::Fish | Self::Bash | Self::BashWithBle => {
@@ -103,6 +107,9 @@ impl Shell {
             }
             Self::Nushell => "sleep 3sec; print ('RESULT:' + 'typed')",
             Self::Xonsh => "import time; time.sleep(3); print('RESULT:' + 'typed')",
+            Self::Pwsh => {
+                "1..15 | ForEach-Object { Start-Sleep -Milliseconds 200 }; Write-Output ('RESULT:' + 'typed')"
+            }
         }
     }
 
@@ -112,7 +119,7 @@ impl Shell {
         match self {
             Self::Zsh => Some(1),
             Self::Fish | Self::Nushell | Self::BashWithBle | Self::Xonsh => Some(0),
-            Self::Bash => None,
+            Self::Bash | Self::Pwsh => None,
         }
     }
 
@@ -132,7 +139,7 @@ impl Shell {
         match self {
             Self::Zsh => Some("bindkey -v"),
             Self::Fish => Some("fish_vi_key_bindings"),
-            Self::Nushell | Self::Bash | Self::BashWithBle | Self::Xonsh => None,
+            Self::Nushell | Self::Bash | Self::BashWithBle | Self::Xonsh | Self::Pwsh => None,
         }
     }
 
@@ -191,6 +198,16 @@ impl Shell {
                 ],
                 None,
             ),
+            Self::Pwsh => (
+                vec![
+                    "-NoLogo".into(),
+                    "-NoProfile".into(),
+                    "-NoExit".into(),
+                    "-Command".into(),
+                    "Invoke-Expression (Get-Content -Raw -LiteralPath $env:STARSHIP_INIT)".into(),
+                ],
+                None,
+            ),
         }
     }
 
@@ -202,6 +219,7 @@ impl Shell {
             Self::Nushell => &["init", "nu"],
             Self::Bash | Self::BashWithBle => &["init", "bash", "--print-full-init"],
             Self::Xonsh => &["init", "xonsh", "--print-full-init"],
+            Self::Pwsh => &["init", "powershell", "--print-full-init"],
         }
     }
 
@@ -726,6 +744,19 @@ fn streams(shell: Shell) {
     session.close();
 }
 
+fn redraws_once_finished(shell: Shell) {
+    let mut session = Session::start(shell, FAST_AND_SLOW);
+    let first = session.wait_for(">");
+    assert!(!first.contains("SLOW"), "the first paint waited:\n{first}");
+    session.wait_for("FAST SLOW");
+
+    session.send(shell.input());
+    session.wait_for(shell.input());
+    session.enter();
+    session.wait_for("RESULT:typed");
+    session.close();
+}
+
 fn an_accepted_line_is_left_alone(shell: Shell) {
     let mut session = Session::start(shell, FAST_AND_SLOW);
     let first = session.wait_for(">");
@@ -1170,6 +1201,77 @@ in_shells! {
         xonsh_keeps_the_right_prompt_current => the_right_prompt_is_kept_current,
         xonsh_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
         xonsh_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint;
+    Pwsh, "requires pwsh":
+        pwsh_redraws_once_finished => redraws_once_finished,
+        pwsh_leaves_an_accepted_line_alone => an_accepted_line_is_left_alone,
+        pwsh_shows_text_as_it_is => text_is_shown_as_it_is,
+        pwsh_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
+        pwsh_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint;
+}
+
+/// PowerShell redraws its prompt once complete only while nothing has been
+/// typed: PSReadLine misplaces a prompt redrawn beneath typed text, which
+/// command output then overwrites.
+#[test]
+#[ignore = "requires pwsh"]
+fn pwsh_leaves_a_line_being_typed_alone() {
+    let mut session = Session::start(
+        Shell::Pwsh,
+        r#"
+format = "${custom.fast}${custom.slow}$line_break$character"
+add_newline = true
+
+[custom.fast]
+command = "printf FAST"
+when = true
+shell = ["/bin/sh"]
+
+[custom.slow]
+command = "sleep 2; touch finished; printf SLOW"
+when = true
+shell = ["/bin/sh"]
+ignore_timeout = true
+
+[character]
+success_symbol = ">"
+"#,
+    );
+    session.wait_for(">");
+    let input = Shell::Pwsh.input();
+    let (first, rest) = input.split_at(input.len() / 2);
+    session.send(first);
+    session.wait_for(first);
+    let finished = session._fixture.directory.path().join("finished");
+    let deadline = Instant::now() + TIMEOUT;
+    while !finished.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the slow module never finished; pwsh drew:\n{}",
+            session.transcript()
+        );
+        session.pump(Duration::from_millis(25));
+    }
+    // Time for the stream to send the complete prompt, which PSReadLine takes
+    // up as it reads the next key.
+    session.pump(Duration::from_secs(1));
+    for character in rest.chars() {
+        session.send(character.encode_utf8(&mut [0; 4]));
+        session.pump(Duration::from_millis(50));
+    }
+    let typed = session.wait_for(input);
+    assert!(
+        !typed.contains("SLOW"),
+        "redrawn beneath typed text:\n{typed}"
+    );
+
+    session.enter();
+    let screen = session.wait_for("RESULT:typed");
+    assert_eq!(1, screen.matches("RESULT:typed").count(), "{screen}");
+    assert!(
+        screen.contains("FAST"),
+        "output overwrote the prompt:\n{screen}"
+    );
+    session.close();
 }
 
 #[test]
@@ -1412,4 +1514,18 @@ fn a_stream_ends_once_its_shell_stops_reading_the_first_paint() {
 #[test]
 fn a_stream_without_async_ends_once_its_shell_stops_waiting_for_it() {
     a_stream_ends_once_its_shell_stops_reading(false);
+}
+
+#[test]
+#[ignore = "requires pwsh"]
+fn pwsh_reads_prompts_split_anywhere_and_cancels_its_reader() {
+    let output = command(Shell::Pwsh.program())
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-File"])
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/powershell-stream.ps1"))
+        .arg("-Starship")
+        .arg(starship())
+        .output()
+        .expect("PowerShell exercises the production stream pump");
+    assert!(output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("PASS: split UTF-8"));
 }
