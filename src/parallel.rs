@@ -14,6 +14,12 @@ use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::thread;
 
+/// Runs `job` for each position below `count`, returning once all have: each
+/// hands on what it makes as it does, rather than waiting for the rest.
+pub fn for_each(count: usize, job: impl Fn(usize) + Sync) {
+    map(count, job);
+}
+
 /// `f` of each position below `count`, in order.
 pub fn map<U: Send>(count: usize, f: impl Fn(usize) -> U + Sync) -> Vec<U> {
     map_init(count, || (), |(), position| f(position))
