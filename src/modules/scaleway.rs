@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use yaml_rust2::yaml::Hash;
-use yaml_rust2::{Yaml, YamlLoader};
+use serde::Deserialize;
 
 use crate::config::ModuleConfig;
 use crate::configs::scaleway::ScalewayConfig;
@@ -10,17 +9,55 @@ use crate::context::Context;
 use crate::formatter::StringFormatter;
 use crate::module::Module;
 
+/// Settings shared between the Scaleway config root and each named profile.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ScwSettings {
+    access_key: Option<String>,
+    secret_key: Option<String>,
+    default_organization_id: Option<String>,
+    default_project_id: Option<String>,
+    default_region: Option<String>,
+    default_zone: Option<String>,
+    api_url: Option<String>,
+    apiurl: Option<String>,
+}
+
+impl ScwSettings {
+    /// Overlay fields present in an active profile on top of the root settings.
+    fn overlay(&mut self, profile: Self) {
+        self.access_key = profile.access_key.or(self.access_key.take());
+        self.secret_key = profile.secret_key.or(self.secret_key.take());
+        self.default_organization_id = profile
+            .default_organization_id
+            .or(self.default_organization_id.take());
+        self.default_project_id = profile
+            .default_project_id
+            .or(self.default_project_id.take());
+        self.default_region = profile.default_region.or(self.default_region.take());
+        self.default_zone = profile.default_zone.or(self.default_zone.take());
+        self.api_url = profile.api_url.or(self.api_url.take());
+        self.apiurl = profile.apiurl.or(self.apiurl.take());
+    }
+}
+
+/// Raw Scaleway config file structure.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ScwConfigYaml {
+    #[serde(flatten)]
+    settings: ScwSettings,
+    active_profile: Option<String>,
+    profile: Option<String>,
+    profiles: Option<HashMap<String, Option<ScwSettings>>>,
+}
+
 /// Values resolved from the Scaleway config file.
 struct ScwConfigFile {
     /// Root settings overlaid with the active profile's settings.
-    values: Hash,
+    values: ScwSettings,
     /// The resolved active profile name, if any.
     profile: Option<String>,
-}
-
-/// Look up a string value in a YAML mapping.
-fn hash_str<'a>(hash: &'a Hash, key: &str) -> Option<&'a str> {
-    hash.get(&Yaml::from_str(key)).and_then(Yaml::as_str)
 }
 
 /// Locate the Scaleway config file, following the scaleway SDK precedence:
@@ -45,28 +82,21 @@ fn config_path(context: &Context) -> Option<PathBuf> {
 fn read_config_file(context: &Context, profile_env: Option<&str>) -> Option<ScwConfigFile> {
     let path = config_path(context)?;
     let content = crate::utils::read_file(&path).ok()?;
-    let root = YamlLoader::load_from_str(&content)
-        .ok()?
-        .into_iter()
-        .next()?;
+    let raw: ScwConfigYaml = serde_saphyr::from_str(&content).ok()?;
 
-    let mut values = root.as_hash().cloned().unwrap_or_default();
-    let profile = profile_env.map(ToOwned::to_owned).or_else(|| {
-        hash_str(&values, "active_profile")
-            .or_else(|| hash_str(&values, "profile"))
-            .map(ToOwned::to_owned)
-    });
+    let mut values = raw.settings;
+    let profile = profile_env
+        .map(ToOwned::to_owned)
+        .or(raw.active_profile)
+        .or(raw.profile);
 
-    if let Some(name) = &profile {
-        let active_profile = values
-            .get(&Yaml::from_str("profiles"))
-            .and_then(Yaml::as_hash)
-            .and_then(|profiles| profiles.get(&Yaml::from_str(name)))
-            .and_then(Yaml::as_hash)
-            .cloned();
-        if let Some(active_profile) = active_profile {
-            values.extend(active_profile);
-        }
+    if let Some(name) = &profile
+        && let Some(active_profile) = raw
+            .profiles
+            .and_then(|mut profiles| profiles.remove(name))
+            .flatten()
+    {
+        values.overlay(active_profile);
     }
 
     Some(ScwConfigFile { values, profile })
@@ -85,27 +115,26 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         .get_env("SCW_PROFILE")
         .filter(|profile| !profile.is_empty());
     let file = read_config_file(context, profile_env.as_deref()).unwrap_or_else(|| ScwConfigFile {
-        values: Hash::default(),
+        values: ScwSettings::default(),
         profile: profile_env,
     });
 
     // Environment variable names are derived from the Scaleway config file keys
     // (`default_region` -> `SCW_DEFAULT_REGION`); env vars override the file.
-    let resolve = |key: &str| -> Option<String> {
-        context
-            .get_env(format!("SCW_{}", key.to_uppercase()))
-            .or_else(|| hash_str(&file.values, key).map(ToOwned::to_owned))
+    let resolve = |env_var: &str, file_value: Option<String>| -> Option<String> {
+        context.get_env(env_var).or(file_value)
     };
-    let access_key = resolve("access_key");
-    let secret_key = resolve("secret_key");
-    let organization = resolve("default_organization_id");
-    let project = resolve("default_project_id");
-    let region = resolve("default_region");
-    let zone = resolve("default_zone");
-    let api_url = resolve("api_url").or_else(|| {
-        // The generated config writes `apiurl` at the root, profiles use `api_url`.
-        hash_str(&file.values, "apiurl").map(ToOwned::to_owned)
-    });
+    let access_key = resolve("SCW_ACCESS_KEY", file.values.access_key);
+    let secret_key = resolve("SCW_SECRET_KEY", file.values.secret_key);
+    let organization = resolve(
+        "SCW_DEFAULT_ORGANIZATION_ID",
+        file.values.default_organization_id,
+    );
+    let project = resolve("SCW_DEFAULT_PROJECT_ID", file.values.default_project_id);
+    let region = resolve("SCW_DEFAULT_REGION", file.values.default_region);
+    let zone = resolve("SCW_DEFAULT_ZONE", file.values.default_zone);
+    // The generated config writes `apiurl` at the root, profiles use `api_url`.
+    let api_url = resolve("SCW_API_URL", file.values.api_url).or(file.values.apiurl);
     let profile = file.profile;
 
     let has_credentials = access_key.is_some() && secret_key.is_some();

@@ -8,6 +8,7 @@ use jsonc_parser::ParseOptions;
 use quick_xml::Reader as QXReader;
 use quick_xml::events::Event as QXEvent;
 use regex::Regex;
+use serde::Deserialize;
 use serde_json as json;
 #[cfg(test)]
 use std::fs;
@@ -206,12 +207,26 @@ fn get_julia_project_version(context: &Context, config: &PackageConfig) -> Optio
     format_version(raw_version, config.version_format)
 }
 
-fn get_helm_package_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("Chart.yaml")?;
-    let yaml = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let version = yaml.first()?["version"].as_str()?;
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct YamlPackage {
+    version: Option<String>,
+}
 
-    format_version(version, config.version_format)
+fn get_yaml_package_version(
+    context: &Context,
+    config: &PackageConfig,
+    file_name: &str,
+) -> Option<String> {
+    let file_contents = context.read_file_from_pwd(file_name)?;
+    let yaml: YamlPackage = serde_saphyr::from_str(&file_contents).ok()?;
+    let version = yaml.version?;
+
+    format_version(&version, config.version_format)
+}
+
+fn get_helm_package_version(context: &Context, config: &PackageConfig) -> Option<String> {
+    get_yaml_package_version(context, config, "Chart.yaml")
 }
 
 fn get_mix_version(context: &Context, config: &PackageConfig) -> Option<String> {
@@ -360,30 +375,15 @@ fn get_nimble_version(context: &Context, config: &PackageConfig) -> Option<Strin
 }
 
 fn get_shard_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("shard.yml")?;
-
-    let data = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = data.first()?["version"].as_str()?;
-
-    format_version(raw_version, config.version_format)
+    get_yaml_package_version(context, config, "shard.yml")
 }
 
 fn get_daml_project_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("daml.yaml")?;
-
-    let daml_yaml = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = daml_yaml.first()?["version"].as_str()?;
-
-    format_version(raw_version, config.version_format)
+    get_yaml_package_version(context, config, "daml.yaml")
 }
 
 fn get_dart_pub_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("pubspec.yaml")?;
-
-    let data = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = data.first()?["version"].as_str()?;
-
-    format_version(raw_version, config.version_format)
+    get_yaml_package_version(context, config, "pubspec.yaml")
 }
 
 fn get_rlang_version(context: &Context, config: &PackageConfig) -> Option<String> {
@@ -394,11 +394,7 @@ fn get_rlang_version(context: &Context, config: &PackageConfig) -> Option<String
 }
 
 fn get_galaxy_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("galaxy.yml")?;
-    let data = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = data.first()?["version"].as_str()?;
-
-    format_version(raw_version, config.version_format)
+    get_yaml_package_version(context, config, "galaxy.yml")
 }
 
 fn get_zig_version(context: &Context, config: &PackageConfig) -> Option<String> {
