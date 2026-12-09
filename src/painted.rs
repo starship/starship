@@ -48,22 +48,25 @@ impl<'a> Painted<'a> {
 
     /// The text as `shell` reads it, escaped.
     pub fn escaped_for(&self, shell: Shell) -> String {
-        self.written(shell, None)
+        self.written(shell, None, false)
     }
 
     /// The prompt as `shell` reads it: escaped, with its controls marked as
-    /// drawing nothing where the shell is told so.
+    /// drawing nothing, or left out where the shell would show them.
     pub fn prompt_for(&self, shell: Shell) -> String {
-        let marks = match shell {
-            Shell::Bash => Some((r"\[", r"\]")),
-            Shell::Zsh | Shell::Tcsh => Some(("%{", "%}")),
-            _ => None,
+        let (marks, styles_only) = match shell {
+            Shell::Bash => (Some((r"\[", r"\]")), false),
+            Shell::Zsh | Shell::Tcsh => (Some(("%{", "%}")), false),
+            // prompt_toolkit writes what is between these as it is.
+            Shell::Xonsh => (Some(("\x01", "\x02")), true),
+            Shell::Elvish => (None, true),
+            _ => (None, false),
         };
-        self.written(shell, marks)
+        self.written(shell, marks, styles_only)
     }
 
-    fn written(&self, shell: Shell, marks: Option<Marks>) -> String {
-        let mut encoder = Encoder::new(String::new(), shell, marks);
+    fn written(&self, shell: Shell, marks: Option<Marks>, styles_only: bool) -> String {
+        let mut encoder = Encoder::new(String::new(), shell, marks, styles_only);
         self.encode(&mut encoder)
             .expect("writing to a String cannot fail");
         encoder.output
@@ -110,6 +113,9 @@ struct Encoder<W> {
     output: W,
     /// Where the shell is told controls draw nothing.
     marks: Option<Marks>,
+    /// Whether the shell's line editor draws styles itself and shows any
+    /// other control as text.
+    styles_only: bool,
     /// The terminal's parser, kept across writes: a style comes in pieces.
     parser: StripBytes,
     kind: Kind,
@@ -118,11 +124,12 @@ struct Encoder<W> {
 }
 
 impl<W: fmt::Write> Encoder<W> {
-    fn new(output: W, shell: Shell, marks: Option<Marks>) -> Self {
+    fn new(output: W, shell: Shell, marks: Option<Marks>, styles_only: bool) -> Self {
         Self {
             shell,
             output,
             marks,
+            styles_only,
             parser: StripBytes::new(),
             kind: Kind::Text,
             marking: false,
@@ -145,17 +152,51 @@ impl<W: fmt::Write> Encoder<W> {
         }
     }
 
-    /// Writes `controls`, which draw nothing, marked if the shell is told so.
-    fn write_controls(&mut self, controls: &str) -> fmt::Result {
-        let Some((begin, _)) = self.marks else {
-            return self.write_text(controls);
-        };
-        if !std::mem::replace(&mut self.marking, true) {
-            self.output.write_str(begin)?;
+    /// Writes `controls`, which draw nothing: marked if the shell is told so,
+    /// and if its line editor draws styles itself, styles apart and the rest
+    /// marked or left out.
+    fn write_controls(&mut self, mut controls: &str) -> fmt::Result {
+        while !controls.is_empty() {
+            let style = (if self.styles_only {
+                next_style(controls)
+            } else {
+                None
+            })
+            .unwrap_or(controls.len()..controls.len());
+            let other = &controls[..style.start];
+            if let Some((begin, _)) = self.marks.filter(|_| !other.is_empty()) {
+                if !std::mem::replace(&mut self.marking, true) {
+                    self.output.write_str(begin)?;
+                }
+                // The shell decodes it as it does anything else.
+                self.output
+                    .write_str(&shell_prompt_escape(other, self.shell))?;
+            } else if !self.styles_only {
+                self.write_text(other)?;
+            }
+            if !style.is_empty() {
+                self.unmark()?;
+                self.output.write_str(&controls[style.clone()])?;
+            }
+            controls = &controls[style.end..];
         }
-        // The shell decodes it as it does anything else.
-        self.output
-            .write_str(&shell_prompt_escape(controls, self.shell))
+        Ok(())
+    }
+}
+
+/// Where the first SGR style in `controls` is: `ESC [`, digits and
+/// semicolons, then `m`.
+fn next_style(controls: &str) -> Option<std::ops::Range<usize>> {
+    let mut searched = 0;
+    loop {
+        let start = searched + controls[searched..].find("\x1b[")?;
+        let rest =
+            controls[start + 2..].trim_start_matches(|c: char| c.is_ascii_digit() || c == ';');
+        let end = controls.len() - rest.len();
+        if rest.starts_with('m') {
+            return Some(start..end + 1);
+        }
+        searched = end;
     }
 }
 
@@ -324,7 +365,7 @@ fn stretch(pattern: Cow<'_, str>, width: usize) -> Cow<'_, str> {
 /// and marks nothing reads it.
 impl fmt::Display for Painted<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.encode(&mut Encoder::new(formatter, Shell::Unknown, None))
+        self.encode(&mut Encoder::new(formatter, Shell::Unknown, None, false))
     }
 }
 
@@ -624,7 +665,13 @@ mod tests {
                 Shell::Zsh,
                 "%{\x1b]8;;x\x1b\\%}$5 {u} 50%%%{\x1b]8;;\x07%}%~%%",
             ),
-            (Shell::Xonsh, "\x1b]8;;x\x1b\\$5 {{u}} 50%\x1b]8;;\x07%~%"),
+            // prompt_toolkit writes a control marked so as it is; Elvish has
+            // no mark, and would show the link as text.
+            (
+                Shell::Xonsh,
+                "\x01\x1b]8;;x\x1b\\\x02$5 {{u}} 50%\x01\x1b]8;;\x07\x02%~%",
+            ),
+            (Shell::Elvish, "$5 {u} 50%%~%"),
             (Shell::Fish, "\x1b]8;;x\x1b\\$5 {u} 50%\x1b]8;;\x07%~%"),
         ] {
             assert_eq!(prompt, painted.prompt_for(shell), "{shell:?}");
