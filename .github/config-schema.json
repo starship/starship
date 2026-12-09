@@ -36,6 +36,7 @@
       "default": {
         "enabled": true,
         "bus": {
+          "adaptive": true,
           "fallback": 50
         }
       }
@@ -2033,6 +2034,7 @@
         "bus": {
           "$ref": "#/$defs/BusConfig",
           "default": {
+            "adaptive": true,
             "fallback": 50
           }
         }
@@ -2043,8 +2045,13 @@
       "description": "When a streamed prompt is redrawn.",
       "type": "object",
       "properties": {
+        "adaptive": {
+          "description": "Plan redraws from what each module did for the previous prompt. When\ndisabled, every module is waited for as one never measured is.",
+          "type": "boolean",
+          "default": true
+        },
         "fallback": {
-          "description": "How long, in milliseconds, a redraw waits for modules still rendering.",
+          "description": "How much waiting, in milliseconds, a redraw is worth, shared by all it\ndraws, and less for modules that took longer. A module never measured\nis waited for this long.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0,

@@ -6,6 +6,9 @@
 //! its own, which the stream never waits for: it ends the process instead.
 
 mod bus;
+#[cfg(test)]
+mod testing;
+mod timings;
 
 use std::io::{self, Write};
 use std::process;
@@ -17,7 +20,8 @@ use crate::context::{Context, Properties, Target};
 use crate::print::{self, DUMB_TERMINAL_PROMPT, Plan};
 use crate::segment::Segment;
 
-use bus::Bus;
+use bus::{Bus, Estimate, Rendering, Span};
+use timings::Timings;
 
 /// The main prompt and the right one.
 type Prompts = [String; 2];
@@ -198,13 +202,18 @@ fn run<T>(
     }
 
     let plan = Plan::new(context, [Target::Main, Target::Right]);
+    let timings = Timings::open(context);
+    let estimates = timings::read(
+        timings.as_ref().map_or("", Timings::previous),
+        &plan.modules,
+    );
     let (sender, receiver) = mpsc::channel();
     let render = |position: usize, context: &Context<'_>| {
         let segments = print::render(&plan.modules[position], context);
         // Sent to a stream that may have ended without it.
         let _ = sender.send(Rendered { position, segments });
     };
-    let mut session = Session::new(context, &plan, redraws, Instant::now());
+    let mut session = Session::new(context, &plan, estimates, redraws, Instant::now(), timings);
     thread::scope(|scope| {
         let mut threads = Threads {
             scope,
@@ -298,22 +307,43 @@ where
 /// A module of the plan, as the stream shows it.
 struct Slot {
     shown: Vec<Segment>,
+    /// What it did for the previous prompt, until it renders for this one.
+    estimate: Option<Estimate>,
     state: State,
 }
 
 #[derive(Clone, Copy)]
 enum State {
-    Rendering,
+    /// Rendering for this prompt, since then.
+    Rendering(Instant),
     Rendered,
 }
 
 impl Slot {
-    /// Shows `segments` and returns whether they change what it shows.
-    fn land(&mut self, segments: Vec<Segment>) -> bool {
+    /// Since when it has been rendering, if it is.
+    fn since(&self) -> Option<Instant> {
+        match self.state {
+            State::Rendering(since) => Some(since),
+            State::Rendered => None,
+        }
+    }
+
+    /// Shows `segments` and returns how long they took if they change what it
+    /// shows.
+    fn land(&mut self, segments: Vec<Segment>, now: Instant) -> Option<Span> {
+        let since = self.since()?;
+        let measured = if self.shown == segments {
+            Estimate::Unchanged
+        } else {
+            self.shown = segments;
+            Estimate::Changed(Span::from(now - since))
+        };
+        self.estimate = Some(Estimate::after(self.estimate, measured));
         self.state = State::Rendered;
-        let changed = self.shown != segments;
-        self.shown = segments;
-        changed
+        match measured {
+            Estimate::Changed(took) => Some(took),
+            Estimate::Unchanged => None,
+        }
     }
 }
 
@@ -344,37 +374,50 @@ struct Session<'context> {
     context: &'context Context<'context>,
     plan: &'context Plan<'context, 2>,
     start: Instant,
+    /// Whether the bus plans from what each module did for the previous
+    /// prompt, or waits for every module as for one never measured.
+    adaptive: bool,
     slots: Vec<Slot>,
     bus: Bus,
     /// The prompts last drawn, once any have been.
     drawn: Option<Prompts>,
     draws: Draws,
+    /// Where to keep what the modules did for the next prompt, until kept.
+    timings: Option<Timings>,
 }
 
 impl<'context> Session<'context> {
     fn new(
         context: &'context Context<'context>,
         plan: &'context Plan<'context, 2>,
+        estimates: Vec<Option<Estimate>>,
         redraws: Option<usize>,
         start: Instant,
+        timings: Option<Timings>,
     ) -> Self {
         let configuration = &context.root_config.asynchronous;
-        let slots = plan
-            .modules
-            .iter()
-            .map(|_| Slot {
+        let slots = estimates
+            .into_iter()
+            .map(|estimate| Slot {
                 shown: Vec::new(),
-                state: State::Rendering,
+                estimate,
+                state: State::Rendering(start),
             })
             .collect();
         Self {
             context,
             plan,
-            bus: Bus::new(start, configuration.bus.fallback()),
+            bus: Bus::new(
+                start,
+                configuration.bus.fallback().into(),
+                plan.modules.len(),
+            ),
             start,
+            adaptive: configuration.enabled && configuration.bus.adaptive,
             slots,
             drawn: None,
             draws: Draws::after(redraws),
+            timings,
         }
     }
 
@@ -382,12 +425,18 @@ impl<'context> Session<'context> {
         renderer.start(self.slots.len());
         let mut now = self.start;
         loop {
-            if self
+            let due = self
                 .departure(now)
-                .is_some_and(|departure| departure <= now)
+                .is_some_and(|departure| departure <= now);
+            let drawn = if due { self.draw(output) } else { Ok(()) };
+            // Kept once every module has rendered, after what they show is
+            // drawn, or the shell stopped reading it.
+            if self.rendered()
+                && let Some(timings) = self.timings.take()
             {
-                self.draw(output)?;
+                timings.keep(&self.report());
             }
+            drawn?;
             if self.finished() {
                 return Ok(());
             }
@@ -396,8 +445,8 @@ impl<'context> Session<'context> {
             };
             now = then;
             for Rendered { position, segments } in rendered {
-                if self.slots[position].land(segments) {
-                    self.bus.board(now);
+                if let Some(took) = self.slots[position].land(segments, now) {
+                    self.bus.board(now, took);
                 }
             }
         }
@@ -412,7 +461,13 @@ impl<'context> Session<'context> {
         {
             return None;
         }
-        self.bus.departure(now, !self.rendered())
+        let rendering = self.slots.iter().filter_map(|slot| {
+            Some(Rendering {
+                since: slot.since()?,
+                estimate: slot.estimate.filter(|_| self.adaptive),
+            })
+        });
+        self.bus.departure(now, rendering)
     }
 
     fn draw(&mut self, output: &mut impl Sink) -> io::Result<()> {
@@ -441,6 +496,17 @@ impl<'context> Session<'context> {
             .iter()
             .all(|slot| matches!(slot.state, State::Rendered))
     }
+
+    /// What each module did for this prompt, for the next.
+    fn report(&self) -> String {
+        timings::report(
+            self.plan
+                .modules
+                .iter()
+                .zip(&self.slots)
+                .filter_map(|(module, slot)| Some((module.as_str(), slot.estimate?))),
+        )
+    }
 }
 
 #[cfg(test)]
@@ -451,7 +517,8 @@ mod tests {
     use proptest::prelude::*;
     use std::cell::{Cell, RefCell};
     use std::convert::identity;
-    use std::time::Duration;
+    use std::path::PathBuf;
+    use std::time::{Duration, SystemTime};
 
     fn milliseconds(milliseconds: u64) -> Duration {
         Duration::from_millis(milliseconds)
@@ -571,6 +638,8 @@ mod tests {
     struct Settings {
         horizon: u64,
         redraws: Option<usize>,
+        /// Where the session keeps its timings, if anywhere.
+        timings: Option<PathBuf>,
     }
 
     impl Default for Settings {
@@ -578,6 +647,7 @@ mod tests {
             Self {
                 horizon: 60_000,
                 redraws: None,
+                timings: None,
             }
         }
     }
@@ -586,6 +656,7 @@ mod tests {
         events: Vec<Event>,
         /// The modules of the plan, by position.
         modules: Vec<String>,
+        report: String,
         /// Whether the stream ended before the horizon.
         ended: bool,
     }
@@ -599,7 +670,12 @@ mod tests {
         }
     }
 
-    fn simulate_in(settings: Settings, context: &Context, script: Script) -> Simulated {
+    fn simulate_in(
+        settings: Settings,
+        context: &Context,
+        timings: &str,
+        script: Script,
+    ) -> Simulated {
         let plan = Plan::new(context, [Target::Main, Target::Right]);
         let start = Instant::now();
         let world = World {
@@ -627,11 +703,16 @@ mod tests {
             idle: 0,
             reached_horizon: false,
         };
-        let mut session = Session::new(context, &plan, settings.redraws, start);
+        let estimates = timings::read(timings, &plan.modules);
+        let timings = settings
+            .timings
+            .map(|directory| Timings::at(directory, "key", SystemTime::now()));
+        let mut session = Session::new(context, &plan, estimates, settings.redraws, start, timings);
         session.run(&mut simulation, &mut &world).unwrap();
         Simulated {
             events: world.events.take(),
             modules: plan.modules.iter().cloned().collect(),
+            report: session.report(),
             ended: !simulation.reached_horizon,
         }
     }
@@ -650,6 +731,7 @@ mod tests {
     /// A module of a generated prompt.
     #[derive(Clone, Debug)]
     struct Module {
+        previous: Option<Estimate>,
         /// Whether it is in the right prompt rather than the main one.
         right: bool,
         /// How long each render takes, in milliseconds, and what it shows,
@@ -663,6 +745,7 @@ mod tests {
         modules: Vec<Module>,
         fallback: u64,
         asynchronous: bool,
+        adaptive: bool,
         redraws: Option<usize>,
         horizon: u64,
     }
@@ -675,6 +758,7 @@ mod tests {
                 modules,
                 fallback,
                 asynchronous: true,
+                adaptive: true,
                 redraws: None,
                 horizon: 0,
             };
@@ -702,13 +786,14 @@ mod tests {
                     (index.to_string(), configuration.into())
                 })
                 .collect();
-            let enabled = self.asynchronous;
+            let (enabled, adaptive) = (self.asynchronous, self.adaptive);
             let fallback = i64::try_from(self.fallback).unwrap();
             let mut configuration = toml::toml! {
                 add_newline = false
                 [async]
                 enabled = enabled
                 [async.bus]
+                adaptive = adaptive
                 fallback = fallback
             };
             configuration.insert("format".into(), format(false).into());
@@ -723,18 +808,25 @@ mod tests {
             first.max().unwrap_or(0)
         }
 
-        fn simulate(&self) -> Simulated {
+        fn simulate(&self, timings: Option<PathBuf>) -> Simulated {
             let names: Vec<String> = (0..self.modules.len()).map(Self::name).collect();
             let script: Vec<(&str, &[(u64, &str)])> = names
                 .iter()
                 .zip(&self.modules)
                 .map(|(name, module)| (name.as_str(), module.renders.as_slice()))
                 .collect();
+            let previous = timings::report(
+                names
+                    .iter()
+                    .zip(&self.modules)
+                    .filter_map(|(name, module)| Some((name.as_str(), module.previous?))),
+            );
             let settings = Settings {
                 horizon: self.horizon,
                 redraws: self.redraws,
+                timings,
             };
-            simulate_in(settings, &self.context(), &script)
+            simulate_in(settings, &self.context(), &previous, &script)
         }
 
         /// The prompts the modules compose, given which output each shows.
@@ -749,16 +841,29 @@ mod tests {
         }
     }
 
+    fn estimate() -> impl Strategy<Value = Option<Estimate>> {
+        prop_oneof![
+            Just(None),
+            Just(Some(Estimate::Unchanged)),
+            (0_u64..400).prop_map(|took| Some(Estimate::Changed(Span::from(milliseconds(took))))),
+        ]
+    }
+
     /// A module showing one of `outputs`, whose render may take longer than a
     /// day.
     fn module(outputs: &'static [&'static str]) -> impl Strategy<Value = Module> {
         let took = prop_oneof![9 => 0_u64..400, 1 => Just(DAY_AND_A_MILLISECOND)];
-        (any::<bool>(), took, prop::sample::select(outputs)).prop_map(|(right, took, output)| {
-            Module {
+        (
+            estimate(),
+            any::<bool>(),
+            took,
+            prop::sample::select(outputs),
+        )
+            .prop_map(|(previous, right, took, output)| Module {
+                previous,
                 right,
                 renders: vec![(took, output)],
-            }
-        })
+            })
     }
 
     /// A prompt, some of whose modules show only nothing or `a`, so that two
@@ -769,32 +874,37 @@ mod tests {
                 prop::collection::vec(module(outputs), 1..=DISTINCT.len()),
                 10_u64..100,
                 any::<bool>(),
+                any::<bool>(),
                 prop::option::of(0_usize..3),
                 prop::bool::weighted(0.1),
             )
-                .prop_map(|(modules, fallback, asynchronous, redraws, short)| {
-                    let mut scenario = Scenario {
-                        modules,
-                        fallback,
-                        asynchronous,
-                        redraws,
-                        horizon: 0,
-                    };
-                    let complete = scenario.complete();
-                    scenario.horizon = if short && complete > 0 {
-                        complete - 1
-                    } else {
-                        complete + fallback + 1_000
-                    };
-                    scenario
-                })
+                .prop_map(
+                    |(modules, fallback, asynchronous, adaptive, redraws, short)| {
+                        let mut scenario = Scenario {
+                            modules,
+                            fallback,
+                            asynchronous,
+                            adaptive,
+                            redraws,
+                            horizon: 0,
+                        };
+                        let complete = scenario.complete();
+                        scenario.horizon = if short && complete > 0 {
+                            complete - 1
+                        } else {
+                            complete + fallback + 1_000
+                        };
+                        scenario
+                    },
+                )
         })
     }
 
     /// What a stream must do, whatever its timetable: draw the prompts just
     /// as its modules show them, never the same twice running, at most a
-    /// fallback late; and end once every module has rendered.
-    fn check(scenario: &Scenario, simulated: &Simulated) -> Result<(), TestCaseError> {
+    /// fallback late; end once every module has rendered; and keep what each
+    /// module did for this prompt as soon as each has.
+    fn check(scenario: &Scenario, simulated: &Simulated, kept: &str) -> Result<(), TestCaseError> {
         let index = |position: usize| -> usize {
             simulated.modules[position]
                 .strip_prefix("custom.")
@@ -811,6 +921,7 @@ mod tests {
         // What the modules composed, from when.
         let mut composed = vec![(Duration::ZERO, scenario.compose(&shown))];
         let mut drawn: Vec<(Duration, &Prompts)> = Vec::new();
+        let mut first: Vec<Option<(Duration, &str)>> = vec![None; count];
         for event in &simulated.events {
             match event {
                 Event::Started(at, _) => {
@@ -819,6 +930,7 @@ mod tests {
                 Event::Landed(at, position, text) => {
                     let module = index(*position);
                     shown[module] = text;
+                    first[module].get_or_insert((*at, text));
                     composed.push((*at, scenario.compose(&shown)));
                 }
                 Event::Drawn(at, prompts) => {
@@ -904,6 +1016,27 @@ mod tests {
             }
         }
 
+        let report = timings::report(simulated.modules.iter().enumerate().map(
+            |(position, name)| {
+                let module = index(position);
+                let (took, text) = first[module].unwrap_or_default();
+                let measured = if text.is_empty() {
+                    Estimate::Unchanged
+                } else {
+                    Estimate::Changed(Span::from(took))
+                };
+                (
+                    name.as_str(),
+                    Estimate::after(scenario.modules[module].previous, measured),
+                )
+            },
+        ));
+        if finished {
+            prop_assert_eq!(&report, kept, "kept once every module rendered");
+            prop_assert_eq!(&report, &simulated.report, "reported as kept");
+        } else {
+            prop_assert_eq!("", kept, "kept before every module rendered");
+        }
         Ok(())
     }
 
@@ -918,15 +1051,58 @@ mod tests {
     }
 
     /// Modules that each render once, telling themselves apart.
-    fn distinct(renders: impl IntoIterator<Item = (u64, bool)>) -> Vec<Module> {
+    fn distinct(renders: impl IntoIterator<Item = (Option<Estimate>, u64, bool)>) -> Vec<Module> {
         renders
             .into_iter()
             .zip(DISTINCT)
-            .map(|((took, shows), output)| Module {
+            .map(|((previous, took, shows), output)| Module {
+                previous,
                 right: false,
                 renders: vec![(took, if shows { output } else { "" })],
             })
             .collect()
+    }
+
+    /// What the timetable drawn cost: how long the prompt waited for the first
+    /// paint, and every change for the draw that showed it, and for each
+    /// redraw, the size of the bus its first change opened.
+    fn drawn_cost(
+        drawn: &[(Duration, &str)],
+        visible: &[(Duration, &str)],
+        fallback: Span,
+    ) -> Duration {
+        let mut cost = drawn[0].0;
+        for (index, &(at, after)) in drawn.iter().enumerate() {
+            let before = index
+                .checked_sub(1)
+                .map_or("", |previous| drawn[previous].1);
+            let landed = visible
+                .iter()
+                .filter(|(_, output)| after.contains(output) && !before.contains(output))
+                .map(|&(took, _)| took);
+            cost += landed.clone().map(|took| at - took).sum::<Duration>();
+            if index > 0 {
+                let opened = landed.min().expect("a redraw draws a change");
+                cost += bus::size(fallback, Span::from(opened)).get();
+            }
+        }
+        cost
+    }
+
+    fn cheapest_cost(visible: &[(Duration, &str)], fallback: Span) -> Option<Duration> {
+        let mut landings: Vec<_> = visible
+            .iter()
+            .map(|&(took, _)| bus::Landing {
+                after: took,
+                size: bus::size(fallback, Span::from(took)),
+                count: 1,
+            })
+            .collect();
+        landings.sort_unstable_by_key(|landing| landing.after);
+        testing::every_timetable(1, fallback.get(), &landings)
+            .into_iter()
+            .map(|timetable| timetable.cost)
+            .min()
     }
 
     proptest! {
@@ -934,7 +1110,43 @@ mod tests {
 
         #[test]
         fn a_stream_shows_its_modules_faithfully_and_promptly(scenario in scenario()) {
-            check(&scenario, &scenario.simulate())?;
+            let directory = tempfile::tempdir().unwrap();
+            let simulated = scenario.simulate(Some(directory.path().to_path_buf()));
+            let kept = Timings::at(directory.path().to_path_buf(), "key", SystemTime::now());
+            check(&scenario, &simulated, kept.previous())?;
+
+            // Without adaptive planning, or without async, what any module
+            // did for the previous prompt makes no difference.
+            if !(scenario.asynchronous && scenario.adaptive) {
+                let mut unmeasured = scenario.clone();
+                for module in &mut unmeasured.modules {
+                    module.previous = None;
+                }
+                prop_assert_eq!(&simulated.events, &unmeasured.simulate(None).events);
+            }
+        }
+
+        /// When every module does what it did before, the prompt is drawn on
+        /// the cheapest timetable there is.
+        #[test]
+        fn true_estimates_make_the_cheapest_timetable(
+            modules in prop::collection::vec((0_u64..300, any::<bool>()), 1..=DISTINCT.len()),
+            fallback in 10_u64..100,
+        ) {
+            let modules = distinct(modules.into_iter().map(|(took, shows)| {
+                let previous = if shows {
+                    Estimate::Changed(Span::from(milliseconds(took)))
+                } else {
+                    Estimate::Unchanged
+                };
+                (Some(previous), took, shows)
+            }));
+            let simulated = Scenario::plain(modules.clone(), fallback).simulate(None);
+            let drawn: Vec<_> = simulated.drawn().map(|(at, [main, _])| (at, main.as_str())).collect();
+            let visible = visible(&modules);
+            let fallback = Span::from(milliseconds(fallback));
+
+            prop_assert_eq!(cheapest_cost(&visible, fallback), Some(drawn_cost(&drawn, &visible, fallback)), "{:?}", drawn);
         }
 
         /// Modules never measured are waited for until the fallback, and the
@@ -944,8 +1156,8 @@ mod tests {
             took in prop::collection::vec(0_u64..120, 1..=DISTINCT.len()),
             fallback in 10_u64..100,
         ) {
-            let modules = distinct(took.iter().map(|&took| (took, true)));
-            let simulated = Scenario::plain(modules.clone(), fallback).simulate();
+            let modules = distinct(took.iter().map(|&took| (None, took, true)));
+            let simulated = Scenario::plain(modules.clone(), fallback).simulate(None);
             let (first_paint, [prompt, _]) = simulated.drawn().next().unwrap();
             let rendered: String = visible(&modules)
                 .into_iter()
