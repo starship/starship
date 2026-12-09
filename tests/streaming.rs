@@ -62,6 +62,7 @@ enum Shell {
     /// bash with readline, which draws each prompt once.
     Bash,
     BashWithBle,
+    Xonsh,
 }
 
 impl Shell {
@@ -71,6 +72,7 @@ impl Shell {
             Self::Fish => "fish",
             Self::Nushell => "nu",
             Self::Bash | Self::BashWithBle => "bash",
+            Self::Xonsh => "xonsh",
         }
     }
 
@@ -88,7 +90,7 @@ impl Shell {
             Self::Zsh | Self::Fish | Self::Bash | Self::BashWithBle => {
                 "printf 'RESULT:%s\\n' typed"
             }
-            Self::Nushell => "print ('RESULT:' + 'typed')",
+            Self::Nushell | Self::Xonsh => "print ('RESULT:' + 'typed')",
         }
     }
 
@@ -100,6 +102,7 @@ impl Shell {
                 "sleep 3; printf 'RESULT:%s\\n' typed"
             }
             Self::Nushell => "sleep 3sec; print ('RESULT:' + 'typed')",
+            Self::Xonsh => "import time; time.sleep(3); print('RESULT:' + 'typed')",
         }
     }
 
@@ -108,7 +111,7 @@ impl Shell {
     const fn right_prompt_indent(self) -> Option<usize> {
         match self {
             Self::Zsh => Some(1),
-            Self::Fish | Self::Nushell | Self::BashWithBle => Some(0),
+            Self::Fish | Self::Nushell | Self::BashWithBle | Self::Xonsh => Some(0),
             Self::Bash => None,
         }
     }
@@ -129,7 +132,7 @@ impl Shell {
         match self {
             Self::Zsh => Some("bindkey -v"),
             Self::Fish => Some("fish_vi_key_bindings"),
-            Self::Nushell | Self::Bash | Self::BashWithBle => None,
+            Self::Nushell | Self::Bash | Self::BashWithBle | Self::Xonsh => None,
         }
     }
 
@@ -180,6 +183,14 @@ impl Shell {
                     None,
                 )
             }
+            Self::Xonsh => (
+                vec![
+                    "--rc".into(),
+                    fixture.init.display().to_string(),
+                    "--interactive".into(),
+                ],
+                None,
+            ),
         }
     }
 
@@ -190,6 +201,7 @@ impl Shell {
             Self::Fish => &["init", "fish", "--print-full-init"],
             Self::Nushell => &["init", "nu"],
             Self::Bash | Self::BashWithBle => &["init", "bash", "--print-full-init"],
+            Self::Xonsh => &["init", "xonsh", "--print-full-init"],
         }
     }
 
@@ -252,6 +264,8 @@ impl Fixture {
             ("TERM".into(), "xterm-256color".into()),
             ("XDG_CONFIG_HOME".into(), directory.display().to_string()),
             ("XDG_DATA_HOME".into(), directory.display().to_string()),
+            // xonsh greets a user without a configuration of their own.
+            ("XONSH_SUPPRESS_WELCOME".into(), "1".into()),
         ])
     }
 }
@@ -1148,6 +1162,14 @@ in_shells! {
         bash_with_ble_keeps_the_right_prompt_current => the_right_prompt_is_kept_current,
         bash_with_ble_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
         bash_with_ble_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint;
+    Xonsh, "requires xonsh":
+        xonsh_streams => streams,
+        xonsh_redraws_keep_the_layout => redraws_keep_the_layout,
+        xonsh_leaves_an_accepted_line_alone => an_accepted_line_is_left_alone,
+        xonsh_shows_text_as_it_is => text_is_shown_as_it_is,
+        xonsh_keeps_the_right_prompt_current => the_right_prompt_is_kept_current,
+        xonsh_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
+        xonsh_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint;
 }
 
 #[test]
