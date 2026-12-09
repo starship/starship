@@ -33,15 +33,6 @@
         automerge: true,
     },
     packageRules: [
-        {
-            matchBaseBranches: [
-                'v1-main',
-            ],
-            matchManagers: [
-                '!cargo',
-            ],
-            enabled: false,
-        },
         // group updates to related packages
         {
             groupName: 'clap crates',
