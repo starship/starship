@@ -215,12 +215,12 @@ jobs:
 
       - name: Setup | Shells (Linux)
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install --yes zsh
+        run: sudo apt-get update && sudo apt-get install --yes zsh fish
 
       - name: Setup | Shells (macOS)
         if: matrix.os == 'macOS-latest'
         run: |
-          brew install bash
+          brew install bash fish
           echo "STARSHIP_TEST_BASH=$(brew --prefix bash)/bin/bash" >> "$GITHUB_ENV"
 
       # Run the ignored tests that expect the above setup. Shell tests stop
