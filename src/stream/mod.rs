@@ -1,9 +1,9 @@
 //! Stream the main and right prompts as their modules render.
 //!
 //! A shell reads `main\0right\0` each time the prompts change, until the
-//! stream ends once nothing will change them again. Each render runs on a
-//! thread of its own, which the stream never waits for: it ends the process
-//! instead.
+//! stream ends: once nothing will change them again, or the moment the shell
+//! stops reading, whatever is still rendering. Each render runs on a thread of
+//! its own, which the stream never waits for: it ends the process instead.
 
 mod bus;
 
@@ -25,6 +25,18 @@ type Prompts = [String; 2];
 /// Streams both prompts to standard output, redrawing them at most `redraws`
 /// times after the first paint if that is limited.
 pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
+    #[cfg(unix)]
+    {
+        use nix::sys::signal::{self, SigHandler, Signal};
+        use nix::unistd::{Pid, setpgid};
+        // Lead a process group, which the commands of its modules join, so
+        // that it can end them with itself; out of the foreground, writing to
+        // the terminal under `stty tostop` would stop it.
+        let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
+        // SAFETY: ignoring a signal installs no handler to run.
+        let _ = unsafe { signal::signal(Signal::SIGTTOU, SigHandler::SigIgn) };
+        end_with_reader();
+    }
     let context = Context::new(properties, Target::Main);
     run(&context, redraws, &mut io::stdout().lock(), end)
 }
@@ -35,9 +47,66 @@ fn end(streamed: io::Result<()>) -> ! {
         // A closed pipe is a shell that no longer wants this prompt.
         Err(error) if error.kind() != io::ErrorKind::BrokenPipe => {
             eprintln!("Unable to stream the prompt: {error}");
-            process::exit(1)
+            exit(1)
         }
-        _ => process::exit(0),
+        _ => exit(0),
+    }
+}
+
+/// Exits, ending the commands modules still run, in the group it leads.
+fn exit(code: i32) -> ! {
+    #[cfg(unix)]
+    {
+        use nix::sys::signal::{self, SigHandler, Signal};
+        use nix::unistd::{getpgrp, getpid};
+        // A group it does not lead is its shell's.
+        if getpgrp() == getpid() {
+            // SAFETY: ignoring a signal installs no handler to run.
+            let _ = unsafe { signal::signal(Signal::SIGTERM, SigHandler::SigIgn) };
+            let _ = signal::killpg(getpgrp(), Signal::SIGTERM);
+        }
+    }
+    process::exit(code)
+}
+
+/// Waits up to `timeout` for nothing to read the pipe `writing` writes to:
+/// its writing end then polls readable, or in error.
+#[cfg(unix)]
+fn deserted(writing: std::os::fd::BorrowedFd, timeout: nix::poll::PollTimeout) -> bool {
+    use nix::errno::Errno;
+    use nix::poll::{PollFd, PollFlags, poll};
+
+    let mut pipe = [PollFd::new(writing, PollFlags::POLLIN)];
+    loop {
+        match poll(&mut pipe, timeout) {
+            Err(Errno::EINTR) => {}
+            ready => return ready != Ok(0),
+        }
+    }
+}
+
+/// Ends the process the moment nothing reads its standard output, rather
+/// than when it next writes, which could be long after.
+#[cfg(unix)]
+fn end_with_reader() {
+    use nix::poll::PollTimeout;
+    use nix::sys::stat::{SFlag, fstat};
+    use std::os::fd::AsFd;
+
+    let stdout = io::stdout();
+    let is_pipe = fstat(stdout.as_fd()).is_ok_and(|status| {
+        SFlag::from_bits_truncate(status.st_mode) & SFlag::S_IFMT == SFlag::S_IFIFO
+    });
+    let watching = is_pipe.then(|| {
+        thread::Builder::new()
+            .name("stream-reader".to_owned())
+            .spawn(move || {
+                deserted(stdout.as_fd(), PollTimeout::NONE);
+                exit(0)
+            })
+    });
+    if let Some(Err(error)) = watching {
+        log::debug!("Unable to watch for the shell to stop reading: {error}");
     }
 }
 
