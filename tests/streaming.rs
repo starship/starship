@@ -9,7 +9,7 @@ use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -25,6 +25,23 @@ use nix::sys::signal::{self, Signal};
 use nix::unistd::Pid;
 use tempfile::TempDir;
 use unicode_width::UnicodeWidthStr;
+
+/// Reads a test fixture or log without allowing it to grow without limit.
+fn read_file(path: impl AsRef<Path>) -> std::io::Result<String> {
+    let mut text = String::new();
+    const LIMIT: u64 = 1024 * 1024;
+    #[allow(clippy::disallowed_methods)]
+    fs::File::open(path)?
+        .take(LIMIT + 1)
+        .read_to_string(&mut text)?;
+    if text.len() as u64 > LIMIT {
+        return Err(std::io::Error::new(
+            ErrorKind::InvalidData,
+            "file too large",
+        ));
+    }
+    Ok(text)
+}
 
 /// Generous, because these tests share a busy machine with the rest of the
 /// suite, and a starved shell is slow without being wrong.
@@ -769,10 +786,112 @@ in_shells! {
         bash_redraws_keep_the_layout => redraws_keep_the_layout;
 }
 
+/// A module whose command never finishes, writing the command's process ID to
+/// `$STARSHIP_RENDERING` once it runs.
+fn never_finishing(asynchronous: bool) -> String {
+    format!(
+        r#"
+format = "${{custom.slow}}"
+add_newline = false
+[async]
+enabled = {asynchronous}
+[custom.slow]
+command = 'echo $$ > "$STARSHIP_RENDERING"; exec sleep 30'
+shell = ["/bin/sh"]
+when = true
+ignore_timeout = true
+format = "$output"
+"#
+    )
+}
+
+/// The process the module of [`never_finishing`] runs, once it runs.
+fn rendering(path: &Path) -> Pid {
+    let started = Instant::now();
+    loop {
+        if let Some(process) = read_file(path)
+            .ok()
+            .and_then(|process| process.trim().parse().ok())
+        {
+            return Pid::from_raw(process);
+        }
+        assert!(
+            started.elapsed() < TIMEOUT,
+            "the module never started rendering"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Whether `process` ends within two seconds.
+fn ends(process: Pid) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while signal::kill(process, None).is_ok() {
+        if Instant::now() > deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    true
+}
+
+/// A stream rendering a module that never finishes ends the moment the shell
+/// stops reading it, whether or not it has drawn the first paint, and ends
+/// the command the module runs with it.
+fn a_stream_ends_once_its_shell_stops_reading(asynchronous: bool) {
+    let fixture = Fixture::new(Shell::Bash, &never_finishing(asynchronous));
+    let rendering = fixture.directory.path().join("rendering");
+    let mut stream = command(starship())
+        .args(["prompt", "--stream"])
+        .envs(fixture.environment(Shell::Bash))
+        .env("STARSHIP_RENDERING", &rendering)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut prompts = stream.stdout.take().unwrap();
+    if asynchronous {
+        let mut first = [0; 2];
+        prompts.read_exact(&mut first).unwrap();
+        assert_eq!(
+            b"\0\0", &first,
+            "the first paint, before the module renders"
+        );
+    }
+    let command = self::rendering(&rendering);
+
+    drop(prompts);
+    let closed = Instant::now();
+    let status = loop {
+        if let Some(status) = stream.try_wait().unwrap() {
+            break status;
+        }
+        if closed.elapsed() > Duration::from_secs(2) {
+            let _ = stream.kill();
+            let _ = stream.wait();
+            panic!("the stream kept rendering for a shell that stopped reading");
+        }
+        thread::sleep(Duration::from_millis(10));
+    };
+    assert!(status.success(), "{status}");
+    assert!(ends(command), "the module's command outlived the stream");
+}
+
 /// The shells run under a locale the C library loads as UTF-8, and a locale
 /// it does not have is not taken for one.
 #[test]
 fn shells_run_under_a_utf8_locale_the_host_has() {
     assert_eq!(Some("UTF-8"), codeset(utf8_locale()).as_deref());
     assert_eq!(None, codeset("xx_NOWHERE.UTF-8"));
+}
+
+#[test]
+fn a_stream_ends_once_its_shell_stops_reading_the_first_paint() {
+    a_stream_ends_once_its_shell_stops_reading(true);
+}
+
+#[test]
+fn a_stream_without_async_ends_once_its_shell_stops_waiting_for_it() {
+    a_stream_ends_once_its_shell_stops_reading(false);
 }
