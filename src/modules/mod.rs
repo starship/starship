@@ -122,7 +122,7 @@ pub use self::battery::{BatteryInfoProvider, BatteryInfoProviderImpl};
 use crate::config::ModuleConfig;
 use crate::context::{Context, Detected, Shell};
 use crate::module::Module;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Declares each built-in module once: the name a format string uses, which is
 /// also the name of the module that renders it, and its description.
@@ -297,6 +297,11 @@ pub fn handle<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
     m
 }
 
+/// How often `module` renders again while the prompt is shown, if it does.
+pub fn period(module: &str, context: &Context) -> Option<Duration> {
+    custom::period(module.strip_prefix("custom.")?, context)
+}
+
 pub fn description(module: &str) -> &'static str {
     builtin(module).map_or("<no description>", |builtin| builtin.description)
 }
@@ -304,6 +309,36 @@ pub fn description(module: &str) -> &'static str {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    /// A custom module renders again as often as its `refresh` says, if it is
+    /// enabled; nothing else does.
+    #[test]
+    fn modules_render_again_as_often_as_they_go_stale_if_enabled_and_allowed() {
+        let seconds = |seconds| Some(Duration::from_secs(seconds));
+        for (module, configuration, expected) in [
+            ("git_status", "", None),
+            (
+                "custom.weather",
+                "custom.weather.refresh = 600_000",
+                seconds(600),
+            ),
+            (
+                "custom.weather",
+                "custom.weather = { refresh = 600_000, disabled = true }",
+                None,
+            ),
+            ("custom.once", "custom.once.command = 'true'", None),
+            ("custom.missing", "", None),
+        ] {
+            let context =
+                crate::test::default_context().set_config(toml::from_str(configuration).unwrap());
+            assert_eq!(
+                expected,
+                period(module, &context),
+                "{module} with {configuration}"
+            );
+        }
+    }
 
     #[test]
     fn all_modules_have_description() {

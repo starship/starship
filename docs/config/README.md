@@ -392,12 +392,19 @@ later are written only to the log, so that none land in the line being typed.
 | Option         | Default | Description                                                                                                                                                                     |
 | -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`      | `true`  | Allow a partial prompt while modules render. Set to `false` to wait for all modules.                                                                                            |
+| `refresh`      | `true`  | Refresh time-varying modules while the prompt is displayed.                                                                                                                     |
 | `bus.adaptive` | `true`  | Use previous module timings to schedule redraws. Disable to use the fallback waiting budget for every module.                                                                   |
 | `bus.fallback` | `50`    | Waiting budget of a redraw, in milliseconds, shared by all it draws. A module never measured is waited for this long. Process startup and configuration loading are additional. |
+
+While the prompt is shown, a custom module renders again every `refresh` milliseconds on the wall
+clock, and the prompt is redrawn if that changes it. Set `[async].refresh = false` to stop them.
 
 ### Example
 
 ```toml
+[async]
+refresh = false
+
 [async.bus]
 fallback = 100
 ```
@@ -5575,6 +5582,7 @@ These modules will be shown if any of the following conditions are met:
 | `style`             | `'bold green'`                  | The style for the module.                                                                                                                                                                                                                                                                     |
 | `format`            | `'[$symbol($output )]($style)'` | The format for the module.                                                                                                                                                                                                                                                                    |
 | `disabled`          | `false`                         | Disables this `custom` module.                                                                                                                                                                                                                                                                |
+| `refresh`           | `0`                             | How often, in milliseconds, to run `command` again while the prompt is shown, redrawing the prompt if the output changes. `0` runs it once.                                                                                                                                                   |
 | `os`                |                                 | Operating System name on which the module will be shown (unix, linux, macos, windows, ... ) [See possible values](https://doc.rust-lang.org/std/env/consts/constant.OS.html).                                                                                                                 |
 | `use_stdin`         |                                 | An optional boolean value that overrides whether commands should be forwarded to the shell via the standard input or as an argument. If unset standard input is used by default, unless the shell does not support it (cmd, nushell). Setting this disables shell-specific argument handling. |
 | `ignore_timeout`    | `false`                         | Ignore global `command_timeout` setting and keep running external commands, no matter how long they take.                                                                                                                                                                                     |

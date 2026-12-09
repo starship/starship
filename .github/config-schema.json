@@ -35,6 +35,7 @@
       "$ref": "#/$defs/AsynchronousConfig",
       "default": {
         "enabled": true,
+        "refresh": true,
         "bus": {
           "adaptive": true,
           "fallback": 50
@@ -2028,6 +2029,11 @@
       "properties": {
         "enabled": {
           "description": "Draw a prompt before every module has rendered, then refine it as they\ndo. When disabled, the prompt is drawn once every module has rendered.",
+          "type": "boolean",
+          "default": true
+        },
+        "refresh": {
+          "description": "While the prompt is shown, render again the modules that go stale on\ntheir own, which each have a `refresh` option too.",
           "type": "boolean",
           "default": true
         },
@@ -7660,6 +7666,13 @@
         "unsafe_no_escape": {
           "type": "boolean",
           "default": false
+        },
+        "refresh": {
+          "description": "How often, in milliseconds, to run the command again while the prompt\nis shown, redrawing it if the output changes. `0` runs it once.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
         }
       },
       "additionalProperties": false

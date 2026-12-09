@@ -1,4 +1,5 @@
-//! Stream the main and right prompts as their modules render.
+//! Stream the main and right prompts as their modules render, and keep them
+//! current while the shell waits for input.
 //!
 //! A shell reads `main\0right\0` each time the prompts change, until the
 //! stream ends: once nothing will change them again, or the moment the shell
@@ -14,9 +15,11 @@ use std::io::{self, Write};
 use std::process;
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, Scope};
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::context::{Context, Properties, Target};
+use crate::modules;
+
 use crate::print::{self, DUMB_TERMINAL_PROMPT, Plan};
 use crate::segment::Segment;
 
@@ -213,7 +216,7 @@ fn run<T>(
         // Sent to a stream that may have ended without it.
         let _ = sender.send(Rendered { position, segments });
     };
-    let mut session = Session::new(context, &plan, estimates, redraws, Instant::now(), timings);
+    let mut session = Session::new(context, &plan, estimates, redraws, Clock::now(), timings);
     thread::scope(|scope| {
         let mut threads = Threads {
             scope,
@@ -258,6 +261,9 @@ trait Renderer {
     /// Starts rendering every module.
     fn start(&mut self, modules: usize);
 
+    /// Starts rendering the module at `position` again.
+    fn render(&mut self, position: usize);
+
     /// Waits until a module renders or `deadline`, returning when it stopped
     /// and what rendered by then, or nothing once the stream is to end.
     fn wait(
@@ -266,7 +272,8 @@ trait Renderer {
     ) -> Option<(Instant, impl Iterator<Item = Rendered> + '_)>;
 }
 
-/// Renders each module on a thread of its own.
+/// Renders each module on a thread of its own. A module rendering again
+/// observes the filesystem anew.
 struct Threads<'scope, 'environment, F> {
     scope: &'scope Scope<'scope, 'environment>,
     context: &'environment Context<'environment>,
@@ -283,6 +290,15 @@ where
         print::fan_out(self.scope, modules, move |position| {
             render(position, context)
         });
+    }
+
+    fn render(&mut self, position: usize) {
+        let (render, context) = (self.render, self.context);
+        let again = move || render(position, &context.renewed());
+        if let Err(error) = thread::Builder::new().spawn_scoped(self.scope, again) {
+            log::debug!("Unable to start rendering on a thread of its own: {error}");
+            again();
+        }
     }
 
     fn wait(
@@ -304,9 +320,57 @@ where
     }
 }
 
+/// How long a stream waits without reading the wall clock, which can be set.
+const LOOK_AT_THE_WALL: Duration = Duration::from_secs(1);
+
+/// The monotonic clock as of the start, and the wall clock refreshes follow.
+struct Clock {
+    start: Instant,
+    wall: Wall,
+}
+
+enum Wall {
+    /// The system's, read anew each time, however it has been set since.
+    System,
+    /// One that read this at the start, and ran with the monotonic clock.
+    #[cfg(test)]
+    Simulated(Duration),
+}
+
+impl Clock {
+    fn now() -> Self {
+        Self {
+            start: Instant::now(),
+            wall: Wall::System,
+        }
+    }
+
+    /// What the wall clock read at `now`, since the Unix epoch.
+    fn wall(&self, now: Instant) -> Duration {
+        match self.wall {
+            Wall::System => {
+                let wall = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+                let since = Instant::now().saturating_duration_since(now);
+                wall.unwrap_or_default().saturating_sub(since)
+            }
+            #[cfg(test)]
+            Wall::Simulated(start) => start + (now - self.start),
+        }
+    }
+
+    /// The next wall clock reading after `now` that is a multiple of `period`.
+    fn next(&self, now: Instant, period: Duration) -> Option<Duration> {
+        let wall = self.wall(now);
+        let left = period.as_nanos() - wall.as_nanos().checked_rem(period.as_nanos())?;
+        Some(wall + Duration::from_nanos(u64::try_from(left).ok()?))
+    }
+}
+
 /// A module of the plan, as the stream shows it.
 struct Slot {
     shown: Vec<Segment>,
+    /// How often it renders again while the prompt is shown, if it does.
+    period: Option<Duration>,
     /// What it did for the previous prompt, until it renders for this one.
     estimate: Option<Estimate>,
     state: State,
@@ -316,21 +380,52 @@ struct Slot {
 enum State {
     /// Rendering for this prompt, since then.
     Rendering(Instant),
-    Rendered,
+    /// Rendering again, since then.
+    Refreshing(Instant),
+    /// Rendered, to render again once the wall clock reads this, if ever.
+    Rendered(Option<Duration>),
 }
 
 impl Slot {
     /// Since when it has been rendering, if it is.
     fn since(&self) -> Option<Instant> {
         match self.state {
-            State::Rendering(since) => Some(since),
-            State::Rendered => None,
+            State::Rendering(since) | State::Refreshing(since) => Some(since),
+            State::Rendered(_) => None,
         }
     }
 
+    /// When it renders again by the wall clock, if it has rendered and does.
+    fn due(&self) -> Option<Duration> {
+        match self.state {
+            State::Rendered(due) => due,
+            State::Rendering(_) | State::Refreshing(_) => None,
+        }
+    }
+
+    /// Starts rendering again if the wall clock has reached its time, or has
+    /// been set back more than a period before it.
+    fn refresh(&mut self, now: Instant, wall: Duration) -> bool {
+        let due = self
+            .due()
+            .zip(self.period)
+            .is_some_and(|(due, period)| due <= wall || due > wall + period);
+        if due {
+            self.state = State::Refreshing(now);
+        }
+        due
+    }
+
+    /// When to look at the wall clock again for it: at its time, and every so
+    /// often meanwhile, in case the clock is set.
+    fn look(&self, now: Instant, wall: Duration) -> Option<Instant> {
+        self.due()
+            .map(|due| now + due.saturating_sub(wall).min(LOOK_AT_THE_WALL))
+    }
+
     /// Shows `segments` and returns how long they took if they change what it
-    /// shows.
-    fn land(&mut self, segments: Vec<Segment>, now: Instant) -> Option<Span> {
+    /// shows. Only its first render measures what it does for the next prompt.
+    fn land(&mut self, segments: Vec<Segment>, now: Instant, clock: &Clock) -> Option<Span> {
         let since = self.since()?;
         let measured = if self.shown == segments {
             Estimate::Unchanged
@@ -338,8 +433,10 @@ impl Slot {
             self.shown = segments;
             Estimate::Changed(Span::from(now - since))
         };
-        self.estimate = Some(Estimate::after(self.estimate, measured));
-        self.state = State::Rendered;
+        if let State::Rendering(_) = self.state {
+            self.estimate = Some(Estimate::after(self.estimate, measured));
+        }
+        self.state = State::Rendered(self.period.and_then(|period| clock.next(now, period)));
         match measured {
             Estimate::Changed(took) => Some(took),
             Estimate::Unchanged => None,
@@ -373,7 +470,7 @@ impl Draws {
 struct Session<'context> {
     context: &'context Context<'context>,
     plan: &'context Plan<'context, 2>,
-    start: Instant,
+    clock: Clock,
     /// Whether the bus plans from what each module did for the previous
     /// prompt, or waits for every module as for one never measured.
     adaptive: bool,
@@ -392,27 +489,33 @@ impl<'context> Session<'context> {
         plan: &'context Plan<'context, 2>,
         estimates: Vec<Option<Estimate>>,
         redraws: Option<usize>,
-        start: Instant,
+        clock: Clock,
         timings: Option<Timings>,
     ) -> Self {
         let configuration = &context.root_config.asynchronous;
-        let slots = estimates
-            .into_iter()
-            .map(|estimate| Slot {
+        let slots = plan
+            .modules
+            .iter()
+            .zip(estimates)
+            .map(|(module, estimate)| Slot {
                 shown: Vec::new(),
+                period: configuration
+                    .refresh
+                    .then(|| modules::period(module, context))
+                    .flatten(),
                 estimate,
-                state: State::Rendering(start),
+                state: State::Rendering(clock.start),
             })
             .collect();
         Self {
             context,
             plan,
             bus: Bus::new(
-                start,
+                clock.start,
                 configuration.bus.fallback().into(),
                 plan.modules.len(),
             ),
-            start,
+            clock,
             adaptive: configuration.enabled && configuration.bus.adaptive,
             slots,
             drawn: None,
@@ -423,7 +526,7 @@ impl<'context> Session<'context> {
 
     fn run(&mut self, renderer: &mut impl Renderer, output: &mut impl Sink) -> io::Result<()> {
         renderer.start(self.slots.len());
-        let mut now = self.start;
+        let mut now = self.clock.start;
         loop {
             let due = self
                 .departure(now)
@@ -440,12 +543,26 @@ impl<'context> Session<'context> {
             if self.finished() {
                 return Ok(());
             }
-            let Some((then, rendered)) = renderer.wait(self.departure(now)) else {
+            let wall = self.clock.wall(now);
+            for (position, slot) in self.slots.iter_mut().enumerate() {
+                if slot.refresh(now, wall) {
+                    renderer.render(position);
+                }
+            }
+
+            let departure = self.departure(now);
+            let deadline = self
+                .slots
+                .iter()
+                .filter_map(|slot| slot.look(now, wall))
+                .chain(departure)
+                .min();
+            let Some((then, rendered)) = renderer.wait(deadline) else {
                 return Ok(());
             };
             now = then;
             for Rendered { position, segments } in rendered {
-                if let Some(took) = self.slots[position].land(segments, now) {
+                if let Some(took) = self.slots[position].land(segments, now, &self.clock) {
                     self.bus.board(now, took);
                 }
             }
@@ -485,16 +602,23 @@ impl<'context> Session<'context> {
     }
 
     /// Whether nothing drawn will change: every module has rendered and been
-    /// drawn.
+    /// drawn, and the shell draws only so often, or none renders again.
     fn finished(&self) -> bool {
-        self.bus.is_empty() && self.rendered()
+        self.bus.is_empty()
+            && match self.draws {
+                Draws::Left(_) => self.rendered(),
+                Draws::Unlimited => self
+                    .slots
+                    .iter()
+                    .all(|slot| matches!(slot.state, State::Rendered(None))),
+            }
     }
 
     /// Whether every module has rendered for this prompt.
     fn rendered(&self) -> bool {
         self.slots
             .iter()
-            .all(|slot| matches!(slot.state, State::Rendered))
+            .all(|slot| !matches!(slot.state, State::Rendering(_)))
     }
 
     /// What each module did for this prompt, for the next.
@@ -518,7 +642,6 @@ mod tests {
     use std::cell::{Cell, RefCell};
     use std::convert::identity;
     use std::path::PathBuf;
-    use std::time::{Duration, SystemTime};
 
     fn milliseconds(milliseconds: u64) -> Duration {
         Duration::from_millis(milliseconds)
@@ -576,11 +699,15 @@ mod tests {
     impl Renderer for Simulation<'_> {
         fn start(&mut self, modules: usize) {
             for position in 0..modules {
-                let &(took, text) = self.renders[position].next().expect("a render");
-                self.world.log(Event::Started(self.world.since(), position));
-                let lands = self.world.now.get() + milliseconds(took);
-                self.rendering.push((lands, position, text));
+                self.render(position);
             }
+        }
+
+        fn render(&mut self, position: usize) {
+            let &(took, text) = self.renders[position].next().expect("a render");
+            self.world.log(Event::Started(self.world.since(), position));
+            let lands = self.world.now.get() + milliseconds(took);
+            self.rendering.push((lands, position, text));
         }
 
         fn wait(
@@ -636,6 +763,8 @@ mod tests {
     }
 
     struct Settings {
+        /// The wall clock at the start, in milliseconds since the Unix epoch.
+        wall: u64,
         horizon: u64,
         redraws: Option<usize>,
         /// Where the session keeps its timings, if anywhere.
@@ -645,6 +774,7 @@ mod tests {
     impl Default for Settings {
         fn default() -> Self {
             Self {
+                wall: 0,
                 horizon: 60_000,
                 redraws: None,
                 timings: None,
@@ -667,6 +797,13 @@ mod tests {
                 Event::Drawn(at, prompts) => Some((*at, prompts)),
                 Event::Started(..) | Event::Landed(..) => None,
             })
+        }
+
+        /// When each main prompt was drawn, in milliseconds, and what it was.
+        fn mains(&self) -> Vec<(u64, &str)> {
+            self.drawn()
+                .map(|(at, [main, _])| (at.as_millis().try_into().unwrap(), main.as_str()))
+                .collect()
         }
     }
 
@@ -703,11 +840,15 @@ mod tests {
             idle: 0,
             reached_horizon: false,
         };
+        let clock = Clock {
+            start,
+            wall: Wall::Simulated(milliseconds(settings.wall)),
+        };
         let estimates = timings::read(timings, &plan.modules);
         let timings = settings
             .timings
             .map(|directory| Timings::at(directory, "key", SystemTime::now()));
-        let mut session = Session::new(context, &plan, estimates, settings.redraws, start, timings);
+        let mut session = Session::new(context, &plan, estimates, settings.redraws, clock, timings);
         session.run(&mut simulation, &mut &world).unwrap();
         Simulated {
             events: world.events.take(),
@@ -732,6 +873,8 @@ mod tests {
     #[derive(Clone, Debug)]
     struct Module {
         previous: Option<Estimate>,
+        /// How often it renders again, in milliseconds, if it does.
+        period: Option<u64>,
         /// Whether it is in the right prompt rather than the main one.
         right: bool,
         /// How long each render takes, in milliseconds, and what it shows,
@@ -746,7 +889,9 @@ mod tests {
         fallback: u64,
         asynchronous: bool,
         adaptive: bool,
+        refresh: bool,
         redraws: Option<usize>,
+        wall: u64,
         horizon: u64,
     }
 
@@ -759,7 +904,9 @@ mod tests {
                 fallback,
                 asynchronous: true,
                 adaptive: true,
+                refresh: true,
                 redraws: None,
+                wall: 0,
                 horizon: 0,
             };
             scenario.horizon = scenario.complete() + fallback + 1_000;
@@ -781,17 +928,19 @@ mod tests {
                 .modules
                 .iter()
                 .enumerate()
-                .map(|(index, _)| {
-                    let configuration = toml::toml! { command = "generated" };
+                .map(|(index, module)| {
+                    let refresh = i64::try_from(module.period.unwrap_or(0)).unwrap();
+                    let configuration = toml::toml! { command = "generated" refresh = refresh };
                     (index.to_string(), configuration.into())
                 })
                 .collect();
-            let (enabled, adaptive) = (self.asynchronous, self.adaptive);
+            let (enabled, refresh, adaptive) = (self.asynchronous, self.refresh, self.adaptive);
             let fallback = i64::try_from(self.fallback).unwrap();
             let mut configuration = toml::toml! {
                 add_newline = false
                 [async]
                 enabled = enabled
+                refresh = refresh
                 [async.bus]
                 adaptive = adaptive
                 fallback = fallback
@@ -822,6 +971,7 @@ mod tests {
                     .filter_map(|(name, module)| Some((name.as_str(), module.previous?))),
             );
             let settings = Settings {
+                wall: self.wall,
                 horizon: self.horizon,
                 redraws: self.redraws,
                 timings,
@@ -849,61 +999,109 @@ mod tests {
         ]
     }
 
-    /// A module showing one of `outputs`, whose render may take longer than a
-    /// day.
-    fn module(outputs: &'static [&'static str]) -> impl Strategy<Value = Module> {
-        let took = prop_oneof![9 => 0_u64..400, 1 => Just(DAY_AND_A_MILLISECOND)];
+    /// A module showing one of `outputs`, which refreshes every `period`
+    /// milliseconds if `live` would have it, or else whose first render may
+    /// take longer than a day.
+    fn module(
+        live: bool,
+        outputs: &'static [&'static str],
+        period: u64,
+    ) -> impl Strategy<Value = Module> {
+        let first = if live {
+            (0_u64..400).boxed()
+        } else {
+            prop_oneof![9 => 0_u64..400, 1 => Just(DAY_AND_A_MILLISECOND)].boxed()
+        };
+        // Refreshes that take one of a few durations land together, and some
+        // take longer than the stream is watched.
+        let again = prop_oneof![
+            4 => prop::sample::select(&[0_u64, 5, 20][..]),
+            4 => 0_u64..400,
+            1 => Just(60_000_u64),
+        ];
+        let period = if live {
+            prop::option::of(Just(period)).boxed()
+        } else {
+            Just(None).boxed()
+        };
+        let output = prop::sample::select(outputs);
         (
             estimate(),
+            period,
             any::<bool>(),
-            took,
-            prop::sample::select(outputs),
+            (first, output.clone()),
+            prop::collection::vec((again, output), 0..3),
         )
-            .prop_map(|(previous, right, took, output)| Module {
+            .prop_map(|(previous, period, right, first, again)| Module {
                 previous,
+                period,
                 right,
-                renders: vec![(took, output)],
+                renders: std::iter::once(first).chain(again).collect(),
             })
     }
 
-    /// A prompt, some of whose modules show only nothing or `a`, so that two
-    /// of them swapping what they show compose the same prompt.
+    /// A prompt that refreshes, or one that may take longer than a day, its
+    /// modules refreshing together, if at all: every hundred milliseconds or
+    /// more, or sooner than a bus leaves. Some show only nothing or `a`, so
+    /// that two of them swapping what they show compose the same prompt.
     fn scenario() -> impl Strategy<Value = Scenario> {
-        prop_oneof![Just(&OUTPUTS[..]), Just(&OUTPUTS[..2])].prop_flat_map(|outputs| {
-            (
-                prop::collection::vec(module(outputs), 1..=DISTINCT.len()),
-                10_u64..100,
-                any::<bool>(),
-                any::<bool>(),
-                prop::option::of(0_usize..3),
-                prop::bool::weighted(0.1),
-            )
-                .prop_map(
-                    |(modules, fallback, asynchronous, adaptive, redraws, short)| {
-                        let mut scenario = Scenario {
+        (
+            any::<bool>(),
+            prop_oneof![Just(&OUTPUTS[..]), Just(&OUTPUTS[..2])],
+            prop_oneof![1_u64..40, 100_u64..1_500],
+        )
+            .prop_flat_map(|(live, outputs, period)| {
+                (
+                    prop::collection::vec(module(live, outputs, period), 1..=DISTINCT.len()),
+                    10_u64..100,
+                    any::<bool>(),
+                    any::<bool>(),
+                    any::<bool>(),
+                    prop::option::of(0_usize..3),
+                    0_u64..2_000,
+                    prop::bool::weighted(0.1),
+                )
+                    .prop_map(
+                        move |(
                             modules,
                             fallback,
                             asynchronous,
                             adaptive,
+                            refresh,
                             redraws,
-                            horizon: 0,
-                        };
-                        let complete = scenario.complete();
-                        scenario.horizon = if short && complete > 0 {
-                            complete - 1
-                        } else {
-                            complete + fallback + 1_000
-                        };
-                        scenario
-                    },
-                )
-        })
+                            wall,
+                            short,
+                        )| {
+                            let mut scenario = Scenario {
+                                modules,
+                                fallback,
+                                asynchronous,
+                                adaptive,
+                                refresh: refresh && live,
+                                redraws,
+                                wall,
+                                horizon: 0,
+                            };
+                            let complete = scenario.complete();
+                            scenario.horizon = if short && complete > 0 {
+                                complete - 1
+                            } else if live {
+                                1_500
+                            } else {
+                                complete + fallback + 1_000
+                            };
+                            scenario
+                        },
+                    )
+            })
     }
 
     /// What a stream must do, whatever its timetable: draw the prompts just
     /// as its modules show them, never the same twice running, at most a
-    /// fallback late; end once every module has rendered; and keep what each
-    /// module did for this prompt as soon as each has.
+    /// fallback late; render again exactly as the wall clock turns over each
+    /// period; end exactly when nothing will change the prompts again, or
+    /// once complete for a shell that can draw only so often; and keep what
+    /// each module did for this prompt as soon as each has rendered once.
     fn check(scenario: &Scenario, simulated: &Simulated, kept: &str) -> Result<(), TestCaseError> {
         let index = |position: usize| -> usize {
             simulated.modules[position]
@@ -916,21 +1114,44 @@ mod tests {
         let complete = milliseconds(scenario.complete());
         let horizon = milliseconds(scenario.horizon);
         let finished = complete <= horizon;
+        let period = |module: usize| {
+            scenario.modules[module]
+                .period
+                .filter(|_| scenario.refresh)
+                .map(milliseconds)
+        };
 
         let mut shown = vec![""; count];
         // What the modules composed, from when.
         let mut composed = vec![(Duration::ZERO, scenario.compose(&shown))];
         let mut drawn: Vec<(Duration, &Prompts)> = Vec::new();
+        let mut landed: Vec<Option<Duration>> = vec![None; count];
+        let mut due: Vec<Option<Duration>> = vec![None; count];
         let mut first: Vec<Option<(Duration, &str)>> = vec![None; count];
         for event in &simulated.events {
             match event {
-                Event::Started(at, _) => {
-                    prop_assert_eq!(Duration::ZERO, *at, "every module starts at once");
+                Event::Started(at, position) => {
+                    let module = index(*position);
+                    match landed[module] {
+                        None => prop_assert_eq!(Duration::ZERO, *at, "every module starts at once"),
+                        Some(_) => {
+                            prop_assert_eq!(due[module], Some(*at), "rendered again when due")
+                        }
+                    }
+                    due[module] = None;
                 }
                 Event::Landed(at, position, text) => {
                     let module = index(*position);
                     shown[module] = text;
+                    landed[module] = Some(*at);
                     first[module].get_or_insert((*at, text));
+                    // The first instant after it at which the wall clock
+                    // reads a whole number of periods.
+                    due[module] = period(module).map(|period| {
+                        let wall = (milliseconds(scenario.wall) + *at).as_nanos();
+                        let left = period.as_nanos() - wall % period.as_nanos();
+                        *at + Duration::from_nanos(left.try_into().unwrap())
+                    });
                     composed.push((*at, scenario.compose(&shown)));
                 }
                 Event::Drawn(at, prompts) => {
@@ -949,6 +1170,17 @@ mod tests {
         }
         let last = scenario.compose(&shown);
 
+        // Every refresh that fell due while the stream went on started.
+        if !simulated.ended {
+            for (module, due) in due.iter().enumerate() {
+                prop_assert!(
+                    due.is_none_or(|due| due >= horizon),
+                    "custom.{} never refreshed",
+                    module
+                );
+            }
+        }
+
         let ends_by_horizon = complete + fallback <= horizon;
         match scenario.redraws {
             Some(redraws) => {
@@ -962,6 +1194,14 @@ mod tests {
                     );
                     prop_assert!(!simulated.ended);
                 }
+            }
+            None if scenario.refresh
+                && scenario
+                    .modules
+                    .iter()
+                    .any(|module| module.period.is_some()) =>
+            {
+                prop_assert!(!simulated.ended, "a refreshing prompt never settles");
             }
             None => {
                 prop_assert!(simulated.ended || !ends_by_horizon, "nothing renders again");
@@ -1033,7 +1273,7 @@ mod tests {
         ));
         if finished {
             prop_assert_eq!(&report, kept, "kept once every module rendered");
-            prop_assert_eq!(&report, &simulated.report, "reported as kept");
+            prop_assert_eq!(&report, &simulated.report, "refreshes measure nothing");
         } else {
             prop_assert_eq!("", kept, "kept before every module rendered");
         }
@@ -1057,6 +1297,7 @@ mod tests {
             .zip(DISTINCT)
             .map(|((previous, took, shows), output)| Module {
                 previous,
+                period: None,
                 right: false,
                 renders: vec![(took, if shows { output } else { "" })],
             })
@@ -1182,6 +1423,70 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_refresh_falls_due_by_the_wall_clock_however_it_is_set() {
+        let now = Instant::now();
+        let at = Duration::from_secs;
+        let due_at_100 = || Slot {
+            shown: Vec::new(),
+            period: Some(at(1)),
+            estimate: None,
+            state: State::Rendered(Some(at(100))),
+        };
+        for (wall, due, why) in [
+            (99, false, "before its time"),
+            (100, true, "at its time"),
+            (
+                3_600,
+                true,
+                "the clock set forward, or the machine woken from sleep",
+            ),
+            (98, true, "the clock set back by more than a period"),
+        ] {
+            assert_eq!(due, due_at_100().refresh(now, at(wall)), "{why}");
+        }
+        // Looked for as its time comes, and meanwhile every second, in case
+        // the clock is set before then.
+        for (wall, look) in [
+            (milliseconds(99_750), milliseconds(250)),
+            (at(40), LOOK_AT_THE_WALL),
+            (at(101), Duration::ZERO),
+        ] {
+            assert_eq!(Some(now + look), due_at_100().look(now, wall));
+        }
+    }
+
+    #[test]
+    fn the_wall_clock_reads_what_it_read_at_the_instant_asked_about() {
+        let clock = Clock::now();
+        let second_ago = Instant::now() - Duration::from_secs(1);
+        let then = clock.wall(second_ago);
+        let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        let behind = now.unwrap() - then;
+        assert!(
+            (Duration::from_secs(1)..Duration::from_secs(2)).contains(&behind),
+            "{behind:?} behind"
+        );
+    }
+
+    /// Too rare to generate: modules that refresh together and swap what they
+    /// show compose the same prompt again, which is not drawn again.
+    #[test]
+    fn modules_that_swap_what_they_show_draw_nothing_new() {
+        let swapping = |shown: [&'static str; 2]| Module {
+            previous: None,
+            period: Some(1_000),
+            right: false,
+            renders: vec![(1, shown[0]), (1, shown[1])],
+        };
+        let mut scenario = Scenario::plain(vec![swapping(["a", ""]), swapping(["", "a"])], 50);
+        scenario.horizon = 3_500;
+        let simulated = scenario.simulate(None);
+
+        assert_eq!(vec![(1, "a")], simulated.mains());
+        assert!(!simulated.ended, "both run again each second");
+    }
+
     /// The prompts drawn as `bytes`, in order.
     fn read_prompts(bytes: &[u8]) -> Vec<Prompts> {
         let fields: Vec<String> = std::str::from_utf8(bytes)
@@ -1206,6 +1511,45 @@ mod tests {
         assert_eq!(DUMB_TERMINAL_PROMPT, print::get_prompt(&context));
         assert_eq!(
             vec![[DUMB_TERMINAL_PROMPT, DUMB_TERMINAL_PROMPT].map(str::to_owned)],
+            read_prompts(&output)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stream_ends_without_waiting_for_renders_it_no_longer_needs() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut context = context(toml::toml! {
+            add_newline = false
+            format = "${custom.again}${custom.slow}"
+            command_timeout = 10_000
+            [custom.again]
+            // At once the first time, and for two seconds every time after.
+            command = "test -f rendered && sleep 2; touch rendered; printf again"
+            when = true
+            shell = ["/bin/sh"]
+            format = "$output"
+            refresh = 10
+            [custom.slow]
+            command = "sleep 0.3; printf slow"
+            when = true
+            shell = ["/bin/sh"]
+            format = "$output"
+        });
+        context.current_dir = directory.path().to_path_buf();
+        let start = Instant::now();
+        let mut output = Vec::new();
+
+        let ended = run(&context, Some(0), &mut output, |streamed| {
+            streamed.unwrap();
+            start.elapsed()
+        });
+        assert!(
+            ended < Duration::from_millis(1_500),
+            "ended {ended:?} in, waiting on a refresh nothing needed"
+        );
+        assert_eq!(
+            vec![["againslow".to_owned(), String::new()]],
             read_prompts(&output)
         );
     }

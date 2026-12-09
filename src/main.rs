@@ -134,8 +134,8 @@ enum Commands {
         #[clap(long, conflicts_with = "right", conflicts_with = "profile")]
         continuation: bool,
         /// Stream the main and right prompts instead, as `main\0right\0` each
-        /// time they change: drawn before slow modules finish, and refined as
-        /// they do
+        /// time they change: drawn before slow modules finish, refined as they
+        /// do, and kept current until standard output closes
         #[clap(long, conflicts_with_all = ["right", "profile", "continuation"])]
         stream: bool,
         /// Redraw the streamed prompts at most this many times after the first
