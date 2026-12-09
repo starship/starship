@@ -1,12 +1,12 @@
-[Return to Presets](./#no-nerd-fonts)
+[Trở lại Mẫu thiết lập](./#no-nerd-fonts)
 
-# No Nerd Fonts Preset
+# Preset Không dùng Nerd Fonts
 
-This preset restricts the use of symbols to those from emoji and powerline sets.
+Preset này giới hạn việc sử dụng các symbol chỉ trong các bộ emoji và powerline.
 
 This means that even without a Nerd Font installed, you should be able to view all module symbols.
 
-This preset will become the default preset in a future release of starship.
+Preset này sẽ trở thành thiết lập mặc định trong một phiên bản Starship trong tương lai.
 
 ### Cấu hình
 

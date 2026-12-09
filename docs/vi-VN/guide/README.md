@@ -6,36 +6,12 @@
   />
 </p>
 
-<p align="center"><a href="https://github.com/starship/starship/actions"
-    ><img
-      src="https://img.shields.io/github/actions/workflow/status/starship/starship/workflow.yml?branch=master&label=workflow&style=flat-square"
-      alt="Trạng thái GitHub Actions workflow"
- /></a>
-  <a href="https://crates.io/crates/starship"
-    ><img
-      src="https://img.shields.io/crates/v/starship?style=flat-square"
-      alt="Phiên bản Crates.io"
- /></a>
-  <a href="https://repology.org/project/starship/versions"
-    ><img
-      src="https://img.shields.io/repology/repositories/starship?label=in%20repositories&style=flat-square"
-      alt="Trạng thái đóng gói" /></a
-><br />
-  <a href="https://discord.gg/starship"
-    ><img
-      src="https://img.shields.io/discord/567163873606500352?label=discord&logoColor=white&style=flat-square"
-      alt="Trò chuyện trên Discord"
- /></a>
-  <a href="https://twitter.com/StarshipPrompt"
-    ><img
-      src="https://img.shields.io/badge/twitter-@StarshipPrompt-1DA1F3?style=flat-square"
-      alt="Theo dõi @StarshipPrompt trên Twitter"
- /></a>
-  <a href="https://stand-with-ukraine.pp.ua"
-    ><img
-      src="https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraineFlat.svg"
-      alt="Stand With Ukraine"
- /></a>
+<p align="center"><a href="https://github.com/starship/starship/actions"><img src="https://img.shields.io/github/actions/workflow/status/starship/starship/workflow.yml?branch=main&label=workflow&style=flat-square" alt="GitHub Actions workflow status" /></a>
+  <a href="https://crates.io/crates/starship"><img src="https://img.shields.io/crates/v/starship?style=flat-square" alt="Crates.io version" /></a>
+  <a href="https://repology.org/project/starship/versions"><img src="https://img.shields.io/repology/repositories/starship?label=in%20repositories&style=flat-square" alt="Packaging status" /></a><br />
+  <a href="https://discord.gg/starship"><img src="https://img.shields.io/discord/567163873606500352?label=discord&logoColor=white&style=flat-square" alt="Chat on Discord" /></a>
+  <a href="https://twitter.com/StarshipPrompt"><img src="https://img.shields.io/badge/twitter-@StarshipPrompt-1DA1F3?style=flat-square" alt="Follow @StarshipPrompt on Twitter" /></a>
+  <a href="https://stand-with-ukraine.pp.ua"><img src="https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraineFlat.svg" alt="Stand With Ukraine" /></a>
 </p>
 
 <p align="center"><a href="https://starship.rs">Website</a>
@@ -45,122 +21,58 @@
   <a href="https://starship.rs/config/">Cấu hình</a>
 </p>
 
-<p align="center"><a href="https://github.com/starship/starship/blob/main/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-us.png"
-      alt="Tiếng Anh"
- /></a>
+<p align="center"><a href="https://github.com/starship/starship/blob/main/README.md"><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-us.png" alt="English" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/de-DE/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-de.png"
-      alt="Tiếng Đức"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-de.png" alt="Deutsch" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/es-ES/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-es.png"
-      alt="Tiếng Tây Ban Nha"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-es.png" alt="Español" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/fr-FR/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-fr.png"
-      alt="Thiếng Pháp"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-fr.png" alt="Français" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/id-ID/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-id.png"
-      alt="Bahasa Indonesia"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-id.png" alt="Bahasa Indonesia" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/it-IT/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-it.png"
-      alt="Italiano"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-it.png" alt="Italiano" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/ja-JP/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-jp.png"
-      alt="Tiếng Nhật"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-jp.png" alt="日本語" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/pt-BR/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-br.png"
-      alt="Português do Brasil"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-br.png" alt="Português do Brasil" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/ru-RU/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ru.png"
-      alt="Tiếng Nga"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ru.png" alt="Русский" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/uk-UA/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ua.png"
-      alt="Українська"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ua.png" alt="Українська" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/vi-VN/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-vn.png"
-      alt="Tiếng Việt"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-vn.png" alt="Tiếng Việt" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/zh-CN/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-cn.png"
-      alt="Tiếng Trung giản thể"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-cn.png" alt="简体中文" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/zh-TW/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-tw.png"
-      alt="Tiếng Trung hiện đại"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-tw.png" alt="繁體中文" /></a>
 </p>
 
 <h1></h1>
-
-> [!WARNING]
-> **The default branch has been renamed from `master` to `main`.**
-> If you have a local clone, update it by running:
->
-> ```sh
-> git branch -m master main
-> git fetch origin
-> git branch -u origin/main main
-> git remote set-head origin -a
-> ```
 
 <img
 src="https://raw.githubusercontent.com/starship/starship/main/media/demo.gif"
@@ -169,7 +81,7 @@ width="50%"
 align="right"
 />
 
-**The minimal, blazing-fast, and infinitely customizable prompt for any shell!**
+**Nhỏ gọn, cực nhanh, và khả năng tuỳ chỉnh vô hạn prompt cho bất kì shell nào!**
 
 - **Fast:** it's fast – _really really_ fast! 🚀
 - **Customizable:** configure every aspect of your prompt.
@@ -312,7 +224,7 @@ Thêm các dòng sau vào cuối tệp `~/.config/elvish/rc.elv` (`%AppData%\elv
 eval (starship init elvish)
 ```
 
-Note: Only Elvish v0.18+ is supported. Đối với các phiên bản elvish trước v0.21.0 tệp cấu hình có thể là `~/.elvish/rc.elv`
+Lưu ý: Chỉ hỗ trợ Elvish v0.18+ Đối với các phiên bản elvish trước v0.21.0 tệp cấu hình có thể là `~/.elvish/rc.elv`
 
 </details>
 
@@ -422,11 +334,11 @@ Xin hãy xem qua những công việc này trước đây, những thứ đã gi
 
 Support this project by [becoming a sponsor](https://github.com/sponsors/starship). Tên hoặc logo của nhà tài trợ sẽ được hiển thị với một liên kết dẫn tới trang web của họ.
 
-## 🔒 Code Signing Policy
+## Chính sách ký số mã nguồn
 
 Free code signing provided by [SignPath.io], certificate by [SignPath Foundation].
 
-Code Signing Roles:
+Các vai trò ký số mã nguồn:
 
 - Reviewers: [Astronauts](https://github.com/orgs/starship/teams/astronauts)
 - Approvers and Authors: [Mission Control](https://github.com/orgs/starship/teams/mission-control)
@@ -434,7 +346,11 @@ Code Signing Roles:
 Chương trình này sẽ không chuyển bất kỳ thông tin nào sang các hệ thống mạng khác trừ khi có yêu cầu cụ thể của người dùng hoặc người cài đặt hoặc vận hành chương trình.
 
 <p align="center"><br>
-    <img width="100" src="https://raw.githubusercontent.com/starship/starship/main/media/icon.png" alt="Starship rocket icon">
+  <img
+    width="100"
+    src="https://raw.githubusercontent.com/starship/starship/main/media/icon.png"
+    alt="Starship rocket icon"
+  >
 </p>
 
 ## 📝 Giấy phép

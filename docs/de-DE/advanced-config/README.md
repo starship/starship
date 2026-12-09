@@ -224,7 +224,7 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## Enable Right Prompt
+## Enable Right Prompt {#enable-right-prompt}
 
 Some shells support a right prompt which renders on the same line as the input. Starship can set the content of the right prompt using the `right_format` option. Any module that can be used in `format` is also supported in `right_format`. The `$all` variable will only contain modules not explicitly used in either `format` or `right_format`.
 
@@ -232,7 +232,7 @@ Note: The right prompt is a single line following the input location. To right a
 
 `right_format` is currently supported for the following shells: elvish, fish, zsh, xonsh, cmd, nushell, bash.
 
-Note: The [Ble.sh](https://github.com/akinomyoga/ble.sh) framework v0.4 or higher should be installed in order to use right prompt in bash.
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### Beispiel
 
@@ -271,6 +271,7 @@ Hinweis: Fortsetzungs-Prompts sind nur für folgende Shells verfügbar:
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### Beispiel
 
@@ -321,7 +322,7 @@ The default profile format is:
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### Konfiguration
+### Configuration {#configuration}
 
 You can customize the Claude Code statusline by modifying the `claude-code` profile and individual module configurations in your `~/.config/starship.toml`:
 
@@ -363,12 +364,13 @@ The `claude_model` module displays the current Claude model being used in the se
 
 #### Variables
 
-| Variable                      | Beispiel            | Beschreibung                          |
-| ----------------------------- | ------------------- | ------------------------------------- |
-| model                         | `Claude 3.5 Sonnet` | The display name of the current model |
-| model_id | `claude-3-5-sonnet` | The model ID                          |
-| Symbol                        |                     | Spiegelt den Wert der Option `symbol` |
-| style\*                       |                     | Spiegelt den Wert der Option `style`  |
+| Variable                      | Beispiel            | Beschreibung                            |
+| ----------------------------- | ------------------- | --------------------------------------- |
+| model                         | `Claude 3.5 Sonnet` | The display name of the current model   |
+| model_id | `claude-3-5-sonnet` | The model ID                            |
+| effort                        | `high`              | The reasoning effort level, if reported |
+| Symbol                        |                     | Spiegelt den Wert der Option `symbol`   |
+| style\*                       |                     | Spiegelt den Wert der Option `style`    |
 
 \*: This variable can only be used as a part of a style string
 
@@ -585,13 +587,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
+
+```toml
+# ~/.config/starship.toml
 
 # Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## Style-Strings
+## Style Strings {#style-strings}
 
 Stil-Zeichenketten sind eine Liste von Wörtern, getrennt durch Leerzeichen. Die Wörter haben keine Groß- und Kleinschreibung (z.B. `bold` und `BoLd` werden als dieselbe Zeichenkette betrachtet). Jedes Wort kann eines der folgenden sein:
 
@@ -609,7 +615,7 @@ Stil-Zeichenketten sind eine Liste von Wörtern, getrennt durch Leerzeichen. Die
 - `keins`
 
 wobei `<color>` eine Farbspezifikation ist (siehe unten). `fg:<color>` und `<color>` tun derzeit dasselbe, das kann sich in Zukunft aber ändern.
-`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise.
+`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` tauscht Hinter- und Vordergrundfarben. Die Reihenfolge der Wörter in der Liste spielt keine Rolle.
 
 `none` überschreibt alle anderen Tokens in einem String wenn es nicht ein Teil einer `bg:` Zeichenkette ist, so dass z.B. über die Zeichenkette `fg:red none fg:blue` kein Styling mehr anzeigt wird. `bg:none` setzt den Hintergrund auf die Standardfarbe, so `fg:red bg:none` entspricht `rot` oder `fg:red` und `bg:green fg:red bg:none` entspricht auch `fg:red` oder `rot`. In der Zukunft könnte die Unterstützung von `none` in Verbindung mit anderen Tokens fallen gelassen werden.

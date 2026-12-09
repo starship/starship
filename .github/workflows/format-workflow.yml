@@ -31,7 +31,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install | Taplo
-        uses: taiki-e/install-action@b20dedce73af6905cdc30d6611090c9b67557c8d # v2.85.12
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
         with:
           tool: taplo-cli
       - name: Presets | Validate with schema
@@ -41,7 +41,7 @@ jobs:
   block-crowdin:
     name: Block Translated Changes
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref != 'i18n_master' }}
+    if: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.ref != 'l10n_main' || github.event.pull_request.head.repo.full_name != github.repository) }}
     steps:
       - name: Setup | Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +79,7 @@ jobs:
       - name: Setup | Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.14.0
           cache: 'npm'
           cache-dependency-path: docs/package-lock.json
 

@@ -95,6 +95,7 @@
         "discharging_symbol": "󰂃 ",
         "unknown_symbol": "󰂑 ",
         "empty_symbol": "󰂎 ",
+        "paused_symbol": "󱞜 ",
         "display": [
           {
             "threshold": 10,
@@ -1150,7 +1151,9 @@
         "detect_files": [
           "pom.xml"
         ],
-        "detect_folders": []
+        "detect_folders": [
+          ".mvn"
+        ]
       }
     },
     "memory_usage": {
@@ -1727,6 +1730,21 @@
         ]
       }
     },
+    "scaleway": {
+      "$ref": "#/$defs/ScalewayConfig",
+      "default": {
+        "format": "on [$symbol($profile )(\\($zone\\) )]($style)",
+        "symbol": "☁️  ",
+        "style": "purple",
+        "organization_aliases": {},
+        "project_aliases": {},
+        "region_aliases": {},
+        "zone_aliases": {},
+        "api_url_aliases": {},
+        "force_display": false,
+        "disabled": true
+      }
+    },
     "shell": {
       "$ref": "#/$defs/ShellConfig",
       "default": {
@@ -2015,7 +2033,7 @@
   "$defs": {
     "AwsConfig": {
       "title": "AWS",
-      "description": "The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.\nThe output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.\n\nThe module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process` or `sso_start_url` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.\nIf the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.\n\nWhen using [aws-vault](https://github.com/99designs/aws-vault) the profile\nis read from the `AWS_VAULT` env var and the credentials expiration date\nis read from the `AWS_SESSION_EXPIRATION` or `AWS_CREDENTIAL_EXPIRATION`\nvar.\n\nWhen using [awsu](https://github.com/kreuzwerker/awsu) the profile\nis read from the `AWSU_PROFILE` env var.\n\nWhen using [`AWSume`](https://awsu.me) the profile\nis read from the `AWSUME_PROFILE` env var and the credentials expiration\ndate is read from the `AWSUME_EXPIRATION` env var.\n\nWhen using [aws-sso-cli](https://github.com/synfinatic/aws-sso-cli) the profile\nis read from the `AWS_SSO_PROFILE` env var.",
+      "description": "The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.\nThe output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.\n\nThe module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.\nIf the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.\n\nWhen using [aws-vault](https://github.com/99designs/aws-vault) the profile\nis read from the `AWS_VAULT` env var and the credentials expiration date\nis read from the `AWS_SESSION_EXPIRATION` or `AWS_CREDENTIAL_EXPIRATION`\nvar.\n\nWhen using [awsu](https://github.com/kreuzwerker/awsu) the profile\nis read from the `AWSU_PROFILE` env var.\n\nWhen using [`AWSume`](https://awsu.me) the profile\nis read from the `AWSUME_PROFILE` env var and the credentials expiration\ndate is read from the `AWSUME_EXPIRATION` env var.\n\nWhen using [aws-sso-cli](https://github.com/synfinatic/aws-sso-cli) the profile\nis read from the `AWS_SSO_PROFILE` env var.",
       "type": "object",
       "properties": {
         "format": {
@@ -2118,6 +2136,10 @@
         "empty_symbol": {
           "type": "string",
           "default": "󰂎 "
+        },
+        "paused_symbol": {
+          "type": "string",
+          "default": "󱞜 "
         },
         "display": {
           "type": "array",
@@ -5197,7 +5219,9 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "default": [
+            ".mvn"
+          ]
         }
       },
       "additionalProperties": false
@@ -6662,6 +6686,78 @@
           "default": [
             ".metals"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ScalewayConfig": {
+      "description": "The `scaleway` module shows the current Scaleway configuration: active\nprofile, organization, project, region, zone and API URL.\n\nThe module will display when a Scaleway configuration is set (any of\n`SCW_DEFAULT_ORGANIZATION_ID`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_REGION`,\n`SCW_DEFAULT_ZONE`, `SCW_PROFILE`, `SCW_API_URL`, or the equivalent keys in\na Scaleway config file) and credentials are available (`SCW_ACCESS_KEY` and\n`SCW_SECRET_KEY`, or `access_key`/`secret_key` in the config file), unless\n`force_display` is enabled. The config file is resolved following the\nscaleway SDK precedence: `$SCW_CONFIG_PATH`, `$XDG_CONFIG_HOME`, then\n`$HOME/.config`.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "The format for the module.",
+          "type": "string",
+          "default": "on [$symbol($profile )(\\($zone\\) )]($style)"
+        },
+        "symbol": {
+          "description": "The symbol used before displaying the Scaleway information.",
+          "type": "string",
+          "default": "☁️  "
+        },
+        "style": {
+          "description": "The style for the module.",
+          "type": "string",
+          "default": "purple"
+        },
+        "organization_aliases": {
+          "description": "Table of aliases for organization IDs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "project_aliases": {
+          "description": "Table of aliases for project IDs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "region_aliases": {
+          "description": "Table of aliases for regions.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "zone_aliases": {
+          "description": "Table of aliases for zones.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "api_url_aliases": {
+          "description": "Table of aliases for API URLs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "force_display": {
+          "description": "If true, displays info even if no credentials are detected.",
+          "type": "boolean",
+          "default": false
+        },
+        "disabled": {
+          "description": "Disables the `scaleway` module.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false

@@ -130,7 +130,7 @@ line2
 """
 ```
 
-### 格式字符串
+### Format Strings {#format-strings}
 
 组件将根据格式字符串输出其中字段。
 Most modules have an entry called `format` that configures the display format of the module.
@@ -162,7 +162,7 @@ In the second part, which is enclosed in a `()`, is a [style string](#style-stri
 - `'[⌘ $version](bold green)'` 会以绿色粗体输出符号 `⌘` 以及字段 `version` 的内容。
 - `'[a [b](red) c](green)'` 会输出 `a b c`，其中 `b` 为红色，`a` 与 `c` 为绿色。
 
-#### 样式字符串
+#### Style Strings {#style-strings}
 
 Starship 中的大多数组件允许您为其设置显示样式。 This is done with an entry (usually called `style`) which is a string specifying the configuration. 以下的例子给出了一些样式字符串并描述了它们的效果。 For details on the full syntax, consult the [advanced config guide](../advanced-config/).
 
@@ -173,7 +173,7 @@ Starship 中的大多数组件允许您为其设置显示样式。 This is done 
 - `'bold italic fg:purple'` 设置粗体、斜体、紫色文本
 - `''` 显式禁用所有样式
 
-请注意，最终显示样式将由您的终端模拟器控制。 例如，有的终端模拟器对于“bold”属性的文本是加亮颜色而不是加粗文字，有的颜色主题对“普通”和“明亮”两种属性的颜色使用相同的颜色值。 此外，要显示斜体文本，也需要您的终端的支持。
+请注意，最终显示样式将由您的终端模拟器控制。例如，有的终端模拟器对于“bold”属性的文本是加亮颜色而不是加粗文字，有的颜色主题对“普通”和“明亮”两种属性的颜色使用相同的颜色值。此外，要显示斜体文本，也需要您的终端的支持。
 
 #### 条件格式字符串
 
@@ -188,7 +188,7 @@ A conditional format string wrapped in `(` and `)` will not render if all variab
 
 ### 反向匹配
 
-Many modules have `detect_extensions`, `detect_files`, and `detect_folders` variables. 这些变量接受用于匹配或不匹配的字符串。 反向匹配指用于指定不匹配的字符串，以字符 '!' 开头。 The presence of _any_ negative indicator in the directory
+Many modules have `detect_extensions`, `detect_files`, and `detect_folders` variables. 这些变量接受用于匹配或不匹配的字符串。反向匹配指用于指定不匹配的字符串，以字符 '!' 开头。 The presence of _any_ negative indicator in the directory
 will result in the module not being matched.
 
 对于文件扩展名，文件名中第一个点后的内容和最后一个点后的内容会被分别匹配一次。 For example, `foo.bar.tar.gz` will be matched
@@ -247,7 +247,7 @@ blue = '21'
 mustard = '#af8700'
 ```
 
-### 默认提示符格式
+### Default Prompt Format {#default-prompt-format}
 
 The default `format` is used to define the format of the prompt, if empty or no `format` is provided. 默认配置如下：
 
@@ -340,6 +340,7 @@ $aws\
 $gcloud\
 $openstack\
 $azure\
+$scaleway\
 $direnv\
 $env_var\
 $mise\
@@ -372,10 +373,14 @@ format = '$all$directory$character'
 The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.
 The output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.
 
-The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.
+The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice, as will the `AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` env var set by a credential server.
 If the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.
 
-When using [aws-vault](https://github.com/99designs/aws-vault) the profile is read from the `AWS_VAULT` env var and the credentials expiration date is read from the `AWS_SESSION_EXPIRATION` env var.
+When using [aws-vault](https://github.com/99designs/aws-vault) the profile
+is read from the `AWS_VAULT` env var and the credentials expiration date
+is read from the `AWS_CREDENTIAL_EXPIRATION` or `AWS_SESSION_EXPIRATION` env var.
+With `aws-vault exec --server` the profile is still read from `AWS_VAULT`,
+and the module is displayed while the credential server is in use.
 
 When using [awsu](https://github.com/kreuzwerker/awsu) the profile is read from the `AWSU_PROFILE` env var.
 
@@ -390,7 +395,7 @@ When using [aws-sso-cli](https://github.com/synfinatic/aws-sso-cli) the profile 
 | 选项                  | 默认值                                                                   | 描述                                                                                                                          |
 | ------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'on [$symbol($profile )(\($region\) )(\[$duration\] )]($style)'` | 组件格式化模板。                                                                                                                    |
-| `符号`                | `'☁️ '`                                                               | 这个字段的内容会显示在当前 AWS 配置信息之前。                                                                                                   |
+| `符号`                | `'☁️  '`                                                              | 这个字段的内容会显示在当前 AWS 配置信息之前。                                                                                                   |
 | `region_aliases`    | `{}`                                                                  | 地区缩写列表，用来显示在 AWS 主机名之后。                                                                                                     |
 | `profile_aliases`   | `{}`                                                                  | Table of profile aliases to display in addition to the AWS name.                                            |
 | `style`             | `'bold yellow'`                                                       | 此组件的样式。                                                                                                                     |
@@ -514,16 +519,17 @@ The `battery` module shows how charged the device's battery is and its current c
 
 ### 需要换行时，请使用多行字符串。 例如，以下 `format` 字段的值都会下一行输出 `$` 符号：
 
-| 选项                   | 默认值                               | 描述               |
-| -------------------- | --------------------------------- | ---------------- |
-| `full_symbol`        | `'󰁹 '`                           | 显示于电池充满时。        |
-| `charging_symbol`    | `'󰂄 '`                           | 显示于正在充电时。        |
-| `discharging_symbol` | `'󰂃 '`                           | 显示于电池放电时。        |
-| `unknown_symbol`     | `'󰂑 '`                           | 显示于电池状态未知时       |
-| `empty_symbol`       | `'󰂎 '`                           | 显示于电池状态为空时       |
-| `format`             | `'[$symbol$percentage]($style) '` | 组件格式化模板。         |
-| `dispaly`            | [见下文](#battery-display)           | 电量显示阈值和样式。       |
-| `disabled`           | `false`                           | 禁用 `battery` 组件。 |
+| 选项                   | 默认值                               | 描述                                                        |
+| -------------------- | --------------------------------- | --------------------------------------------------------- |
+| `full_symbol`        | `'󰁹 '`                           | 显示于电池充满时。                                                 |
+| `charging_symbol`    | `'󰂄 '`                           | 显示于正在充电时。                                                 |
+| `discharging_symbol` | `'󰂃 '`                           | 显示于电池放电时。                                                 |
+| `unknown_symbol`     | `'󰂑 '`                           | 显示于电池状态未知时                                                |
+| `empty_symbol`       | `'󰂎 '`                           | 显示于电池状态为空时                                                |
+| `paused_symbol`      | `'󱞜 '`                           | The symbol shown when charging is paused. |
+| `format`             | `'[$symbol$percentage]($style) '` | 组件格式化模板。                                                  |
+| `dispaly`            | [见下文](#battery-display)           | 电量显示阈值和样式。                                                |
+| `disabled`           | `false`                           | 禁用 `battery` 组件。                                          |
 
 ### 示例
 
@@ -536,10 +542,9 @@ charging_symbol = '⚡️ '
 discharging_symbol = '💀 '
 ```
 
-### Battery 组件的显示
+### Battery Display {#battery-display}
 
-`display` 配置选项用于定义电量指示器的显示规则，包括显示阈值（threshold）、使用的符号（symbol）以及样式（style）。
-如果没有`display`配置。 默认配置如下：
+`display` 配置选项用于定义电量指示器的显示规则，包括显示阈值（threshold）、使用的符号（symbol）以及样式（style）。如果没有`display`配置。默认配置如下：
 
 ```toml
 [[battery.display]]
@@ -749,7 +754,7 @@ format = 'via [$name $version]($style)'
 
 `character` 组件用于在您输入终端的文本旁显示一个字符（通常是一个箭头）。
 
-这个字符可以告诉您上一个命令是否执行成功。 有两种方式：
+这个字符可以告诉您上一个命令是否执行成功。有两种方式：
 
 - 更换颜色（`red`/`green`）
 - changing shape (`❯`/`✖`)
@@ -781,7 +786,7 @@ look at [this example](#with-custom-error-shape).
 
 ### 示例
 
-#### With custom error shape
+#### With custom error shape {#with-custom-error-shape}
 
 ```toml
 # ~/.config/starship.toml
@@ -1143,7 +1148,7 @@ The `nim` module shows the currently installed version of [Nim](https://nim-lang
 format = 'via [🦕 $version](green bold) '
 ```
 
-## Directory 目录
+## Directory {#directory}
 
 The `directory` module shows the path to your current directory, truncated to
 three parent folders. 如果您处于一个 git 仓库中，显示的路径则最多会截断到该仓库的根目录。
@@ -1168,7 +1173,7 @@ it would have been `nixpkgs/pkgs`.
 | `truncation_symbol`      | `''`                                                                                                                         | The symbol to prefix to truncated paths. eg: '…/'                                                          |
 | `before_repo_root_style` |                                                                                                                              | The style for the path segment above the root of the git repo. The default value is equivalent to `style`. |
 | `repo_root_style`        |                                                                                                                              | The style for the root of the git repo. The default value is equivalent to `style`.                        |
-| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` and `repo_root_style` is defined.                                   |
+| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                                    |
 | `home_symbol`            | `'~'`                                                                                                                        | The symbol indicating home directory.                                                                                      |
 | `use_os_path_sep`        | `true`                                                                                                                       | Use the OS specific path separator instead of always using `/` (e.g. `\` on Windows)   |
 
@@ -1259,7 +1264,7 @@ The `direnv` module shows the status of the current rc file if one is present. T
 | ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `format`            | `'[$symbol$loaded/$allowed]($style) '` | 组件格式化模板。                                                                                   |
 | `符号`                | `'direnv '`                            | The symbol used before displaying the direnv context.                      |
-| `style`             | `'bold orange'`                        | 此组件的样式。                                                                                    |
+| `style`             | `'bold bright-yellow'`                 | 此组件的样式。                                                                                    |
 | `disabled`          | `true`                                 | Disables the `direnv` module.                                              |
 | `detect_extensions` | `[]`                                   | 触发此组件的扩展名                                                                                  |
 | `detect_files`      | `['.envrc']`                           | 触发此组件的文件名                                                                                  |
@@ -1330,7 +1335,7 @@ format = 'via [🐋 $context](blue bold)'
 
 ## Dotnet
 
-The `dotnet` module shows the relevant version of the [.NET Core SDK](https://dotnet.microsoft.com/) for the current directory. 如果当前目录已被绑定了一个版本的 SDK，则显示被帮定的版本。 否则此组件将显示最新安装的 SDK 版本。 否则此组件将显示最新安装的 SDK 版本。
+The `dotnet` module shows the relevant version of the [.NET Core SDK](https://dotnet.microsoft.com/) for the current directory. 如果当前目录已被绑定了一个版本的 SDK，则显示被帮定的版本。 否则此组件将显示最新安装的 SDK 版本。否则此组件将显示最新安装的 SDK 版本。
 
 By default this module will only be shown in your prompt when one or more of the following files are present in the current directory:
 
@@ -1554,7 +1559,7 @@ The `erlang` module shows the currently installed version of [Erlang/OTP](https:
 | `符号`                | `' '`                               | The symbol used before displaying the version of erlang.       |
 | `style`             | `'bold red'`                         | 此组件的样式。                                                                        |
 | `detect_extensions` | `[]`                                 | 触发此组件的扩展名                                                                      |
-| `detect_files`      | `['rebar.config', 'elang.mk']`       | 触发此组件的文件名                                                                      |
+| `detect_files`      | `['rebar.config', 'erlang.mk']`      | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
 | `disabled`          | `false`                              | Disables the `erlang` module.                                  |
 
@@ -1595,7 +1600,7 @@ The `fennel` module shows the currently installed version of [Fennel](https://fe
 | `detect_extensions` | `['fnl']`                            | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `[]`                                 | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
-| `disabled`          | `false`                              | Disables the `fennel` module.                                  |
+| `disabled`          | `true`                               | Disables the `fennel` module.                                  |
 
 ### 变量
 
@@ -1653,8 +1658,8 @@ The `fortran` module shows the current compiler version of Fortran.
 
 | 选项                  | 默认值                                                                                                                         | 描述                                                                             |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `符号`                | `' '`                                                                                                                      | The symbol used before displaying the version of Fortran.      |
-| `format`            | `'via [$symbol($version )]($style)'`                                                                                        | 组件格式化模板。                                                                       |
+| `符号`                | `'🅵  '`                                                                                                                    | The symbol used before displaying the version of Fortran.      |
+| `format`            | `'via [$symbol($version(-$name) )]($style)'`                                                                                | 组件格式化模板。                                                                       |
 | `version_format`    | `'${raw}'`                                                                                                                  | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `style`             | `'bold purple'`                                                                                                             | 此组件的样式。                                                                        |
 | `detect_extensions` | `['f', 'F', 'for', 'FOR', 'ftn', 'FTN', 'f77', 'F77', 'f90', 'F90', 'f95', 'F95','f03', 'F03', 'f08', 'F08', 'f18', 'F18']` | 触发此组件的扩展名                                                                      |
@@ -1843,18 +1848,19 @@ very-long-project-name = 'vlpn'
 
 ### 这个字段的内容会显示在当前 PHP 版本之前。
 
-| 选项                   | 默认值                                               | 描述                                                                                                   |
-| -------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `always_show_remote` | `false`                                           | Shows the remote tracking branch name, even if it is equal to the local branch name. |
-| `format`             | `'on [$symbol$branch(:$remote_branch)]($style) '` | 组件格式化模板。 Use `'$branch'` to refer to the current branch name.                        |
-| `符号`                 | `' '`                                            | A format string representing the symbol of git branch.                               |
-| `style`              | `'bold purple'`                                   | 此组件的样式。                                                                                              |
-| `truncation_length`  | `2^63 - 1`                                        | Truncates a git branch to `N` graphemes.                                             |
-| `truncation_symbol`  | `'…'`                                             | 此字段的内容用来表示分支名称被截断。 You can use `''` for no symbol.                                   |
-| `only_attached`      | `false`                                           | Only show the branch name when not in a detached `HEAD` state.                       |
-| `ignore_branches`    | `[]`                                              | A list of names to avoid displaying. Useful for 'master' or 'main'.  |
-| `ignore_bare_repo`   | `false`                                           | Do not show when in a bare repo.                                                     |
-| `disabled`           | `false`                                           | 禁用 `git_branch` 组件。                                                                                  |
+| 选项                   | 默认值                                               | 描述                                                                                                                |
+| -------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `always_show_remote` | `false`                                           | Shows the remote tracking branch name, even if it is equal to the local branch name.              |
+| `format`             | `'on [$symbol$branch(:$remote_branch)]($style) '` | 组件格式化模板。 Use `'$branch'` to refer to the current branch name.                                     |
+| `符号`                 | `' '`                                            | A format string representing the symbol of git branch.                                            |
+| `style`              | `'bold purple'`                                   | 此组件的样式。                                                                                                           |
+| `truncation_length`  | `2^63 - 1`                                        | Truncates a git branch to `N` graphemes.                                                          |
+| `truncation_symbol`  | `'…'`                                             | 此字段的内容用来表示分支名称被截断。 You can use `''` for no symbol.                                                |
+| `only_attached`      | `false`                                           | Only show the branch name when not in a detached `HEAD` state.                                    |
+| `ignore_branches`    | `[]`                                              | A list of names to avoid displaying. Useful for 'master' or 'main'.               |
+| `ignore_remotes`     | `[]`                                              | A list of remotes to avoid displaying. Useful for 'origin' or fetch-only remotes. |
+| `ignore_bare_repo`   | `false`                                           | Do not show when in a bare repo.                                                                  |
+| `disabled`           | `false`                                           | 禁用 `git_branch` 组件。                                                                                               |
 
 ### 变量
 
@@ -1878,6 +1884,7 @@ symbol = '🌱 '
 truncation_length = 4
 truncation_symbol = ''
 ignore_branches = ['master', 'main']
+ignore_remotes = ['origin', 'upstream']
 ```
 
 ## Git Commit
@@ -2005,6 +2012,7 @@ format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
 > [!TIP] The Git Status module is very slow in Windows directories (for example under `/mnt/c/`) when in a WSL environment.
 > You can disable the module or use the `windows_starship` option to use a Windows-native Starship executable to compute `git_status` for those paths.
 
+### 选项
 
 | 选项                     | 默认值                                             | 描述                                                                                                                                             |
 | ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2132,6 +2140,7 @@ The `gleam` module shows the currently installed version of [Gleam](https://glea
 | `符号`                | `'⭐ '`                               | A format string representing the symbol of Gleam.              |
 | `detect_extensions` | `['gleam']`                          | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `['gleam.toml']`                     | 触发此组件的文件名                                                                      |
+| `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
 | `style`             | `'bold #FFAFF3'`                     | 此组件的样式。                                                                        |
 | `disabled`          | `false`                              | Disables the `gleam` module.                                   |
 
@@ -2318,22 +2327,22 @@ The `haskell` module finds the current selected GHC version and/or the selected 
 The `haxe` module shows the currently installed version of [Haxe](https://haxe.org/).
 默认情况下，此组件将在满足以下任意条件时显示：
 
-- The current directory contains a `project.xml`, `Project.xml`, `application.xml`, `haxelib.json`, `hxformat.json` or `.haxerc` file
+- The current directory contains a `haxelib.json`, `hxformat.json` or `.haxerc` file
 - The current directory contains a `.haxelib` or a `haxe_libraries` directory
 - The current directory contains a file with the `.hx` or `.hxml` extension
 
 ### 组件将根据格式字符串输出其中字段。 大多数组件可以通过 `format` 项来配置它的显示格式。 格式设定内可以包含文本、字段以及文本组。
 
-| 选项                  | 默认值                                                                                             | 描述                                                                             |
-| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version )]($style)'`                                                            | 组件格式化模板。                                                                       |
-| `version_format`    | `'v${raw}'`                                                                                     | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['hx', 'hxml']`                                                                                | 触发此组件的扩展名                                                                      |
-| `detect_files`      | `['project.xml', 'Project.xml', 'application.xml', 'haxelib.json', 'hxformat.json', '.haxerc']` | 触发此组件的文件名                                                                      |
-| `detect_folders`    | `['.haxelib', 'haxe_libraries']`                                                                | 触发此组件的文件夹                                                                      |
-| `符号`                | `'⌘ '`                                                                                          | A format string representing the symbol of Haxe.               |
-| `style`             | `'bold fg:202'`                                                                                 | 此组件的样式。                                                                        |
-| `disabled`          | `false`                                                                                         | Disables the `haxe` module.                                    |
+| 选项                  | 默认值                                            | 描述                                                                             |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| `format`            | `'via [$symbol($version )]($style)'`           | 组件格式化模板。                                                                       |
+| `version_format`    | `'v${raw}'`                                    | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `detect_extensions` | `['hx', 'hxml']`                               | 触发此组件的扩展名                                                                      |
+| `detect_files`      | `['haxelib.json', 'hxformat.json', '.haxerc']` | 触发此组件的文件名                                                                      |
+| `detect_folders`    | `['.haxelib', 'haxe_libraries']`               | 触发此组件的文件夹                                                                      |
+| `符号`                | `'⌘ '`                                         | A format string representing the symbol of Haxe.               |
+| `style`             | `'bold fg:202'`                                | 此组件的样式。                                                                        |
+| `disabled`          | `false`                                        | Disables the `haxe` module.                                    |
 
 ### 变量
 
@@ -2468,7 +2477,7 @@ The `julia` module shows the currently installed version of [Julia](https://juli
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`            | `'via [${symbol}(${version} )]($style)'`                                                                              | 组件格式化模板。                                                                       |
 | `version_format`    | `'v${raw}'`                                                                                                           | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['java', 'class', 'gradle', 'jar', 'cljs', 'cljc']`                                                                  | 触发此组件的扩展名                                                                      |
+| `detect_extensions` | `['java', 'class', 'jar', 'gradle', 'clj', 'cljc']`                                                                   | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `['pom.xml', 'build.gradle.kts', 'build.sbt', '.java-version', 'deps.edn', 'project.clj', 'build.boot', '.sdkmanrc']` | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                                                                                                  | 触发此组件的文件夹                                                                      |
 | `符号`                | `'☕ '`                                                                                                                | A format string representing the symbol of Java                                |
@@ -2494,6 +2503,233 @@ The `julia` module shows the currently installed version of [Julia](https://juli
 symbol = '🌟 '
 ```
 
+## JJ Bookmark
+
+The `jj_bookmark` module shows the [Jujutsu](https://docs.jj-vcs.dev/) bookmark when the current directory is in a Jujutsu repository.
+
+It looks at `@ | @-` to find bookmarks and will prioritize displaying those of `@` (after filtering has been applied).
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Starship 中的大多数组件允许您为其设置显示样式。 显示样式可以通过一个字符串字段（一般是 `style`）来设置。 以下的例子给出了一些样式字符串并描述了它们的效果。 样式字符串的完整语法请查阅 [高级配置指南](../advanced-config/)。
+
+| 选项                  | 默认值                                                                                       | 描述                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `"on [$symbol$bookmark(@$remote)$diverged( \\(+$overflow_count others\\))]($style) "` | 组件格式化模板。                                                                                                             |
+| `符号`                | `" "`                                                                                    | The symbol used in the `$symbol` variable.                                                           |
+| `style`             | `"bold purple"`                                                                           | 此组件的样式。                                                                                                              |
+| `truncation_length` | `2^16-1`                                                                                  | Truncates the bookmark's name and remote to `N` graphemes.                                           |
+| `truncation_symbol` | `"…"`                                                                                     | 此字段的内容用来表示分支名称被截断。 You can use `''` for no symbol.                                                   |
+| `diverged_symbol`   | `"*"`                                                                                     | Symbol used in the `$diverged` variable in the local bookmark diverged from its remote.              |
+| `ignore_names`      | `[]`                                                                                      | A list of bookmark names to avoid displaying. Useful for `'master'` or `'main'`.     |
+| `ignore_remotes`    | `[]`                                                                                      | A list of bookmark remotes to avoid displaying. Useful for `'upstream'` or `'fork'`. |
+| `disabled`          | `false`                                                                                   | Disables the `jj_bookmark` module.                                                                   |
+
+### 变量
+
+| 触发此组件的扩展名                             | 示例       | 描述                                                                       |
+| ------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| bookmark                              | `main`   | The bookmark's name                                                      |
+| remote                                | `origin` | The bookmark's remote, if any                                            |
+| diverged\*                            | `*`      | Set when the bookmark is tracked and divergent from its remote           |
+| overflow_count\* | `3`      | How many other bookmarks were found (and not ignored) |
+| symbol                                |          | Mirrors the value of option `symbol`                                     |
+| style\*\*                             |          | Mirrors the value of option `style`                                      |
+
+- \*: These variables are only set if there is cause: a tracked and divergent bookmark / a non-zero overflow count
+- \*\*: 此变量只能作为样式字符串的一部分使用
+
+### 示例
+
+```toml
+# ~/.config/starship.toml
+
+[jj_bookmark]
+ignore_names = ["main", "master"]
+diverged_symbol = "⇕"
+```
+
+## JJ Change
+
+The `jj_change` module shows the current [Jujutsu](https://docs.jj-vcs.dev/) change and optionally the underlying commit when the current directory is in a Jujutsu repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### The `shlvl` module shows the current [`SHLVL`](https://tldp.org/LDP/abs/html/internalvariables.html#SHLVLREF) ('shell level') environment variable, if it is set to a number and meets or exceeds the specified threshold.
+
+| 选项                     | 默认值          | 描述                                                                        |
+| ---------------------- | ------------ | ------------------------------------------------------------------------- |
+| `format`               | `"$change "` | Format string for the module                                              |
+| `prefix_style`         | `bold green` | Value of the `$prefix_style` variable in the format string                |
+| `suffix_style`         | `dimmed`     | Value of the `$suffix_style` variable in the format string                |
+| `change_offset_style`  | `bold`       | Value of the `$change_offset_style` variable in the format string         |
+| `change_hash_length`\* | `7`          | The length of the displayed change hash, when combining prefix and suffix |
+| `commit_hash_length`\* | `7`          | The length of the displayed commit hash, when combining prefix and suffix |
+| `disabled`             | `false`      | Disable the module                                                        |
+
+\*: The length of `$<id>_prefix` will be `max(<id>_prefix.len(), <id>_hash_length)`, to ensure the shortest unique
+prefix is always correctly displayed
+
+### 变量
+
+| 触发此组件的扩展名                                                       | 示例     | 描述                                                                                                                                                        |
+| --------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| change                                                          |        | The full styled change at once: `[$change_prefix]($prefix_style)[$change_suffix]($suffix_style)([/$change_offset]($change_offset_style))` |
+| change_prefix                              | `vpo`  | Current change hash shortest unique prefix                                                                                                                |
+| change_suffix                              | `vrqx` | Current change hash, truncated to `change_hash_length` and after removing `change_prefix`                                                                 |
+| change_offset                              | `2`    | Offset of the current change, if it is divergent                                                                                                          |
+| commit                                                          |        | The full styled commit at once: `[$commit_prefix]($prefix_style)[$commit_suffix]($suffix_style)`                                          |
+| commit_prefix                              | `303`  | Current commit hash shortest unique prefix                                                                                                                |
+| commit_suffix                              | `63e4` | Current commit hash, truncated to `commit_hash_length` and after removing `commit_prefix`                                                                 |
+| prefix_style\*                             |        | Mirrors the value of option `prefix_style`                                                                                                                |
+| suffix_style\*                             |        | Mirrors the value of option `suffix_style`                                                                                                                |
+| change_offset_style\* |        | Mirrors the value of option `change_offset_style`                                                                                                         |
+
+\*: 此变量只能作为样式字符串的一部分使用
+
+### 示例
+
+```toml
+# ~/.config/starship.toml
+
+[jj_change]
+format = "($change:$commit) "
+```
+
+## JJ Metrics
+
+The `jj_metrics` module shows the number of added and deleted lines in the current [Jujutsu](https://docs.jj-vcs.dev/) repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### 总是显示 `username` 组件。
+
+| 选项                   | 默认值                                                          | 描述                                                    |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | The style for the added count.        |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.      |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items. |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | 组件格式化模板。                                              |
+| `disabled`           | `false`                                                      | Disables the `jj_metrics` module.     |
+
+### 变量
+
+| 触发此组件的扩展名                            | 示例  | 描述                                          |
+| ------------------------------------ | --- | ------------------------------------------- |
+| added                                | `1` | The current number of added lines           |
+| deleted                              | `2` | The current number of deleted lines         |
+| added_style\*   |     | Mirrors the value of option `added_style`   |
+| deleted_style\* |     | Mirrors the value of option `deleted_style` |
+
+\*: 此变量只能作为样式字符串的一部分使用
+
+### 示例
+
+```toml
+# ~/.config/starship.toml
+
+[jj_metrics]
+added_style = 'bold blue'
+format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+```
+
+## JJ Status
+
+The `jj_status` module shows symbols representing the state of the [Jujutsu](https://docs.jj-vcs.dev/) repo in your current directory.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### 如果`pyenv_version_name`被设置为`true`, 本组件将会展示pyenv版本名。 否则则显示通过`python --version`获得的版本号
+
+| 选项                    | 默认值                         | 描述                                                                                         |
+| --------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| `format`              | `'([\[$all\]]($style) )'` | The default format for `jj_status`.                                        |
+| `conflicted`          | `'!'`                       | The format shown when the current change or a parent has merge conflicts.  |
+| `description_empty`   | `'◌'`                       | The format shown when the current change has no description.               |
+| `description_present` | `''`                        | The format shown when the current change has a description.                |
+| `hidden`              | `''`                        | The format shown when the current change is hidden.                        |
+| `immutable`           | `'◆'`                       | The format shown when the current change is immutable.                     |
+| `added`               | `'+'`                       | The format shown when a new file has been added in the working directory.  |
+| `copied`              | `'='`                       | The format shown when a new file has been copied in the working directory. |
+| `deleted`             | `'✘'`                       | The format shown when a file has been deleted in the working directory.    |
+| `modified`            | `'~'`                       | The format shown when a file has been modified in the working directory.   |
+| `renamed`             | `'»'`                       | The format shown when a file has been renamed in the working directory.    |
+| `style`               | `'bold red'`                | 此组件的样式。                                                                                    |
+| `disabled`            | `false`                     | Disables the `jj_status` module.                                           |
+
+### 变量
+
+The following variables can be used in `format`:
+
+| 触发此组件的扩展名    | 描述                                                                                                             |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `all`        | Shortcut for `$conflicted$description$hidden$immutable$added$copied$deleted$modified$renamed`. |
+| `conflicted` | Displays `conflicted` when the current change or a parent has merge conflicts.                 |
+| `描述`         | Displays `description_empty` or `description_present` accordingly.                             |
+| `hidden`     | Displays `hidden` when the current change is hidden.                                           |
+| `immutable`  | Displays `immutable` when the current change is immutable.                                     |
+| `added`      | Displays `added` when a file has been added in the working directory.                          |
+| `copied`     | Displays `copied` when a file has been copied in the working directory.                        |
+| `deleted`    | Displays `deleted` when a file has been deleted in the working directory.                      |
+| `modified`   | Displays `modified` when a file has been modified in the working directory.                    |
+| `renamed`    | Displays `renamed` when a file has been renamed in the working directory.                      |
+| style\*      | Mirrors the value of option `style`.                                                           |
+
+\*: 此变量只能作为样式字符串的一部分使用
+
+The following variable can be used in `added`, `copied`, `deleted`, `modified` and `renamed`:
+
+| 触发此组件的扩展名 | 描述        |
+| --------- | --------- |
+| `count`   | 显示相应的文件数量 |
+
+### 示例
+
+Show symbols:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+conflicted = '🏳'
+description_present = ""
+hidden = '🥷'
+immutable = '🔒'
+added = '📦'
+deleted = '🗑'
+modified = '📝'
+renamed = '👅'
+```
+
+Add `count` to symbols supporting it:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+added = "+$count"
+copied = "=$count"
+deleted = "✘$count"
+modified = "~$count"
+renamed = "»$count"
+```
+
 ## Jobs
 
 The `jobs` module shows the current number of jobs running.
@@ -2511,7 +2747,7 @@ The default functionality is:
 
 > [!WARNING] The `threshold` option is deprecated, but if you want to use it, the module will show the number of jobs running if there is more than 1 job, or more than the `threshold` config value, if it exists. If `threshold` is set to 0, then the module will also show when there are 0 jobs running.
 
-### Starship 中的大多数组件允许您为其设置显示样式。 显示样式可以通过一个字符串字段（一般是 `style`）来设置。 以下的例子给出了一些样式字符串并描述了它们的效果。 样式字符串的完整语法请查阅 [高级配置指南](../advanced-config/)。
+### 当前用户与登录用户不相同
 
 | 选项                 | 默认值                           | 描述                                                                                       |
 | ------------------ | ----------------------------- | ---------------------------------------------------------------------------------------- |
@@ -2563,7 +2799,7 @@ The module will be shown if any of the following conditions are met:
 - The current directory contains a `Manifest.toml` file
 - The current directory contains a file with the `.jl` extension
 
-### The `shlvl` module shows the current [`SHLVL`](https://tldp.org/LDP/abs/html/internalvariables.html#SHLVLREF) ('shell level') environment variable, if it is set to a number and meets or exceeds the specified threshold.
+### 如果未设置，它将回退到 STARSHIP_SHELL，然后回退到 Linux 上的 "sh" 命令，在 Windows 上则是 "cmd /C"。
 
 | 选项                  | 默认值                                  | 描述                                                                             |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
@@ -2602,7 +2838,7 @@ The `ocaml` module shows the currently installed version of [OCaml](https://ocam
 
 - The current directory contains a `.kt` or a `.kts` file
 
-### 总是显示 `username` 组件。
+### 许多组件都有  `detect_extensions`、`detect_files` 和  `detect_folders` 变量。 这些变量接受用于匹配或不匹配的字符串。 反向匹配指用于指定不匹配的字符串，以字符 '!' 开头。 目录中出现反向匹配的_任何_文件会导致组件不被匹配。
 
 | 选项                  | 默认值                                  | 描述                                                                                            |
 | ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -2655,7 +2891,7 @@ If the `$KUBECONFIG` env var is set the module will use that if not it will use 
 >
 > When the module is enabled it will always be active, unless any of `detect_env_vars`, `detect_extensions`, `detect_files` or `detect_folders` have been set in which case the module will only be active in directories that match those conditions or one of the environmental variables has been set.
 
-### 如果`pyenv_version_name`被设置为`true`, 本组件将会展示pyenv版本名。 否则则显示通过`python --version`获得的版本号
+### 在环境名之前显示的符号。
 
 > [!WARNING] The `context_aliases` and `user_aliases` options are deprecated. Use `contexts` and the corresponding `context_alias` and `user_alias` options instead.
 
@@ -2760,7 +2996,7 @@ context_alias = "gke-$cluster"
 
 `line_break` 组件将提示分隔为两行。
 
-### 当前用户与登录用户不相同
+### 第一个部分包含在 `[]` 中，内容是一个[格式字符串](#format-strings)， 你可以在当中添加文本、字段，甚至嵌套其他文本组。
 
 | 选项         | 默认值     | 描述                          |
 | ---------- | ------- | --------------------------- |
@@ -2782,7 +3018,7 @@ The `localip` module shows the IPv4 address of the primary network interface.
 > [!TIP] This module is disabled by default.
 > 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
-### 如果未设置，它将回退到 STARSHIP_SHELL，然后回退到 Linux 上的 "sh" 命令，在 Windows 上则是 "cmd /C"。
+### `display` 字段的子字段如下：
 
 | 选项         | 默认值                       | 描述                                                                     |
 | ---------- | ------------------------- | ---------------------------------------------------------------------- |
@@ -2820,7 +3056,7 @@ The `lua` module shows the currently installed version of [Lua](http://www.lua.o
 - The current directory contains a `lua` directory
 - The current directory contains a file with the `.lua` extension
 
-### 许多组件都有  `detect_extensions`、`detect_files` 和  `detect_folders` 变量。 这些变量接受用于匹配或不匹配的字符串。 反向匹配指用于指定不匹配的字符串，以字符 '!' 开头。 目录中出现反向匹配的_任何_文件会导致组件不被匹配。
+### 当前用户是 root/admin
 
 | 选项                  | 默认值                                  | 描述                                                                                         |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -2860,11 +3096,11 @@ The `maven` module indicates the presence of a Maven project in the current dire
 默认情况下，此组件将在满足以下任意条件时显示：
 
 - 当前目录包含 `pom.xml` 文件.
-- The current directory contains a `.mvn/wrapper/maven-wrapper.properties` file.
+- The current directory contains a `.mvn` directory.
 
 If you use an alternate POM syntax (for example `pom.hocon`), add its filename to `detect_files`.
 
-### 在环境名之前显示的符号。
+### 当前目录包含 `.terraform` 目录
 
 | 选项                  | 默认值                                  | 描述                                                                             |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
@@ -2897,15 +3133,15 @@ If you use an alternate POM syntax (for example `pom.hocon`), add its filename t
 > [!TIP] This module is disabled by default.
 > 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
-### 第一个部分包含在 `[]` 中，内容是一个[格式字符串](#format-strings)， 你可以在当中添加文本、字段，甚至嵌套其他文本组。
+### 触发此组件的文件名
 
-| 选项          | 默认值                                            | 描述                     |
-| ----------- | ---------------------------------------------- | ---------------------- |
-| `threshold` | `75`                                           | 隐藏内存使用情况，除非它超过这个百分比。   |
-| `format`    | `'via $symbol [${ram}( \| ${swap})]($style) '` | 组件格式化模板。               |
-| `符号`        | `'🐏'`                                         | 这个字段的内容会显示在当前内存使用情况之前。 |
-| `style`     | `'bold dimmed white'`                          | 此组件的样式。                |
-| `disabled`  | `true`                                         | 禁用 `memory_usage` 组件。  |
+| 选项          | 默认值                                       | 描述                     |
+| ----------- | ----------------------------------------- | ---------------------- |
+| `threshold` | `75`                                      | 隐藏内存使用情况，除非它超过这个百分比。   |
+| `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | 组件格式化模板。               |
+| `符号`        | `'🐏 '`                                   | 这个字段的内容会显示在当前内存使用情况之前。 |
+| `style`     | `'bold dimmed white'`                     | 此组件的样式。                |
+| `disabled`  | `true`                                    | 禁用 `memory_usage` 组件。  |
 
 ### 变量
 
@@ -2938,7 +3174,7 @@ The `meson` module shows the current Meson developer environment status.
 
 By default the Meson project name is displayed, if `$MESON_DEVENV` is set.
 
-### `display` 字段的子字段如下：
+### 触发此组件的文件名
 
 | 选项                  | 默认值                                | 描述                                                                                                                        |
 | ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -2978,7 +3214,7 @@ The `hg_branch` module shows the active branch and topic of the repo in your cur
 > [!TIP] This module is disabled by default.
 > 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
-### 当前用户是 root/admin
+### 触发此组件的文件名
 
 | 选项                  | 默认值                                       | 描述                                                    |
 | ------------------- | ----------------------------------------- | ----------------------------------------------------- |
@@ -3018,7 +3254,7 @@ The `hg_state` module will show in directories which are part of a mercurial rep
 > [!TIP] This module is disabled by default.
 > 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
-### 当前目录包含 `.terraform` 目录
+### 触发此组件的文件名
 
 | 选项           | 默认值                         | 描述                                                                            |
 | ------------ | --------------------------- | ----------------------------------------------------------------------------- |
@@ -3082,7 +3318,8 @@ The `mise` module shows the current mise health as reported by running `mise doc
 # ~/.config/starship.toml
 
 [mise]
-health = 'ready'
+disabled = false
+healthy_symbol = 'ready'
 ```
 
 ## Mojo
@@ -3126,12 +3363,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### 触发此组件的文件名
 
-| 选项         | 默认值                        | 描述                                                                                              |
-| ---------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `符号`       | `'✉️ '`                    | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`            | 此组件的样式。                                                                                         |
-| `format`   | `'[$symbol$name]($style)'` | 组件格式化模板。                                                                                        |
-| `disabled` | `false`                    | Disables the `nats` module.                                                     |
+| 选项         | 默认值                           | 描述                                                                                              |
+| ---------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `符号`       | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
+| `style`    | `'bold purple'`               | 此组件的样式。                                                                                         |
+| `format`   | `'[$symbol($name )]($style)'` | 组件格式化模板。                                                                                        |
+| `disabled` | `true`                        | Disables the `nats` module.                                                     |
 
 ### 变量
 
@@ -3234,7 +3471,7 @@ The `nix_shell` module shows the [nix-shell](https://nixos.org/guides/nix-pills/
 | 选项            | 默认值                                            | 描述                                                                                    |
 | ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `format`      | `'via [$symbol$state( \($name\))]($style) '` | 组件格式化模板。                                                                              |
-| `符号`          | `'❄️ '`                                        | A format string representing the symbol of nix-shell.                 |
+| `符号`          | `'❄️  '`                                       | A format string representing the symbol of nix-shell.                 |
 | `style`       | `'bold blue'`                                  | 此组件的样式。                                                                               |
 | `impure_msg`  | `'impure'`                                     | A format string shown when the shell is impure.                       |
 | `pure_msg`    | `'纯色'`                                         | A format string shown when the shell is pure.                         |
@@ -3283,17 +3520,17 @@ The `purescript` module shows the currently installed version of [PureScript](ht
 
 ### 触发此组件的文件名
 
-| 选项                  | 默认值                                           | 描述                                                                                                                                                    |
-| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`          | 组件格式化模板。                                                                                                                                              |
-| `version_format`    | `'v${raw}'`                                   | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`                                                                        |
-| `符号`                | `' '`                                        | A format string representing the symbol of Node.js.                                                                   |
-| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`    | 触发此组件的扩展名                                                                                                                                             |
-| `detect_files`      | `['package.json', '.node-version', '.nvmrc']` | 触发此组件的文件名                                                                                                                                             |
-| `detect_folders`    | `['node_modules']`                            | 触发此组件的文件夹                                                                                                                                             |
-| `style`             | `'bold green'`                                | 此组件的样式。                                                                                                                                               |
-| `disabled`          | `false`                                       | 禁用 `nodejs` 组件。                                                                                                                                       |
-| `not_capable_style` | `'bold red'`                                  | The style for the module when an engines property in package.json does not match the Node.js version. |
+| 选项                  | 默认值                                                                                                                                 | 描述                                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`                                                                                                | 组件格式化模板。                                                                                                                                              |
+| `version_format`    | `'v${raw}'`                                                                                                                         | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`                                                                        |
+| `符号`                | `' '`                                                                                                                              | A format string representing the symbol of Node.js.                                                                   |
+| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`                                                                                          | 触发此组件的扩展名                                                                                                                                             |
+| `detect_files`      | `['package.json', '.node-version', '.nvmrc', '!bunfig.toml', '!bun.lock', '!bun.lockb', '!deno.json', '!deno.jsonc', '!deno.lock']` | 触发此组件的文件名                                                                                                                                             |
+| `detect_folders`    | `['node_modules']`                                                                                                                  | 触发此组件的文件夹                                                                                                                                             |
+| `style`             | `'bold green'`                                                                                                                      | 此组件的样式。                                                                                                                                               |
+| `disabled`          | `false`                                                                                                                             | 禁用 `nodejs` 组件。                                                                                                                                       |
+| `not_capable_style` | `'bold red'`                                                                                                                        | The style for the module when an engines property in package.json does not match the Node.js version. |
 
 ### 变量
 
@@ -3447,7 +3684,7 @@ to fetch the current project in use.
 | 选项         | 默认值                                             | 描述                                                                             |
 | ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`   | `'on [$symbol$cloud(\($project\))]($style) '` | 组件格式化模板。                                                                       |
-| `符号`       | `'☁️ '`                                         | The symbol used before displaying the current OpenStack cloud. |
+| `符号`       | `'☁️  '`                                        | The symbol used before displaying the current OpenStack cloud. |
 | `style`    | `'bold yellow'`                                 | 此组件的样式。                                                                        |
 | `disabled` | `false`                                         | Disables the `openstack` module.                               |
 
@@ -3596,7 +3833,7 @@ Arch = "Arch is the best! "
 
 The `package` module is shown when the current directory is the repository for a
 package, and shows its current version. The module currently supports `npm`, `nimble`, `cargo`,
-`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml` and `dart` packages.
+`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml`, `dart` and `zig` packages.
 
 - [**npm**](https://docs.npmjs.com/cli/commands/npm) – `npm` 包版本提取自当前目录中的 `package.json` 文件
 - [**JSR**](https://jsr.io/) – The `jsr` package version is extracted from the `jsr.json`/`jsr.jsonc` or `deno.json`/`deno.jsonc` present in the current directory
@@ -3605,7 +3842,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
 - [**Poetry**](https://python-poetry.org/) – The `poetry` package version is extracted from the `pyproject.toml` present in the current directory
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory
 - [**Composer**](https://getcomposer.org/) – The `composer` package version is extracted from the `composer.json` present in the current directory
-- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` present in the current directory
+- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` or `build.gradle.kts` present in the current directory
 - [**Julia**](https://docs.julialang.org/en/v1/stdlib/Pkg/) - The package version is extracted from the `Project.toml` present in the current directory
 - [**Mix**](https://hexdocs.pm/mix/) - The `mix` package version is extracted from the `mix.exs` present in the current directory
 - [**Helm**](https://helm.sh/docs/helm/helm_package/) - The `helm` chart version is extracted from the `Chart.yaml` present in the current directory
@@ -3617,6 +3854,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
 - [**SBT**](https://scala-sbt.org) - The `sbt` package version is extracted from the `build.sbt` present in the current directory
 - [**Daml**](https://www.digitalasset.com/developers) - The `daml` package version is extracted from the `daml.yaml` present in the current directory
 - [**Dart**](https://pub.dev/) - The `dart` package version is extracted from the `pubspec.yaml` present in the current directory
+- [**Zig**](https://ziglang.org) - The `zig` package version is extracted from the `build.zig.zon` present in the current directory
 
 > ⚠️ 此组件显示的是源代码在当前目录中的软件包的版本，而不是包管理器的版本。
 
@@ -3715,13 +3953,13 @@ The `vagrant` module shows the currently installed version of [Vagrant](https://
 
 ### 变量
 
-| 触发此组件的扩展名 | 示例       | 描述                                   |
-| --------- | -------- | ------------------------------------ |
-| version   | `v7.3.8` | The version of `php`                 |
-| symbol    |          | Mirrors the value of option `symbol` |
-| style\*   |          | Mirrors the value of option `style`  |
+| 字段      | 示例       | 描述                                   |
+| ------- | -------- | ------------------------------------ |
+| version | `v7.3.8` | The version of `php`                 |
+| symbol  |          | Mirrors the value of option `symbol` |
+| style\* |          | Mirrors the value of option `style`  |
 
-\*: 此变量只能作为样式字符串的一部分使用
+配置项
 
 ### 示例
 
@@ -3758,20 +3996,20 @@ The `pixi` module shows the installed [pixi](https://pixi.sh) version as well as
 
 ### 触发此组件的文件名
 
-| 选项                         | 默认值                                                       | 描述                                                                                                |
-| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `format`                   | `'via [$symbol($version )(\($environment\) )]($style)'` | 组件格式化模板。                                                                                          |
-| `version_format`           | `'v${raw}'`                                               | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`.   |
-| `符号`                       | `'🧚 '`                                                   | 在环境名之前显示的符号。                                                                                      |
-| `style`                    | `'yellow bold'`                                           | 此组件的样式。                                                                                           |
-| `show_default_environment` | `true`                                                    | Whether to indicate that the `default` environment of your project is activated.  |
-| `pixi_binary`              | `['pixi']`                                                | Configures the pixi binary that Starship should execute when getting the version. |
-| `detect_extensions`        | `[]`                                                      | 触发此组件的扩展名                                                                                         |
-| `detect_files`             | `['pixi.toml']`                                           | 触发此组件的文件名                                                                                         |
-| `detect_folders`           | `[]`                                                      | 触发此组件的文件夹                                                                                         |
-| `disabled`                 | `false`                                                   | Disables the `pixi` module.                                                       |
+| Parameters similar to `-NoProfile` in PowerShell are recommended for other shells as well to avoid extra loading time of a custom profile on every starship invocation. | 触发此组件的文件名                                                 | If you set a custom command, make sure that the default Shell used by starship will properly execute the command with a graceful exit (via the `shell` option). |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`                                                                                                                                                                                | `'via [$symbol($version )(\($environment\) )]($style)'` | 组件格式化模板。                                                                                                                                                                                           |
+| `version_format`                                                                                                                                                                        | `'v${raw}'`                                               | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`.                                                                                                    |
+| `符号`                                                                                                                                                                                    | `'🧚 '`                                                   | 在环境名之前显示的符号。                                                                                                                                                                                       |
+| `style`                                                                                                                                                                                 | `'yellow bold'`                                           | 此组件的样式。                                                                                                                                                                                            |
+| `show_default_environment`                                                                                                                                                              | `true`                                                    | Whether to indicate that the `default` environment of your project is activated.                                                                                                   |
+| `pixi_binary`                                                                                                                                                                           | `['pixi']`                                                | Configures the pixi binary that Starship should execute when getting the version.                                                                                                  |
+| `detect_extensions`                                                                                                                                                                     | `[]`                                                      | 触发此组件的扩展名                                                                                                                                                                                          |
+| `detect_files`                                                                                                                                                                          | `['pixi.toml', 'pixi.lock']`                              | 触发此组件的文件名                                                                                                                                                                                          |
+| `detect_folders`                                                                                                                                                                        | `[]`                                                      | 触发此组件的文件夹                                                                                                                                                                                          |
+| `disabled`                                                                                                                                                                              | `false`                                                   | Disables the `pixi` module.                                                                                                                                                        |
 
-### 变量
+### 触发此组件的扩展名
 
 | 触发此组件的扩展名                         | 示例           | 描述                                   |
 | --------------------------------- | ------------ | ------------------------------------ |
@@ -3781,7 +4019,7 @@ The `pixi` module shows the installed [pixi](https://pixi.sh) version as well as
 | symbol                            |              | Mirrors the value of option `symbol` |
 | style                             |              | Mirrors the value of option `style`  |
 
-### 示例
+### [!TIP] Multiple custom modules can be defined by using a `.`.
 
 ```toml
 # ~/.config/starship.toml
@@ -3804,30 +4042,30 @@ The `pulumi` module shows the current username, selected [Pulumi Stack](https://
 
 ### 触发此组件的文件名
 
-| 选项               | 默认值                                          | 描述                                                                             |
-| ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------ |
-| `format`         | `'via [$symbol($username@)$stack]($style) '` | The format string for the module.                              |
-| `version_format` | `'v${raw}'`                                  | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`             | `' '`                                       | A format string shown before the Pulumi stack.                 |
-| `style`          | `'bold 5'`                                   | 此组件的样式。                                                                        |
-| `search_upwards` | `true`                                       | Enable discovery of pulumi config files in parent directories. |
-| `disabled`       | `false`                                      | Disables the `pulumi` module.                                  |
+| **字段（Variable）**：组件中显示信息的部分。 例如，“nodejs”组件里的“version”字段包含了现有 Node.js 的版本。 | 触发此组件的文件名                                    | 非 root 用户使用的样式。                                                                |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------ |
+| `format`                                                                                  | `'via [$symbol($username@)$stack]($style) '` | The format string for the module.                              |
+| `version_format`                                                                          | `'v${raw}'`                                  | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `符号`                                                                                      | `' '`                                       | A format string shown before the Pulumi stack.                 |
+| `style`                                                                                   | `'bold 5'`                                   | 此组件的样式。                                                                        |
+| `search_upwards`                                                                          | `true`                                       | Enable discovery of pulumi config files in parent directories. |
+| `disabled`                                                                                | `false`                                      | Disables the `pulumi` module.                                  |
 
-### 变量
+### 触发此组件的扩展名
 
-| 触发此组件的扩展名 | 示例         | 描述                                   |
-| --------- | ---------- | ------------------------------------ |
-| version   | `v0.12.24` | The version of `pulumi`              |
-| stack     | `dev`      | The current Pulumi stack             |
-| 用户名       | `alice`    | The current Pulumi username          |
-| symbol    |            | Mirrors the value of option `symbol` |
-| style\*   |            | Mirrors the value of option `style`  |
+| 以下是关于提示符的配置项。 | 如果 `shell` 未设置或仅包含一个元素，并且 Starship 检测到正在使用 PowerShell，则会自动添加 `-NoProfile -Command -` 参数。 如果 `shell` 未设置或仅包含一个元素，并且 Starship 检测到正在使用 Cmd，则会自动添加 `/C` 参数，并且将 `stdin` 设置为 `false`。 如果 `shell` 未设置或仅包含一个元素，并且 Starship 检测到正在使用 Cmd，则会自动添加 `-C` 参数，并且将 `stdin` 设置为 `false`。 可以通过将参数显式传递给 shell 来避免这种行为，例如： | 描述                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| version       | `v0.12.24`                                                                                                                                                                                                                                                                                            | The version of `pulumi`              |
+| stack         | `dev`                                                                                                                                                                                                                                                                                                 | The current Pulumi stack             |
+| 用户名           | `alice`                                                                                                                                                                                                                                                                                               | The current Pulumi username          |
+| symbol        |                                                                                                                                                                                                                                                                                                       | Mirrors the value of option `symbol` |
+| style\*       |                                                                                                                                                                                                                                                                                                       | Mirrors the value of option `style`  |
 
-\*: 此变量只能作为样式字符串的一部分使用
+配置项
 
-### 示例
+### 如果没有提供`format`字段或者它的值是空的，将会使用默认的`format`配置来指定提示符的格式。 默认配置如下：
 
-#### With Pulumi Version
+#### With Pulumi Version {#with-pulumi-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -3857,28 +4095,28 @@ The `vlang` module shows you your currently installed version of [V](https://vla
 
 ### 触发此组件的文件名
 
-| 选项                  | 默认值                                           | 描述                                                                             |
+| 触发此组件的文件名           | 触发此组件的文件名                                     | 默认情况下只会更改颜色。 如果您也想更换字符，请查看 [此示例](#with-custom-error-shape)。                    |
 | ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version )]($style)'`          | 组件格式化模板。                                                                       |
+| `format`            | `'via [$symbol($version )]($style)'`          | Username 用户名                                                                   |
 | `version_format`    | `'v${raw}'`                                   | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `符号`                | `'<=> '`                                      | The symbol used before displaying the version of PureScript.   |
 | `detect_extensions` | `['purs']`                                    | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `['spago.dhall', 'spago.yaml', 'spago.lock']` | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                          | 触发此组件的文件夹                                                                      |
-| `style`             | `'bold white'`                                | 此组件的样式。                                                                        |
+| `style`             | `'bold white'`                                | 时间                                                                             |
 | `disabled`          | `false`                                       | Disables the `purescript` module.                              |
 
-### 变量
+### 例如，对于 `~/Dev/Nix/nixpkgs/pkgs`，其中 `nixpkgs` 是 git 仓库根目录，fish 风格相关选项设置为 `1`。 您将会看到 `~/D/N/nixpkgs/pkgs`，而在设置 fish 风格之前，当前路径将显示成 `nixpkgs/pkgs`。
 
-| 触发此组件的扩展名 | 示例       | 描述                                   |
-| --------- | -------- | ------------------------------------ |
-| version   | `0.13.5` | The version of `purescript`          |
-| symbol    |          | Mirrors the value of option `symbol` |
-| style\*   |          | Mirrors the value of option `style`  |
+| 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
+| --------- | --------------------------------------------- | ------------------------------------ |
+| version   | `0.13.5`                                      | The version of `purescript`          |
+| symbol    |                                               | Mirrors the value of option `symbol` |
+| style\*   |                                               | Mirrors the value of option `style`  |
 
-\*: 此变量只能作为样式字符串的一部分使用
+配置项
 
-### 示例
+### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
 
 ```toml
 # ~/.config/starship.toml
@@ -3905,24 +4143,25 @@ name. Otherwise, it will display the version number from `python --version`.
 - 当前目录包含一个 `tox.ini` 文件
 - 当前目录包含一个使用 `.py` 扩展名的文件.
 - The current directory contains a file with the `.ipynb` extension.
-- 当前处于一个活跃的 python 虚拟环境中
+- The `VIRTUAL_ENV` environment variable is set
 
 ### 触发此组件的文件名
 
-| 选项                   | 默认值                                                                                                          | 描述                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `format`             | `'via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)'`                                  | 组件格式化模板。                                                                                              |
-| `version_format`     | `'v${raw}'`                                                                                                  | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`                        |
-| `符号`                 | `'🐍 '`                                                                                                      | 用于表示Python的格式化字符串。                                                                                    |
-| `style`              | `'yellow bold'`                                                                                              | 此组件的样式。                                                                                               |
-| `pyenv_version_name` | `false`                                                                                                      | 使用 pyenv 获取 Python 版本                                                                                 |
-| `pyenv_prefix`       | `'pyenv'`                                                                                                    | Prefix before pyenv version display, only used if pyenv is used                                       |
-| `python_binary`      | `['python', 'python3', 'python2']`                                                                           | Configures the python binaries that Starship should execute when getting the version. |
-| `detect_extensions`  | `['py', 'ipynb']`                                                                                            | Which extensions should trigger this module                                                           |
-| `detect_files`       | `['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', 'requirements.txt', 'setup.py', 'tox.ini']` | Which filenames should trigger this module                                                            |
-| `detect_folders`     | `[]`                                                                                                         | Which folders should trigger this module                                                              |
-| `generic_venv_names` | `[]`                                                                                                         | Which venv names should be replaced with the parent directory name.                   |
-| `disabled`           | `false`                                                                                                      | 禁用 `python` 组件。                                                                                       |
+| 触发此组件的文件名            | 触发此组件的文件名                                                                                                    | 禁用 `ruby` 组件。                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`             | `'via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)'`                                  | 当前时间                                                                                                                                                                                                          |
+| `version_format`     | `'v${raw}'`                                                                                                  | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`                                                                                                                                |
+| `符号`                 | `'🐍 '`                                                                                                      | 用于表示Python的格式化字符串。                                                                                                                                                                                            |
+| `style`              | `'yellow bold'`                                                                                              | [!WARNING] If `unsafe_no_escape` is enabled or prior to starship v1.20 command output is printed unescaped to the prompt. |
+| `pyenv_version_name` | `false`                                                                                                      | 使用 pyenv 获取 Python 版本                                                                                                                                                                                         |
+| `pyenv_prefix`       | `'pyenv '`                                                                                                   | Prefix before pyenv version display, only used if pyenv is used                                                                                                                                               |
+| `python_binary`      | `['python', 'python3', 'python2']`                                                                           | Configures the python binaries that Starship should execute when getting the version.                                                                                                         |
+| `detect_extensions`  | `['py', 'ipynb']`                                                                                            | Which extensions should trigger this module                                                                                                                                                                   |
+| `detect_files`       | `['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', 'requirements.txt', 'setup.py', 'tox.ini']` | Which filenames should trigger this module                                                                                                                                                                    |
+| `detect_folders`     | `[]`                                                                                                         | Which folders should trigger this module                                                                                                                                                                      |
+| `detect_env_vars`    | `['VIRTUAL_ENV']`                                                                                            | Which environment variable(s) should trigger this module                                                                                                                                   |
+| `generic_venv_names` | `[]`                                                                                                         | Which venv names should be replaced with the parent directory name.                                                                                                                           |
+| `disabled`           | `false`                                                                                                      | 禁用 `python` 组件。                                                                                                                                                                                               |
 
 > [!TIP] The `python_binary` variable accepts either a string or a list of strings.
 >
@@ -3936,17 +4175,17 @@ name. Otherwise, it will display the version number from `python --version`.
 >
 > The default values and order for `python_binary` was chosen to first identify the Python version in a virtualenv/conda environments (which currently still add a `python`, no matter if it points to `python3` or `python2`). This has the side effect that if you still have a system Python 2 installed, it may be picked up before any Python 3 (at least on Linux Distros that always symlink `/usr/bin/python` to Python 2). If you do not work with Python 2 anymore but cannot remove the system Python 2, changing this to `'python3'` will hide any Python version 2, see example below.
 
-### 变量
+### 触发此组件的文件名
 
-| 触发此组件的扩展名                         | 示例              | 描述                                                                          |
-| --------------------------------- | --------------- | --------------------------------------------------------------------------- |
-| version                           | `'v3.8.1'`      | `python`版本                                                                  |
-| symbol                            | `'🐍 '`         | Mirrors the value of option `symbol`                                        |
-| style                             | `'yellow bold'` | Mirrors the value of option `style`                                         |
-| pyenv_prefix | `'pyenv '`      | Mirrors the value of option `pyenv_prefix`                                  |
-| virtualenv                        | `'venv'`        | The current `virtualenv` name or the parent if matches `generic_venv_names` |
+| 触发此组件的文件名                         | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                                                          |
+| --------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------- |
+| version                           | `'v3.8.1'`                                    | `python`版本                                                                  |
+| symbol                            | `'🐍 '`                                       | Mirrors the value of option `symbol`                                        |
+| style                             | `'yellow bold'`                               | Mirrors the value of option `style`                                         |
+| pyenv_prefix | `'pyenv '`                                    | Mirrors the value of option `pyenv_prefix`                                  |
+| virtualenv                        | `'venv'`                                      | The current `virtualenv` name or the parent if matches `generic_venv_names` |
 
-### 示例
+### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
 
 ```toml
 # ~/.config/starship.toml
@@ -3999,24 +4238,24 @@ The `quarto` module shows the current installed version of Quarto used in a proj
 
 ### 触发此组件的文件名
 
-| Parameters similar to `-NoProfile` in PowerShell are recommended for other shells as well to avoid extra loading time of a custom profile on every starship invocation. | 触发此组件的文件名                            | 描述                                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `format`                                                                                                                                                                                | `'via [$symbol($version )]($style)'` | Username 用户名                                                                   |
-| `version_format`                                                                                                                                                                        | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`                                                                                                                                                                                    | `'⨁ '`                               | A format string representing the symbol of Quarto                              |
-| `style`                                                                                                                                                                                 | `'bold #75AADB'`                     | 时间                                                                             |
-| `detect_extensions`                                                                                                                                                                     | `['.qmd']`                           | 触发此组件的扩展名                                                                      |
-| `detect_files`                                                                                                                                                                          | `['_quarto.yml']`                    | 触发此组件的文件名                                                                      |
-| `detect_folders`                                                                                                                                                                        | `[]`                                 | 触发此组件的文件夹                                                                      |
-| `disabled`                                                                                                                                                                              | `false`                              | Disables the `quarto` module.                                  |
+| 触发此组件的文件名           | 触发此组件的文件名                            | 版本格式。 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                 |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
+| `format`            | `'via [$symbol($version )]($style)'` | 选项                                                                             |
+| `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `符号`                | `'⨁ '`                               | A format string representing the symbol of Quarto                              |
+| `style`             | `'bold #75AADB'`                     | 选项                                                                             |
+| `detect_extensions` | `['qmd']`                            | 触发此组件的扩展名                                                                      |
+| `detect_files`      | `['_quarto.yml']`                    | 触发此组件的文件名                                                                      |
+| `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
+| `disabled`          | `false`                              | Disables the `quarto` module.                                  |
 
-### 触发此组件的扩展名
+### 触发此组件的文件名
 
-| 触发此组件的扩展名 | [!TIP] Multiple custom modules can be defined by using a `.`. | If you set a custom command, make sure that the default Shell used by starship will properly execute the command with a graceful exit (via the `shell` option). |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| version   | `1.4.549`                                                                                                                         | The version of `quarto`                                                                                                                                                                            |
-| symbol    |                                                                                                                                   | Mirrors the value of option `symbol`                                                                                                                                                               |
-| style\*   |                                                                                                                                   | Mirrors the value of option `style`                                                                                                                                                                |
+| 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
+| --------- | --------------------------------------------- | ------------------------------------ |
+| version   | `1.4.549`                                     | The version of `quarto`              |
+| symbol    |                                               | Mirrors the value of option `symbol` |
+| style\*   |                                               | Mirrors the value of option `style`  |
 
 配置项
 
@@ -4034,26 +4273,26 @@ By default the `ruby` module shows the currently installed version of [Ruby](htt
 
 ### 触发此组件的文件名
 
-| **字段（Variable）**：组件中显示信息的部分。 例如，“nodejs”组件里的“version”字段包含了现有 Node.js 的版本。 | 触发此组件的文件名                            | 描述                                                                                                                                                                                                            |
-| ----------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`                                                                                  | `'via [$symbol($version )]($style)'` | 当前时间                                                                                                                                                                                                          |
-| `version_format`                                                                          | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`                                                                                                                                |
-| `符号`                                                                                      | `'📐'`                               | A format string representing the symbol of R.                                                                                                                                                 |
-| `style`                                                                                   | `'blue bold'`                        | [!WARNING] If `unsafe_no_escape` is enabled or prior to starship v1.20 command output is printed unescaped to the prompt. |
-| `detect_extensions`                                                                       | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Which extensions should trigger this module                                                                                                                                                                   |
-| `detect_files`                                                                            | `['.Rprofile']`                      | Which filenames should trigger this module                                                                                                                                                                    |
-| `detect_folders`                                                                          | `['.Rproj.user']`                    | Which folders should trigger this module                                                                                                                                                                      |
-| `disabled`                                                                                | `false`                              | Disables the `r` module.                                                                                                                                                                      |
+| 触发此组件的文件名           | 触发此组件的文件名                            | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
+| `format`            | `'via [$symbol($version )]($style)'` | 选项                                                                             |
+| `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `符号`                | `'📐'`                               | A format string representing the symbol of R.                  |
+| `style`             | `'blue bold'`                        | 选项                                                                             |
+| `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Which extensions should trigger this module                                    |
+| `detect_files`      | `['.Rprofile']`                      | Which filenames should trigger this module                                     |
+| `detect_folders`    | `['.Rproj.user']`                    | Which folders should trigger this module                                       |
+| `disabled`          | `false`                              | Disables the `r` module.                                       |
 
-### 触发此组件的扩展名
+### 触发此组件的文件名
 
-| 触发此组件的扩展名 | 如果 `shell` 未设置或仅包含一个元素，并且 Starship 检测到正在使用 PowerShell，则会自动添加 `-NoProfile -Command -` 参数。 如果 `shell` 未设置或仅包含一个元素，并且 Starship 检测到正在使用 Cmd，则会自动添加 `/C` 参数，并且将 `stdin` 设置为 `false`。 如果 `shell` 未设置或仅包含一个元素，并且 Starship 检测到正在使用 Cmd，则会自动添加 `-C` 参数，并且将 `stdin` 设置为 `false`。 可以通过将参数显式传递给 shell 来避免这种行为，例如： | 非 root 用户使用的样式。                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| version   | `v4.0.5`                                                                                                                                                                                                                                                                                              | The version of `R`                   |
-| symbol    |                                                                                                                                                                                                                                                                                                       | Mirrors the value of option `symbol` |
-| style     | `'blue bold'`                                                                                                                                                                                                                                                                                         | Mirrors the value of option `style`  |
+| 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
+| --------- | --------------------------------------------- | ------------------------------------ |
+| version   | `v4.0.5`                                      | The version of `R`                   |
+| symbol    |                                               | Mirrors the value of option `symbol` |
+| style     | `'blue bold'`                                 | Mirrors the value of option `style`  |
 
-### 如果没有提供`format`字段或者它的值是空的，将会使用默认的`format`配置来指定提示符的格式。 默认配置如下：
+### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
 
 ```toml
 # ~/.config/starship.toml
@@ -4072,10 +4311,10 @@ By default the `zig` module shows the currently installed version of [Zig](https
 
 ### 触发此组件的文件名
 
-| 触发此组件的文件名           | 触发此组件的文件名                                        | 描述                                                                             |
+| 触发此组件的文件名           | 触发此组件的文件名                                        | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
 | ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version-$vm_version )]($style)'` | The format string for the module.                              |
-| `version_format`    | `'v${raw}'`                                      | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `version_format`    | `'${raw}'`                                       | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `符号`                | `'🦋 '`                                          | The symbol used before displaying the version of Raku                          |
 | `detect_extensions` | `['p6', 'pm6', 'pod6', 'raku', 'rakumod']`       | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `['META6.json']`                                 | 触发此组件的文件名                                                                      |
@@ -4083,14 +4322,14 @@ By default the `zig` module shows the currently installed version of [Zig](https
 | `style`             | `'bold 149'`                                     | 选项                                                                             |
 | `disabled`          | `false`                                          | Disables the `raku` module.                                    |
 
-### 例如，对于 `~/Dev/Nix/nixpkgs/pkgs`，其中 `nixpkgs` 是 git 仓库根目录，fish 风格相关选项设置为 `1`。 您将会看到 `~/D/N/nixpkgs/pkgs`，而在设置 fish 风格之前，当前路径将显示成 `nixpkgs/pkgs`。
+### 触发此组件的文件名
 
-| 以下是关于提示符的配置项。                   | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 默认情况下只会更改颜色。 如果您也想更换字符，请查看 [此示例](#with-custom-error-shape)。 |
-| ------------------------------- | --------------------------------------------- | ----------------------------------------------------------- |
-| version                         | `v6.d`                                        | The version of `raku`                                       |
-| vm_version | `moar`                                        | The version of VM `raku` is built on                        |
-| symbol                          |                                               | Mirrors the value of option `symbol`                        |
-| style\*                         |                                               | Mirrors the value of option `style`                         |
+| 触发此组件的文件名                       | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
+| ------------------------------- | --------------------------------------------- | ------------------------------------ |
+| version                         | `v6.d`                                        | The version of `raku`                |
+| vm_version | `moar`                                        | The version of VM `raku` is built on |
+| symbol                          |                                               | Mirrors the value of option `symbol` |
+| style\*                         |                                               | Mirrors the value of option `style`  |
 
 ### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
 
@@ -4110,12 +4349,12 @@ By default the `red` module shows the currently installed version of [Red](https
 
 ### 触发此组件的文件名
 
-| 触发此组件的文件名           | 触发此组件的文件名                            | 描述                                                                             |
+| 触发此组件的文件名           | 默认值                                  | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'` | 选项                                                                             |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `符号`                | `'🔺 '`                              | A format string representing the symbol of Red.                |
-| `detect_extensions` | `['red']`                            | 触发此组件的扩展名                                                                      |
+| `detect_extensions` | `['red', 'reds']`                    | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `[]`                                 | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
 | `style`             | `'red bold'`                         | 选项                                                                             |
@@ -4123,7 +4362,7 @@ By default the `red` module shows the currently installed version of [Red](https
 
 ### 触发此组件的文件名
 
-| 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 禁用 `ruby` 组件。                        |
+| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
 | --------- | --------------------------------------------- | ------------------------------------ |
 | version   | `v2.5.1`                                      | The version of `red`                 |
 | symbol    |                                               | Mirrors the value of option `symbol` |
@@ -4152,23 +4391,23 @@ By default the `rust` module shows the currently installed version of [Rust](htt
 
 Starship gets the current Ruby version by running `ruby -v`.
 
-### 触发此组件的文件名
+### 字段 `show_always` 被设置为 true
 
-| 触发此组件的文件名           | 触发此组件的文件名                            | 描述                                                                             |
-| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version )]($style)'` | 选项                                                                             |
-| `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`                | `'💎 '`                              | A format string representing the symbol of Ruby.               |
-| `detect_extensions` | `['rb']`                             | 触发此组件的扩展名                                                                      |
-| `detect_files`      | `['Gemfile', '.ruby-version']`       | 触发此组件的文件名                                                                      |
-| `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
-| `detect_variables`  | `['RUBY_VERSION', 'RBENV_VERSION']`  | Which environment variables should trigger this module.        |
-| `style`             | `'bold red'`                         | 选项                                                                             |
-| `disabled`          | `false`                              | 见下文解释                                                                          |
+| Format strings can also contain shell specific prompt sequences, e.g. [Bash](https://www.gnu.org/software/bash/manual/html_node/Controlling-the-Prompt.html), [Zsh](https://zsh.sourceforge.io/Doc/Release/Prompt-Expansion.html). | 触发此组件的文件名                            | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
+| `format`                                                                                                                                                                                                                                                                           | `'via [$symbol($version )]($style)'` | 选项                                                                             |
+| `version_format`                                                                                                                                                                                                                                                                   | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `符号`                                                                                                                                                                                                                                                                               | `'💎 '`                              | A format string representing the symbol of Ruby.               |
+| `detect_extensions`                                                                                                                                                                                                                                                                | `['rb']`                             | 触发此组件的扩展名                                                                      |
+| `detect_files`                                                                                                                                                                                                                                                                     | `['Gemfile', '.ruby-version']`       | 触发此组件的文件名                                                                      |
+| `detect_folders`                                                                                                                                                                                                                                                                   | `[]`                                 | 触发此组件的文件夹                                                                      |
+| `detect_variables`                                                                                                                                                                                                                                                                 | `['RUBY_VERSION', 'RBENV_VERSION']`  | Which environment variables should trigger this module.        |
+| `style`                                                                                                                                                                                                                                                                            | `'bold red'`                         | 选项                                                                             |
+| `disabled`                                                                                                                                                                                                                                                                         | `false`                              | 见下文解释                                                                          |
 
-### 触发此组件的文件名
+### 触发此组件的文件夹
 
-| 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式。 可用的字段有 `raw`, `major`, `minor` 和 `patch`              |
+| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                                          |
 | --------- | --------------------------------------------- | ----------------------------------------------------------- |
 | version   | `v2.5.1`                                      | The version of `ruby`                                       |
 | symbol    |                                               | Mirrors the value of option `symbol`                        |
@@ -4194,9 +4433,9 @@ By default the `swift` module shows the currently installed version of [Swift](h
 - 描述
 - 配置项
 
-### 触发此组件的文件名
+### 组件格式化模板。
 
-| 触发此组件的文件名           | 触发此组件的文件名                            | 描述                                                                             |
+| 组件格式化模板。            | 触发此组件的文件夹                            | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'` | 选项                                                                             |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4207,15 +4446,15 @@ By default the `swift` module shows the currently installed version of [Swift](h
 | `style`             | `'bold red'`                         | 选项                                                                             |
 | `disabled`          | `false`                              | 示例                                                                             |
 
-### 触发此组件的文件名
+### 触发此组件的文件夹
 
-| 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| version   | `v1.43.0-nightly`                             | The version of `rustc`                        |
-| numver    | `1.51.0`                                      | The numeric component of the `rustc` version  |
-| toolchain | `beta`                                        | The toolchain version                         |
-| symbol    |                                               | Mirrors the value of option `symbol`          |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                           |
+| --------- | --------------------------------------------- | -------------------------------------------- |
+| version   | `v1.43.0-nightly`                             | The version of `rustc`                       |
+| numver    | `1.51.0`                                      | The numeric component of the `rustc` version |
+| toolchain | `beta`                                        | The toolchain version                        |
+| symbol    |                                               | Mirrors the value of option `symbol`         |
+| style\*   |                                               | Mirrors the value of option `style`          |
 
 配置项
 
@@ -4237,9 +4476,9 @@ The `scala` module shows the currently installed version of [Scala](https://www.
 - The current directory contains a file with the `.scala` or `.sbt` extension
 - The current directory contains a directory named `.metals`
 
-### 触发此组件的文件名
+### 组件格式化模板。
 
-| 触发此组件的文件名           | 触发此组件的文件名                                | 描述                                                                             |
+| 组件格式化模板。            | 触发此组件的文件夹                                | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
 | ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`            | `'via [${symbol}(${version} )]($style)'` | 选项                                                                             |
 | `version_format`    | `'v${raw}'`                              | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4247,16 +4486,16 @@ The `scala` module shows the currently installed version of [Scala](https://www.
 | `detect_files`      | `['.scalaenv', '.sbtenv', 'build.sbt']`  | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `['.metals']`                            | 触发此组件的文件夹                                                                      |
 | `符号`                | `'🆂 '`                                  | A format string representing the symbol of Scala.              |
-| `style`             | `'red dimmed'`                           | 选项                                                                             |
+| `style`             | `'red bold'`                             | 选项                                                                             |
 | `disabled`          | `false`                                  | Disables the `scala` module.                                   |
 
-### 触发此组件的文件名
+### 触发此组件的文件夹
 
-| 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| version   | `2.13.5`                                      | The version of `scala`                        |
-| symbol    |                                               | Mirrors the value of option `symbol`          |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
+| --------- | --------------------------------------------- | ------------------------------------ |
+| version   | `2.13.5`                                      | The version of `scala`               |
+| symbol    |                                               | Mirrors the value of option `symbol` |
+| style\*   |                                               | Mirrors the value of option `style`  |
 
 配置项
 
@@ -4269,6 +4508,79 @@ The `scala` module shows the currently installed version of [Scala](https://www.
 symbol = '🌟 '
 ```
 
+## Scaleway
+
+The `scaleway` module shows the current Scaleway configuration: active profile,
+organization, project, [zone](https://www.scaleway.com/en/docs/console/account/reference-content/regions-and-zones/), region and API URL.
+It follows the [scaleway SDK](https://github.com/scaleway/scaleway-sdk-go) config file resolution
+(`$SCW_CONFIG_PATH` then `$XDG_CONFIG_HOME/scw/config.{yaml,yml}`, then `$HOME/.config/scw/config.{yaml,yml}`),
+merging the active profile's settings over the root ones.
+
+The module will display when a Scaleway configuration is set (any of the
+following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
+`access_key`/`secret_key` in the config file), unless `force_display` is set to
+`true`:
+
+- `SCW_DEFAULT_ORGANIZATION_ID` environment variable
+- `SCW_DEFAULT_PROJECT_ID` environment variable
+- `SCW_DEFAULT_REGION` environment variable
+- `SCW_DEFAULT_ZONE` environment variable
+- `SCW_PROFILE` environment variable
+- `SCW_API_URL` environment variable
+- or a Scaleway config file containing any of these settings
+
+### 组件格式化模板。
+
+| 组件格式化模板。               | 触发此组件的文件夹                                         | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                               |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"` | 选项                                                                          |
+| `符号`                   | `'☁️  '`                                          | The symbol used before displaying the Scaleway information. |
+| `style`                | `'purple'`                                        | 选项                                                                          |
+| `organization_aliases` |                                                   | Table of aliases for organization IDs.                      |
+| `project_aliases`      |                                                   | Table of aliases for project IDs.                           |
+| `region_aliases`       |                                                   | Table of aliases for regions.                               |
+| `zone_aliases`         |                                                   | Table of aliases for zones.                                 |
+| `api_url_aliases`      |                                                   | Table of aliases for API URLs.                              |
+| `force_display`        | `false`                                           | If `true` displays info even if no credentials are set.     |
+| `disabled`             | `true`                                            | Disables the `scaleway` module.                             |
+
+### 触发此组件的文件夹
+
+| 触发此组件的文件夹                    | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                           |
+| ---------------------------- | --------------------------------------------- | -------------------------------------------- |
+| profile                      | `production`                                  | The active Scaleway profile                  |
+| organization                 | `11111111-1111-1111-...`                      | The organization ID, or its alias if defined |
+| project                      | `11111111-1111-1111-...`                      | The project ID, or its alias if defined      |
+| zone                         | `fr-par-1`                                    | The default zone, or its alias if defined    |
+| region                       | `fr-par`                                      | The default region, or its alias if defined  |
+| api_url | `https://api.scaleway.com`                    | The API URL, or its alias if defined         |
+| symbol                       |                                               | Mirrors the value of option `symbol`         |
+| style\*                      |                                               | Mirrors the value of option `style`          |
+
+配置项
+
+### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
+
+```toml
+# ~/.config/starship.toml
+
+[scaleway]
+format = 'on [$symbol($profile )($project )(\[$zone\] )]($style) '
+style = 'violet bold'
+symbol = '☁️ '
+
+[scaleway.project_aliases]
+'11111111-1111-1111-1111-111111111111' = 'my-project'
+
+[scaleway.region_aliases]
+'fr-par' = '🇫🇷'
+'nl-ams' = '🇳🇱'
+
+[scaleway.zone_aliases]
+'fr-par-1' = '🗼'
+'nl-ams-1' = '🌷'
+```
+
 ## Shell
 
 The `shell` module shows an indicator for currently used shell.
@@ -4276,9 +4588,9 @@ The `shell` module shows an indicator for currently used shell.
 > [!TIP] This module is disabled by default.
 > 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
-### 触发此组件的文件名
+### 组件格式化模板。
 
-| 触发此组件的文件名              | 默认值                       | 描述                                                                                                                                     |
+| 组件格式化模板。               | 触发此组件的文件夹                 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                                                                          |
 | ---------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `bash_indicator`       | `'bsh'`                   | A format string used to represent bash.                                                                                |
 | `fish_indicator`       | `'fsh'`                   | A format string used to represent fish.                                                                                |
@@ -4296,9 +4608,9 @@ The `shell` module shows an indicator for currently used shell.
 | `style`                | `'white bold'`            | 选项                                                                                                                                     |
 | `disabled`             | `true`                    | Disables the `shell` module.                                                                                           |
 
-### 触发此组件的文件名
+### 触发此组件的文件夹
 
-| 触发此组件的文件名 | 触发此组件的文件名 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                              |
+| 触发此组件的文件夹 | 触发此组件的文件夹 | 描述                                                                         |
 | --------- | --------- | -------------------------------------------------------------------------- |
 | indicator |           | Mirrors the value of `indicator` for currently used shell. |
 | style\*   |           | Mirrors the value of option `style`.                       |
@@ -4325,25 +4637,25 @@ disabled = false
 > [!TIP] This module is disabled by default.
 > 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
-### 字段 `show_always` 被设置为 true
+### 组件格式化模板。
 
-| Format strings can also contain shell specific prompt sequences, e.g. [Bash](https://www.gnu.org/software/bash/manual/html_node/Controlling-the-Prompt.html), [Zsh](https://zsh.sourceforge.io/Doc/Release/Prompt-Expansion.html). | 触发此组件的文件夹                    | 描述                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
-| `threshold`                                                                                                                                                                                                                                                                        | `2`                          | Display threshold.                                            |
-| `format`                                                                                                                                                                                                                                                                           | `'[$symbol$shlvl]($style) '` | 选项                                                                            |
-| `符号`                                                                                                                                                                                                                                                                               | `'↕️  '`                     | The symbol used to represent the `SHLVL`.                     |
-| `repeat`                                                                                                                                                                                                                                                                           | `false`                      | Causes `symbol` to be repeated by the current `SHLVL` amount. |
-| `repeat_offset`                                                                                                                                                                                                                                                                    | `0`                          | Decrements number of times `symbol` is repeated by the offset value           |
-| `style`                                                                                                                                                                                                                                                                            | `'bold yellow'`              | 选项                                                                            |
-| `disabled`                                                                                                                                                                                                                                                                         | `true`                       | Disables the `shlvl` module.                                  |
+| 组件格式化模板。        | 触发此组件的文件夹                    | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                 |
+| --------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| `threshold`     | `2`                          | Display threshold.                                            |
+| `format`        | `'[$symbol$shlvl]($style) '` | 选项                                                                            |
+| `符号`            | `'↕️  '`                     | The symbol used to represent the `SHLVL`.                     |
+| `repeat`        | `false`                      | Causes `symbol` to be repeated by the current `SHLVL` amount. |
+| `repeat_offset` | `0`                          | Decrements number of times `symbol` is repeated by the offset value           |
+| `style`         | `'bold yellow'`              | 选项                                                                            |
+| `disabled`      | `true`                       | Disables the `shlvl` module.                                  |
 
 ### 触发此组件的文件夹
 
-| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| shlvl     | `3`                                           | The current value of `SHLVL`                  |
-| symbol    |                                               | Mirrors the value of option `symbol`          |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
+| --------- | --------------------------------------------- | ------------------------------------ |
+| shlvl     | `3`                                           | The current value of `SHLVL`         |
+| symbol    |                                               | Mirrors the value of option `symbol` |
+| style\*   |                                               | Mirrors the value of option `style`  |
 
 配置项
 
@@ -4377,7 +4689,7 @@ repeat_offset = 1
 
 ### 组件格式化模板。
 
-| 组件格式化模板。   | 触发此组件的文件夹                        | 描述                                                               |
+| 组件格式化模板。   | 触发此组件的文件夹                        | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                    |
 | ---------- | -------------------------------- | ---------------------------------------------------------------- |
 | `format`   | `'[$symbol\[$env\]]($style) '` | 选项                                                               |
 | `符号`       | `''`                             | A format string displayed before the image name. |
@@ -4386,11 +4698,11 @@ repeat_offset = 1
 
 ### 触发此组件的文件夹
 
-| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| env       | `centos.img`                                  | The current Singularity image                 |
-| symbol    |                                               | Mirrors the value of option `symbol`          |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 描述                                   |
+| --------- | --------------------------------------------- | ------------------------------------ |
+| env       | `centos.img`                                  | The current Singularity image        |
+| symbol    |                                               | Mirrors the value of option `symbol` |
+| style\*   |                                               | Mirrors the value of option `style`  |
 
 配置项
 
@@ -4411,17 +4723,17 @@ format = '[📦 \[$env\]]($style) '
 
 ### 组件格式化模板。
 
-| 组件格式化模板。            | 触发此组件的文件夹                                                    | 描述                                                                             |
-| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version )]($style)'`                         | 选项                                                                             |
-| `version_format`    | `'v${major}.${minor}.${patch}'`                              | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`                | `'S '`                                                       | A format string representing the symbol of Solidity                            |
-| \`compiler          | ['solc'] | The default compiler for Solidity.                             |
-| `detect_extensions` | `['sol']`                                                    | 触发此组件的扩展名                                                                      |
-| `detect_files`      | `[]`                                                         | 触发此组件的文件名                                                                      |
-| `detect_folders`    | `[]`                                                         | 触发此组件的文件夹                                                                      |
-| `style`             | `'bold blue'`                                                | 选项                                                                             |
-| `disabled`          | `false`                                                      | Disables this module.                                          |
+| 组件格式化模板。            | 触发此组件的文件夹                           | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
+| ------------------- | ----------------------------------- | ------------------------------------------------------------------------------ |
+| `format`            | `'via [$symbol($version)]($style)'` | 描述                                                                             |
+| `version_format`    | `'v${major}.${minor}.${patch}'`     | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
+| `符号`                | `'S '`                              | A format string representing the symbol of Solidity                            |
+| `compiler`          | `['solc']`                          | The default compiler for Solidity.                             |
+| `detect_extensions` | `['sol']`                           | 触发此组件的扩展名                                                                      |
+| `detect_files`      | `[]`                                | 触发此组件的文件名                                                                      |
+| `detect_folders`    | `[]`                                | 触发此组件的文件夹                                                                      |
+| `style`             | `'bold blue'`                       | 选项                                                                             |
+| `disabled`          | `false`                             | Disables this module.                                          |
 
 ### 触发此组件的文件夹
 
@@ -4447,12 +4759,12 @@ The `spack` module shows the current [Spack](https://spack.readthedocs.io/en/lat
 
 ### 组件格式化模板。
 
-| 组件格式化模板。            | 触发此组件的文件夹                              | 描述                                                                                                                                                                                             |
+| 组件格式化模板。            | 触发此组件的文件夹                              | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                                                                                                                                  |
 | ------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `truncation_length` | `1`                                    | The number of directories the environment path should be truncated to. `0` means no truncation. Also see the [`directory`](#directory) module. |
-| `符号`                | `'🅢  '`                               | 触发此组件的文件夹                                                                                                                                                                                      |
+| `符号`                | `'🅢 '`                                | 触发此组件的文件夹                                                                                                                                                                                      |
 | `style`             | `'bold blue'`                          | 选项                                                                                                                                                                                             |
-| `format`            | `'via [$symbol$environment]($style) '` | 选项                                                                                                                                                                                             |
+| `format`            | `'via [$symbol$environment]($style) '` | 描述                                                                                                                                                                                             |
 | `disabled`          | `false`                                | Disables the `spack` module.                                                                                                                                                   |
 
 ### 触发此组件的文件夹
@@ -4485,7 +4797,7 @@ The status code will cast to a signed 32-bit integer.
 
 ### 组件格式化模板。
 
-| 组件格式化模板。                    | 触发此组件的文件夹                                                                        | 描述                                                                                                   |
+| 组件格式化模板。                    | 触发此组件的文件夹                                                                        | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                                        |
 | --------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `format`                    | `'[$symbol$status]($style) '`                                                    | The format of the module                                                                             |
 | `符号`                        | `'❌'`                                                                            | The symbol displayed on program error                                                                |
@@ -4546,20 +4858,21 @@ The module will only be shown if credentials are cached.
 
 ### 组件格式化模板。
 
-| 组件格式化模板。        | 触发此组件的文件夹                | 描述                                                                      |
-| --------------- | ------------------------ | ----------------------------------------------------------------------- |
-| `format`        | `'[as $symbol]($style)'` | The format of the module                                                |
-| `符号`            | `'🧙 '`                  | The symbol displayed when credentials are cached                        |
-| `style`         | `'bold blue'`            | 选项                                                                      |
-| `allow_windows` | `false`                  | Since windows has no default sudo, default is disabled. |
-| `disabled`      | `true`                   | Disables the `sudo` module.                             |
+| 触发此组件的文件夹          | 触发此组件的文件夹                | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                               |
+| ------------------ | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `format`           | `'[as $symbol]($style)'` | The format of the module                                                                    |
+| `符号`               | `'🧙 '`                  | The symbol displayed when credentials are cached                                            |
+| `style`            | `'bold blue'`            | 默认值                                                                                         |
+| `allow_windows`    | `false`                  | Since windows has no default sudo, default is disabled.                     |
+| `disabled`         | `true`                   | Disables the `sudo` module.                                                 |
+| `use_legacy_check` | `false`                  | Uses the legacy sudo check for compatibility with older versions of `sudo`. |
 
 ### 触发此组件的文件夹
 
-| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| symbol    |                                               | Mirrors the value of option `symbol`          |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 禁用 `terraform` 组件。                   |
+| --------- | --------------------------------------------- | ------------------------------------ |
+| symbol    |                                               | Mirrors the value of option `symbol` |
+| style\*   |                                               | Mirrors the value of option `style`  |
 
 配置项
 
@@ -4586,30 +4899,30 @@ By default the `swift` module shows the currently installed version of [Swift](h
 - The current directory contains a `Package.swift` file
 - The current directory contains a file with the `.swift` extension
 
-### 组件格式化模板。
+### 触发此组件的文件夹
 
-| 组件格式化模板。            | 触发此组件的文件夹                            | 描述                                                                             |
+| 触发此组件的文件夹           | 触发此组件的文件夹                            | 触发此组件的文件夹                                                                      |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version )]($style)'` | 选项                                                                             |
+| `format`            | `'via [$symbol($version )]($style)'` | 描述                                                                             |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `符号`                | `'🐦 '`                              | A format string representing the symbol of Swift                               |
 | `detect_extensions` | `['swift']`                          | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `['Package.swift']`                  | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
-| `style`             | `'bold 202'`                         | 选项                                                                             |
+| `style`             | `'bold 202'`                         | 默认值                                                                            |
 | `disabled`          | `false`                              | Disables the `swift` module.                                   |
 
 ### 触发此组件的文件夹
 
-| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| version   | `v5.2.4`                                      | The version of `swift`                        |
-| symbol    |                                               | Mirrors the value of option `symbol`          |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 触发此组件的文件夹 | 禁用 `username` 组件。 | 触发此组件的文件夹                            |
+| --------- | ----------------- | ------------------------------------ |
+| version   | `v5.2.4`          | The version of `swift`               |
+| symbol    |                   | Mirrors the value of option `symbol` |
+| style\*   |                   | Mirrors the value of option `style`  |
 
 配置项
 
-### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
+### 禁用 `rust` 组件。
 
 ```toml
 # ~/.config/starship.toml
@@ -4629,36 +4942,36 @@ It supports both Hashicorp Terraform and OpenTofu for version detection.
 较多转义
 
 - 较少转义
-- Current directory contains a file with the `.tf`, `.tfplan` or `.tfstate` extensions
+- Current directory contains a file with the `.tf`, `.tofu`, `.tfplan` or `.tfstate` extensions
 
-### 组件格式化模板。
+### 触发此组件的文件夹
 
-| 组件格式化模板。            | 触发此组件的文件夹                                               | 描述                                                                             |
+| 触发此组件的文件夹           | 触发此组件的文件夹                                               | 禁用 `time` 组件。                                                                  |
 | ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol$workspace]($style) '`                    | The format string for the module.                              |
 | `version_format`    | `'v${raw}'`                                             | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`                | `'💠'`                                                  | A format string shown before the terraform workspace.          |
-| `detect_extensions` | `['tf', 'tfplan', 'tfstate']`                           | 触发此组件的扩展名                                                                      |
+| `符号`                | `'💠 '`                                                 | A format string shown before the terraform workspace.          |
+| `detect_extensions` | `['tf', 'tofu', 'tfplan', 'tfstate']`                   | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `[]`                                                    | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `['.terraform']`                                        | 触发此组件的文件夹                                                                      |
-| `style`             | `'bold 105'`                                            | 选项                                                                             |
+| `style`             | `'bold 105'`                                            | 默认值                                                                            |
 | `disabled`          | `false`                                                 | 示例                                                                             |
 | `commands`          | `[ [ 'terraform', 'version' ], [ 'tofu', 'version' ] ]` | How to detect what the Terraform version is.                   |
 
 ### 触发此组件的文件夹
 
-| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| version   | `v0.12.24`                                    | The version of `terraform`                    |
-| workspace | `示例`                                          | The current Terraform workspace               |
-| symbol    |                                               | Mirrors the value of option `symbol`          |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 此组件的样式。   | 触发此组件的文件夹  | 此组件的样式。                              |
+| --------- | ---------- | ------------------------------------ |
+| version   | `v0.12.24` | The version of `terraform`           |
+| workspace | `示例`       | The current Terraform workspace      |
+| symbol    |            | Mirrors the value of option `symbol` |
+| style\*   |            | Mirrors the value of option `style`  |
 
 配置项
 
-### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
+### 更换字符（`❯`/`✖`）
 
-#### With Terraform Version
+#### With Terraform Version {#with-terraform-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -4684,9 +4997,9 @@ The `format` configuration value is used by the [`jiff`](https://crates.io/crate
 > [!TIP] This module is disabled by default.
 > 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
-### 组件格式化模板。
+### 此组件的样式。
 
-| 组件格式化模板。          | 触发此组件的文件夹               | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                                                                                                                                                                                            |
+| 此组件的样式。           | 此组件的样式。                 | 此组件的样式。                                                                                                                                                                                                                                                  |
 | ----------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `format`          | `'at [$time]($style) '` | The format string for the module.                                                                                                                                                                                                        |
 | `use_12hr`        | `false`                 | 第二个部分包含在 `()`中，内容是一个[样式字符串](#style-strings)， 用于指定第一部分括号中内容的样式。                                                                                                                                                                                           |
@@ -4699,16 +5012,16 @@ The `format` configuration value is used by the [`jiff`](https://crates.io/crate
 If `use_12hr` is `true`, then `time_format` defaults to `'%r'`. Otherwise, it defaults to `'%T'`.
 Manually setting `time_format` will override the `use_12hr` setting.
 
-### 触发此组件的文件夹
+### 此组件的样式。
 
-| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` |
-| --------- | --------------------------------------------- | --------------------------------------------- |
-| time      | `13:08:10`                                    | 触发此组件的文件夹                                     |
-| style\*   |                                               | Mirrors the value of option `style`           |
+| 此组件的样式。 | 自定义命令 shell | 此组件的样式。                             |
+| ------- | ----------- | ----------------------------------- |
+| time    | `13:08:10`  | 触发此组件的文件夹                           |
+| style\* |             | Mirrors the value of option `style` |
 
 配置项
 
-### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
+### 此组件的样式。
 
 #### With UTC offset
 
@@ -4743,27 +5056,27 @@ The `typst` module shows the current installed version of Typst used in a projec
 - 描述
 - The current directory contains any `*.typ` file
 
-### 组件格式化模板。
+### 此组件的样式。
 
-| 组件格式化模板。            | 触发此组件的文件夹                            | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                  |
+| 此组件的样式。             | 此组件的样式。                              | 此组件的样式。                                                                        |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'` | 描述                                                                             |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `符号`                | `'t '`                               | A format string representing the symbol of Typst                               |
 | `style`             | `'bold #0093A7'`                     | 默认值                                                                            |
-| `detect_extensions` | `['.typ']`                           | 触发此组件的扩展名                                                                      |
+| `detect_extensions` | `['typ']`                            | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `['template.typ']`                   | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
 | `disabled`          | `false`                              | Disables the `typst` module.                                   |
 
-### 触发此组件的文件夹
+### 此组件的样式。
 
-| 触发此组件的文件夹                          | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                        |
-| ---------------------------------- | --------------------------------------------- | -------------------------------------------------------------------- |
-| version                            | `v0.9.0`                                      | The version of `typst`, alias for typst_version |
-| typst_version | `示例`                                          | The current Typst version                                            |
-| symbol                             |                                               | Mirrors the value of option `symbol`                                 |
-| style\*                            |                                               | Mirrors the value of option `style`                                  |
+| 描述                                 | 此组件的样式。  | 此组件的样式。                                                              |
+| ---------------------------------- | -------- | -------------------------------------------------------------------- |
+| version                            | `v0.9.0` | The version of `typst`, alias for typst_version |
+| typst_version | `示例`     | The current Typst version                                            |
+| symbol                             |          | Mirrors the value of option `symbol`                                 |
+| style\*                            |          | Mirrors the value of option `style`                                  |
 
 配置项
 
@@ -4780,9 +5093,9 @@ The `username` module shows active user's username.
 
 > [!TIP] SSH connection is detected by checking environment variables `SSH_CONNECTION`, `SSH_CLIENT`, and `SSH_TTY`. If your SSH host does not set up these variables, one workaround is to set one of them with a dummy value.
 
-### 组件格式化模板。
+### 此组件的样式。
 
-| 触发此组件的文件夹         | 触发此组件的文件夹               | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                                |
+| 此组件的样式。           | 此组件的样式。                 | `style`对应值.                                                                  |
 | ----------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
 | `style_root`      | `'bold red'`            | The style used when the user is root/admin.                                  |
 | `style_user`      | `'bold yellow'`         | 描述                                                                                           |
@@ -4792,14 +5105,14 @@ The `username` module shows active user's username.
 | `disabled`        | `false`                 | 示例                                                                                           |
 | `aliases`         | `{}`                    | Translate system usernames to something else.                                |
 
-### 触发此组件的文件夹
+### `描述`
 
-| 触发此组件的文件夹 | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch` | 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`                                                               |
-| --------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `style`   | `'red bold'`                                  | Mirrors the value of option `style_root` when root is logged in and `style_user` otherwise. |
-| `user`    | `'matchai'`                                   | The currently logged-in user ID.                                                            |
+| 描述      | 此组件的样式。      | `style`对应值                                                                                                  |
+| ------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `style` | `'red bold'` | Mirrors the value of option `style_root` when root is logged in and `style_user` otherwise. |
+| `user`  | `'matchai'`  | The currently logged-in user ID.                                                            |
 
-### 版本格式 可用的字段有 `raw`, `major`, `minor` 和 `patch`
+### 默认值
 
 #### Always show the username
 
@@ -4822,9 +5135,9 @@ The `vagrant` module shows the currently installed version of [Vagrant](https://
 
 - The current directory contains a `Vagrantfile` file
 
-### 触发此组件的文件夹
+### 此组件的样式。
 
-| 触发此组件的文件夹           | 触发此组件的文件夹                            | 禁用 `terraform` 组件。                                                             |
+| 显示时间的样式。            | `style`对应值.          | `style`对应值                                                                     |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'` | 描述                                                                             |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4835,17 +5148,17 @@ The `vagrant` module shows the currently installed version of [Vagrant](https://
 | `style`             | `'cyan bold'`                        | 默认值                                                                            |
 | `disabled`          | `false`                              | Disables the `vagrant` module.                                 |
 
-### 触发此组件的文件夹
+### 描述
 
-| 触发此组件的文件夹 | 禁用 `username` 组件。 | 触发此组件的文件夹                            |
-| --------- | ----------------- | ------------------------------------ |
-| version   | `Vagrant 2.2.10`  | The version of `Vagrant`             |
-| symbol    |                   | Mirrors the value of option `symbol` |
-| style\*   |                   | Mirrors the value of option `style`  |
+| 字段      | 默认值              | `style`对应值                           |
+| ------- | ---------------- | ------------------------------------ |
+| version | `Vagrant 2.2.10` | The version of `Vagrant`             |
+| symbol  |                  | Mirrors the value of option `symbol` |
+| style\* |                  | Mirrors the value of option `style`  |
 
 配置项
 
-### 禁用 `rust` 组件。
+### 默认值
 
 ```toml
 # ~/.config/starship.toml
@@ -4862,9 +5175,9 @@ The `vlang` module shows you your currently installed version of [V](https://vla
 - The current directory contains a file with `.v` extension
 - The current directory contains a `v.mod`, `vpkg.json` or `.vpkg-lock.json` file
 
-### 触发此组件的文件夹
+### `symbol`对应值
 
-| 触发此组件的文件夹           | 触发此组件的文件夹                                    | 触发此组件的文件夹                                                                      |
+| `symbol`对应值         | 示例                                           | 描述                                                                             |
 | ------------------- | -------------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'`         | 描述                                                                             |
 | `version_format`    | `'v${raw}'`                                  | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4875,15 +5188,15 @@ The `vlang` module shows you your currently installed version of [V](https://vla
 | `style`             | `'blue bold'`                                | 默认值                                                                            |
 | `disabled`          | `false`                                      | Disables the `vlang` module.                                   |
 
-### 触发此组件的文件夹
+### 变量
 
-| 触发此组件的文件夹 | 触发此组件的文件夹 | 禁用 `time` 组件。                        |
-| --------- | --------- | ------------------------------------ |
-| version   | `v0.2`    | The version of `v`                   |
-| symbol    |           | Mirrors the value of option `symbol` |
-| style\*   |           | Mirrors the value of option `style`  |
+| 字段      | 示例     | 描述                                   |
+| ------- | ------ | ------------------------------------ |
+| version | `v0.2` | The version of `v`                   |
+| symbol  |        | Mirrors the value of option `symbol` |
+| style\* |        | Mirrors the value of option `style`  |
 
-### 更换字符（`❯`/`✖`）
+### 示例
 
 ```toml
 # ~/.config/starship.toml
@@ -4899,18 +5212,19 @@ format = 'via [V $version](blue bold) '
 The `vcs` module displays the current active Version Control System (VCS).
 The module will be shown only if a configured VCS is currently in use.
 
-### 此组件的样式。
+### 配置项
 
-| 此组件的样式。          | 此组件的样式。                                                     | 此组件的样式。                                                               |
+| 选项               | 默认值                                                         | 描述                                                                    |
 | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `order`          | `["git", "hg", "pijul", "fossil"]`                          | The order in which to search VCSes.                   |
+| `order`          | `["git", "jj", "hg", "pijul", "fossil"]`                    | The order in which to search VCSes.                   |
 | `fossil_modules` | `"$fossil_branch$fossil_metrics"`                           | Modules to show when a Fossil repository is found.    |
 | `git_modules`    | `"$git_branch$git_commit$git_state$git_metrics$git_status"` | Modules to show when a Git repository is found.       |
 | `hg_modules`     | `"$hg_branch$hg_state"`                                     | Modules to show when a Mercurial repository is found. |
+| `jj_modules`     | `"$jj_bookmark$jj_change$jj_metrics$jj_status"`             | Modules to show when a Jujutsu repository is found.   |
 | `pijul_modules`  | `"$pijul_channel"`                                          | Modules to show when a Pijul repository is found.     |
 | `disabled`       | `false`                                                     | Disables the `vcs` module.                            |
 
-### 自定义命令 shell
+### 示例
 
 ```toml
 # ~/.config/starship.toml
@@ -4937,26 +5251,26 @@ format = ' transcending [$output]($style)'
 The `vcsh` module displays the current active [VCSH](https://github.com/RichiH/vcsh) repository.
 The module will be shown only if a repository is currently in use.
 
-### 此组件的样式。
+### 配置项
 
-| 此组件的样式。    | 此组件的样式。                          | 此组件的样式。                                                                |
+| 选项         | 默认值                              | 描述                                                                     |
 | ---------- | -------------------------------- | ---------------------------------------------------------------------- |
 | `符号`       | `''`                             | The symbol used before displaying the repository name. |
 | `style`    | `'bold yellow'`                  | 默认值                                                                    |
 | `format`   | `'vcsh [$symbol$repo]($style) '` | 描述                                                                     |
 | `disabled` | `false`                          | Disables the `vcsh` module.                            |
 
-### 此组件的样式。
+### 变量
 
-| 此组件的样式。 | 此组件的样式。                                     | 此组件的样式。                              |
+| 字段      | 示例                                          | 描述                                   |
 | ------- | ------------------------------------------- | ------------------------------------ |
 | repo    | `dotfiles` if in a VCSH repo named dotfiles | The active repository name           |
 | symbol  |                                             | Mirrors the value of option `symbol` |
 | style\* | `black bold dimmed`                         | Mirrors the value of option `style`  |
 
-配置项
+\*: 此变量只能作为样式字符串的一部分使用
 
-### 此组件的样式。
+### 示例
 
 ```toml
 # ~/.config/starship.toml
@@ -4971,28 +5285,28 @@ The `xmake` module shows the currently installed version of [XMake](https://xmak
 
 - 描述
 
-### 此组件的样式。
+### 配置项
 
-| 此组件的样式。             | 此组件的样式。                              | 此组件的样式。                                                                        |
+| 选项                  | 默认值                                  | 描述                                                                             |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version )]($style)'` | 描述                                                                             |
+| `format`            | `'via [$symbol($version )]($style)'` | 组件格式化模板。                                                                       |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`                | `'△ '`                               | The symbol used before the version of cmake.                   |
+| `符号`                | `'△ '`                               | The symbol used before the version of xmake.                   |
 | `detect_extensions` | `[]`                                 | Which extensions should trigger this module                                    |
 | `detect_files`      | `['xmake.lua']`                      | Which filenames should trigger this module                                     |
 | `detect_folders`    | `[]`                                 | Which folders should trigger this module                                       |
-| `style`             | `'bold green'`                       | 默认值                                                                            |
+| `style`             | `'bold green'`                       | 此组件的样式。                                                                        |
 | `disabled`          | `false`                              | Disables the `xmake` module.                                   |
 
-### 此组件的样式。
+### 变量
 
-| 此组件的样式。 | 此组件的样式。  | 此组件的样式。                              |
+| 字段      | 示例       | 描述                                   |
 | ------- | -------- | ------------------------------------ |
 | version | `v2.9.5` | The version of xmake                 |
 | symbol  |          | Mirrors the value of option `symbol` |
 | style\* |          | Mirrors the value of option `style`  |
 
-配置项
+\*: 此变量只能作为样式字符串的一部分使用
 
 ## Zig
 
@@ -5001,30 +5315,30 @@ By default the `zig` module shows the currently installed version of [Zig](https
 
 - The current directory contains a `.zig` file
 
-### 此组件的样式。
+### 配置项
 
-| 显示时间的样式。            | `style`对应值.          | `style`对应值.                                                    |
+| 选项                  | 默认值                                  | 描述                                                                             |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version )]($style)'` | 描述                                                                             |
+| `format`            | `'via [$symbol($version )]($style)'` | 组件格式化模板。                                                                       |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `符号`                | `'↯ '`                               | The symbol used before displaying the version of Zig.          |
-| `style`             | `'bold yellow'`                      | 默认值                                                                            |
+| `style`             | `'bold yellow'`                      | 此组件的样式。                                                                        |
 | `disabled`          | `false`                              | Disables the `zig` module.                                     |
 | `detect_extensions` | `['zig']`                            | 触发此组件的扩展名                                                                      |
 | `detect_files`      | `[]`                                 | 触发此组件的文件名                                                                      |
 | `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                                      |
 
-### `描述`
+### 变量
 
-| 描述      | 默认值      | `style`对应值                           |
+| 字段      | 示例       | 描述                                   |
 | ------- | -------- | ------------------------------------ |
 | version | `v0.6.0` | The version of `zig`                 |
 | symbol  |          | Mirrors the value of option `symbol` |
 | style\* |          | Mirrors the value of option `style`  |
 
-配置项
+\*: 此变量只能作为样式字符串的一部分使用
 
-### 默认值
+### 示例
 
 ```toml
 # ~/.config/starship.toml
@@ -5055,44 +5369,49 @@ These modules will be shown if any of the following conditions are met:
 
 > 配置项
 >
-> Whatever output the command generates is printed unmodified in the prompt. This means if the output contains shell-specific interpretable sequences, they could be interpreted on display.
+> By default (`unsafe_no_escape = false`), Starship escapes shell-interpretable characters in command output and shows
+> its terminal control characters as text, such as `^[` for an escape, keeping only line breaks, tabs, SGR styling
+> sequences (`\e[...m`) and `http(s)` hyperlinks (`\e]8;;https://...\e\\`) as they are.
+>
+> When `unsafe_no_escape` is enabled, whatever output the command generates is printed unmodified in the prompt. This means if the output
+> contains shell-specific interpretable sequences or terminal control sequences, they could be interpreted on display.
 > Depending on the shell, this can mean that e.g. strings enclosed by backticks are executed by the shell.
 > Such sequences are usually shell specific, e.g. you can write a command module that writes bash sequences, e.g. `\h`, but this module will not work in a fish or zsh shell.
 >
 > 字段
 
-### `symbol`对应值
+### 配置项
 
-| `symbol`对应值         | 示例                              | `style`对应值                                                                                                                                                                                                                                                                                                                                                       |
+| 选项                  | 默认值                             | 描述                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `command`           | `''`                            | The command whose output should be printed. The command will be passed on stdin to the shell.                                                                                                                                                                                                                                    |
 | `when`              | `false`                         | Either a boolean value (`true` or `false`, without quotes) or a string shell command used as a condition to show the module. In case of a string, the module will be shown if the `shell` returns a `0` status code from executing it.                                                                        |
 | `require_repo`      | `false`                         | If `true`, the module will only be shown in paths containing a (git) repository. This option alone is not sufficient display condition in absence of other options.                                                                                                                                           |
 | `shell`             |                                 | [见下文解释](#custom-command-shell)                                                                                                                                                                                                                                                                                                                                   |
-| `描述`                | `'<custom module>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                                                                     |
-| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell.                                                                                                                                                                                                                                                    |
+| `描述`                | `'<custom config>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                                                                     |
+| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell, and keeps its terminal control characters.                                                                                                                                                                                                         |
 | `detect_files`      | `[]`                            | The files that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                            |
 | `detect_folders`    | `[]`                            | The directories that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                      |
 | `detect_extensions` | `[]`                            | The extensions that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                       |
 | `符号`                | `''`                            | The symbol used before displaying the command output.                                                                                                                                                                                                                                                                                            |
-| `style`             | `'bold green'`                  | 默认值                                                                                                                                                                                                                                                                                                                                                              |
-| `format`            | `'[$symbol($output )]($style)'` | 描述                                                                                                                                                                                                                                                                                                                                                               |
+| `style`             | `'bold green'`                  | 此组件的样式。                                                                                                                                                                                                                                                                                                                                                          |
+| `format`            | `'[$symbol($output )]($style)'` | 组件格式化模板。                                                                                                                                                                                                                                                                                                                                                         |
 | `disabled`          | `false`                         | Disables this `custom` module.                                                                                                                                                                                                                                                                                                                   |
 | `os`                |                                 | Operating System name on which the module will be shown (unix, linux, macos, windows, ... ) [See possible values](https://doc.rust-lang.org/std/env/consts/constant.OS.html).                                                                                                 |
 | `use_stdin`         |                                 | An optional boolean value that overrides whether commands should be forwarded to the shell via the standard input or as an argument. If unset standard input is used by default, unless the shell does not support it (cmd, nushell). Setting this disables shell-specific argument handling. |
 | `ignore_timeout`    | `false`                         | Ignore global `command_timeout` setting and keep running external commands, no matter how long they take.                                                                                                                                                                                                                                        |
 
-### 描述
+### 变量
 
-| 描述      | `style`对应值                             |
+| 字段      | 描述                                     |
 | ------- | -------------------------------------- |
 | output  | The output of `command` run in `shell` |
 | symbol  | Mirrors the value of option `symbol`   |
 | style\* | Mirrors the value of option `style`    |
 
-配置项
+\*: 此变量只能作为样式字符串的一部分使用
 
-#### 描述
+#### Custom command shell {#custom-command-shell}
 
 配置项
 
@@ -5126,7 +5445,7 @@ shell = ['pwsh', '-Command', '-']
 > Automatic detection of shells and proper parameters addition are currently implemented, but it's possible that not all shells are covered.
 > [Please open an issue](https://github.com/starship/starship/issues/new/choose) with shell details and starship configuration if you hit such scenario.
 
-### 默认值
+### 示例
 
 ```toml
 字段

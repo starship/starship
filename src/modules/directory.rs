@@ -50,9 +50,13 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     log::debug!("Physical dir: {physical_dir:?}");
     log::debug!("Display dir: {display_dir:?}");
 
+    // Setting either repo root style splits the path around the repo root
+    let highlight_repo_root =
+        config.repo_root_style.is_some() || config.before_repo_root_style.is_some();
+
     // Attempt repository path contraction (if we are in a git repository)
     // Otherwise use the logical path, automatically contracting
-    let repo = if config.truncate_to_repo || config.repo_root_style.is_some() {
+    let repo = if config.truncate_to_repo || highlight_repo_root {
         context.get_git_repo().ok()
     } else {
         None
@@ -116,7 +120,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     // a prefix with it, so it has no contracted form and is not split.
     let split_at_repo_root = repo
         .and_then(|r| r.workdir.as_ref())
-        .filter(|_| config.repo_root_style.is_some())
+        .filter(|_| highlight_repo_root)
         .and_then(|repo_root| contract_repo_path(display_dir, repo_root))
         .and_then(|contracted_path| {
             let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
@@ -1836,6 +1840,38 @@ mod tests {
     }
 
     #[test]
+    fn highlight_git_root_dir_before_repo_root_style_only() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("above").join("repo");
+        let dir = repo_dir.join("src/sub/path");
+        fs::create_dir_all(&dir)?;
+        init_repo(&repo_dir).unwrap();
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 5
+                truncation_symbol = "…/"
+                truncate_to_repo = false
+                before_repo_root_style = "blue"
+            })
+            .path(dir)
+            .collect();
+        // repo_root_style falls back to style, so the root and the rest of the
+        // path share one style
+        let expected = Some(format!(
+            "{}{}{} ",
+            Color::Blue.prefix(),
+            convert_path_sep("…/above/"),
+            Color::Cyan
+                .bold()
+                .paint(convert_path_sep("repo/src/sub/path"))
+        ));
+        assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
     fn highlight_git_root_dir_zero_truncation_length() -> io::Result<()> {
         let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
         let repo_dir = tmp_dir.path().join("above").join("repo");
@@ -1945,5 +1981,25 @@ mod tests {
             before_root_dir("~/user/gitrepo-diff/gitrepo", "aaa"),
             "~/user/gitrepo-diff/gitrepo".to_string()
         );
+    }
+
+    #[test]
+    fn a_directory_name_shows_rather_than_performs_its_controls() {
+        let hostile = PathBuf::from("/tmp/evil\x1b]52;c;SGk=\x07dir\x1b[2Jname");
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                use_os_path_sep = false
+            })
+            .path(hostile)
+            .collect();
+        let expected = Some(format!(
+            "{} ",
+            Color::Cyan
+                .bold()
+                .paint("/tmp/evil^[]52;c;SGk=^Gdir^[[2Jname")
+        ));
+
+        assert_eq!(expected, actual);
     }
 }

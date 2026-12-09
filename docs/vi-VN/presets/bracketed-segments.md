@@ -1,4 +1,4 @@
-[Return to Presets](./#bracketed-segments)
+[Trở lại Mẫu thiết lập](./#bracketed-segments)
 
 # Bracketed Segments Preset
 

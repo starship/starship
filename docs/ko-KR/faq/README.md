@@ -16,12 +16,12 @@
 
 ## 최상위 `format`과 `<module>.disabled`는 동일한 기능을 하나요?
 
-예, 둘 다 프롬프트에서 모듈을 비활성화하는 데 사용할 수 있습니다. 모듈을 비활성화하는 것이 유일한 계획이라면 다음과 같은 이유로 `<module>.disabled`가 선호되는 방법입니다.
+예, 둘 다 프롬프트에서 모듈을 비활성화하는 데 사용할 수 있습니다. 모듈을 끄는 것만이 목적이라면, 다음 이유로 `<module>.disabled`를 쓰는 편이 낫습니다:
 
 - 모듈 비활성화는 최상위 `format`에서 생략하는 것보다 더 명시적입니다.
 - 새로 생성된 모듈은 Starship이 업데이트됨에 따라 프롬프트에 추가됩니다.
 
-## The docs say Starship is cross-shell. Why isn't my preferred shell supported?
+## 문서에 따르면 Starship은 크로스 셸(cross-shell)을 지원합니다. 왜 제가 선호하는 셸은 지원되지 않나요?
 
 Starship이 구축된 방식으로는 사실상 모든 셸에 대한 지원을 추가할 수 있어야 합니다. starship 바이너리는 상태 비저장이며 셸에 구애받지 않으므로, 셸이 프롬프트 사용자 지정을 지원하고 셸 확장을 지원하는 한 Starship을 사용할 수 있습니다.
 
@@ -40,7 +40,7 @@ PS1="$(starship prompt --status=$STATUS --jobs=$NUM_JOBS)"
 
 Starship에 내장된 [Bash 구현](https://github.com/starship/starship/blob/main/src/init/starship.bash)은 [명령 지속 시간 모듈](https://starship.rs/config/#command-duration)과 같은 고급 기능을 허용하고 Starship이 사전 설치된 Bash 구성과 호환되도록 하기 위해 약간 더 복잡합니다.
 
-`starship 프롬프트`에서 지원하는 모든 플래그 값을 보려면 아래 명령어를 사용하세요:
+`starship prompt`에 쓸 수 있는 모든 플래그를 보려면 다음 명령을 실행하세요:
 
 ```sh
 starship prompt --help
@@ -91,7 +91,7 @@ starship bug-report
 가장 흔한 원인은 시스템 설정 오류입니다. 특히 일부 Linux 배포판은 기본적으로 글꼴 지원이 제공되지 않습니다. 다음 사항을 확인해야 합니다.
 
 - 로케일이 `de_DE.UTF-8` 또는 `ja_JP.UTF-8`과 같은 UTF-8 값으로 설정되어 있는지 확인하세요. `LC_ALL`이 UTF-8 값이 아닌 경우 [변경해야 합니다](https://www.tecmint.com/set-system-locales-in-linux/).
-- You have an emoji font installed. 대부분의 시스템에는 기본적으로 이모지 글꼴이 제공되지만, 일부(특히 Arch Linux)는 그렇지 않습니다. 일반적으로 시스템의 패키지 관리자를 통해 설치할 수 있습니다. [noto emoji](https://www.google.com/get/noto/help/emoji/)는 인기 있는 선택입니다.
+- 이모지 글꼴이 설치되어 있는지 확인하세요. 대부분의 시스템에는 기본적으로 이모지 글꼴이 제공되지만, 일부(특히 Arch Linux)는 그렇지 않습니다. 일반적으로 시스템의 패키지 관리자를 통해 설치할 수 있습니다. [noto emoji](https://www.google.com/get/noto/help/emoji/)는 인기 있는 선택입니다.
 - [Nerd Font](https://www.nerdfonts.com/)를 사용하고 있는지 확인하세요.
 
 시스템을 테스트하려면 터미널에서 다음 명령을 실행하세요.
@@ -118,7 +118,8 @@ Starship을 패키지 매니저로 설치하였다면 해당 패키지 매니저
 Starship을 설치 스크립트로 설치하였다면 바이너리 파일 제거를 위해 아래 명령어를 실행하세요:
 
 ```sh
-# starship 바이너리 파일을 찾고 제거합니다. sh -c 'rm "$(command -v 'starship')"'
+# starship 바이너리를 찾아 삭제합니다
+sh -c 'rm "$(command -v 'starship')"'
 ```
 
 ## `sudo` 없이 Starship을 어떻게 설치하나요?

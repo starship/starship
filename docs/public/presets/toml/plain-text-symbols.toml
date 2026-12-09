@@ -26,12 +26,16 @@ symbol = "aws "
 [azure]
 symbol = "az "
 
+[scaleway]
+symbol = "scw "
+
 [battery]
 full_symbol = "full "
 charging_symbol = "charging "
 discharging_symbol = "discharging "
 unknown_symbol = "unknown "
 empty_symbol = "empty "
+paused_symbol = "paused "
 
 [buf]
 symbol = "buf "

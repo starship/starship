@@ -86,6 +86,7 @@ $aws\
 $gcloud\
 $openstack\
 $azure\
+$scaleway\
 $crystal\
 $custom\
 $status\
@@ -161,6 +162,7 @@ charging_symbol = "[↑](italic bold green)"
 discharging_symbol = "↓"
 unknown_symbol = "░"
 empty_symbol = "▃"
+paused_symbol = "‖"
 
 [[battery.display]]
 threshold = 20
@@ -260,6 +262,11 @@ disabled = true
 format = " [aws](italic) [$symbol $profile $region]($style)"
 style = "bold blue"
 symbol = "▲ "
+
+[scaleway]
+format = " [scw](italic) [$symbol $profile $zone]($style)"
+style = "bold purple"
+symbol = "☁ "
 
 [buf]
 symbol = "■ "

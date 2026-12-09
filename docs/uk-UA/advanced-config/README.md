@@ -226,7 +226,7 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## Командний рядок праворуч {#enable-right-prompt}
+## Enable Right Prompt {#enable-right-prompt}
 
 Деякі оболонки підтримують вивід командного рядка праворуч. Starship може встановити вміст правої частини командного рядка за допомогою параметра `right_format`. Будь-який модуль, який можна використовувати у `format`, також підтримується у `right_format`. Змінна `$all` міститиме лише модулі, які явно не використовується, а ні в `format`, а ні в `right_format`.
 
@@ -234,7 +234,7 @@ Invoke-Expression (&starship init powershell)
 
 `right_format` наразі підтримується для таких оболонок: elvish, fish, zsh, xonsh, cmd, nushell, bash.
 
-Примітка: фреймворк [Ble.sh](https://github.com/akinomyoga/ble.sh) v0.4 або вище має бути встановлений для того, щоб використовувати розташування командного рядка в bash праворуч.
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### Приклад
 
@@ -273,6 +273,7 @@ ZLE_RPROMPT_INDENT=0
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### Рядок стану для Claude Code
 
@@ -323,7 +324,7 @@ Starship підтримує показ власного рядка стану п
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### Налаштування
+### Configuration {#configuration}
 
 Ви можете налаштувати рядок стану коду Claude Code змінивши профіль `claude-code` і окремі конфігурації модулів в `~/.config/starship.toml`:
 
@@ -369,6 +370,7 @@ symbol = "💰 "
 | ----------------------------- | ------------------- | --------------------------------------- |
 | model                         | `Claude 3.5 Sonnet` | Імʼя поточної моделі                    |
 | model_id | `claude-3-5-sonnet` | ID моделі                               |
+| effort                        | `high`              | The reasoning effort level, if reported |
 | symbol                        |                     | Віддзеркалює значення параметра `style` |
 | style\*                       |                     | Віддзеркалює значення параметра `style` |
 
@@ -566,16 +568,16 @@ style = "bold red"
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 
-#### Рядки стилів {#style-strings}
+#### Приклади
 
 ```toml
 # ~/.config/starship.toml
 
-# Витрати зі статистикою змін у коді
+# Cost with code change statistics
 [claude_cost]
 format = "[$symbol$cost (+$lines_added -$lines_removed)]($style) "
 
-# Приховати модуль, доки вартість не перевищить $0,10
+# Hide module until cost exceeds $0.10
 [[claude_cost.display]]
 threshold = 0.0
 hidden = true
@@ -587,13 +589,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
 
-# Показувати інформацію про тривалість роботи
+```toml
+# ~/.config/starship.toml
+
+# Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## Рядки стилів
+## Style Strings {#style-strings}
 
 Рядки стилю — список слів, розділених пробілами. Слова не чутливі до регістру (наприклад `bold` і `BoLd` вважаються однаковими). Кожне слово може бути одним з наступних:
 
@@ -611,7 +617,7 @@ format = "[$symbol$cost ($duration)]($style) "
 - `none`
 
 де `<color>` є специфікацією кольору (обговорюється нижче). `fg:<color>` та  `<color>` на цей час роблять те саме, хоча це може змінитися в майбутньому.
-`<color>` може також мати значення `prev_fg` або `prev_bg`, які обчислюють колір тексту або фону попереднього елемента відповідно, якщо він доступний, або `none` у протилежному випадку.
+`<color>` може також мати значення `prev_fg` або `prev_bg`, які обчислюють колір тексту або фону попереднього елемента відповідно, якщо він доступний, або `none` у протилежному випадку. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` замінює кольори тла і тексту. Порядок слів у рядку не має значення.
 
 Токен `none` перевизначає всі інші токени у рядку, якщо він не є частиною `bg:`, так `fg:red none fg:blue` все одно створить рядок без стилізування. `bg:none` встановлює типовий колір фону, таким чином, `fg:red bg:none` еквівалентно `red` або `fg:red`, а `bg:green fg:red fg:none` також еквівалентно `fg:red` або `red`. Використання `none` у поєднанні з іншими токенами в майбутньому може стати помилкою.
