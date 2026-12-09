@@ -391,6 +391,7 @@ Supported shell integrations:
 
 - zsh streams both prompts, including refreshes, vi mode changes, and terminal resizing.
 - fish streams and refreshes both prompts on Unix. With a Windows Starship binary, prompts render synchronously.
+- Nushell streams both prompts when its async prompt and job mailbox commands are available; otherwise, it uses synchronous prompts.
 
 ### Options
 
