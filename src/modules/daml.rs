@@ -1,10 +1,17 @@
+use serde::Deserialize;
+
 use super::{Context, Module, ModuleConfig};
 use crate::configs::daml::DamlConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
 
-const DAML_SDK_VERSION: &str = "sdk-version";
 const DAML_SDK_VERSION_ENV: &str = "DAML_SDK_VERSION";
 const DAML_YAML: &str = "daml.yaml";
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+struct DamlYaml {
+    sdk_version: Option<String>,
+}
 
 /// Creates a module with the current Daml version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
@@ -66,9 +73,8 @@ fn get_daml_sdk_version(context: &Context) -> Option<String> {
 
 fn read_sdk_version_from_daml_yaml(context: &Context) -> Option<String> {
     let file_contents = context.read_file_from_pwd(DAML_YAML)?;
-    let daml_yaml = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let sdk_version = daml_yaml.first()?[DAML_SDK_VERSION].as_str()?;
-    Some(sdk_version.to_string())
+    let daml_yaml: DamlYaml = serde_saphyr::from_str(&file_contents).ok()?;
+    daml_yaml.sdk_version
 }
 
 #[cfg(test)]

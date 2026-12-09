@@ -7,7 +7,6 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use yaml_rust2::{Yaml, YamlLoader};
 
 use super::{Context, Module, ModuleConfig};
 use crate::configs::pulumi::PulumiConfig;
@@ -132,28 +131,32 @@ fn find_package_file(path: &Path) -> Option<PathBuf> {
     None
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct PulumiProject {
+    name: Option<String>,
+    backend: Option<PulumiBackend>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct PulumiBackend {
+    url: Option<String>,
+}
+
 /// We get the name of the current stack.
 ///
 /// Pulumi has no CLI option that is fast enough to get this for us, but finding
 /// the location is simple. We get it ourselves.
 fn stack_name(project_file: &Path, context: &Context) -> Option<String> {
     let contents = read_file(project_file).ok()?;
-    let mut project = YamlLoader::load_from_str(&contents)
-        .ok()
-        .and_then(|yaml| yaml.into_iter().next())
-        .and_then(Yaml::into_hash)?;
+    let project: PulumiProject = serde_saphyr::from_str(&contents).ok()?;
     log::trace!("Parsed {project_file:?} into yaml");
 
-    let name = project
-        .remove(&Yaml::String("name".to_string()))?
-        .into_string()?;
+    let name = project.name?;
     log::trace!("Found project name: {name:?}");
 
-    let project_backend = project
-        .remove(&Yaml::String("backend".to_string()))
-        .and_then(Yaml::into_hash)
-        .and_then(|mut backend| backend.remove(&Yaml::String("url".to_string())))
-        .and_then(Yaml::into_string);
+    let project_backend = project.backend.and_then(|backend| backend.url);
 
     let workspace_file = get_pulumi_workspace(context, &name, project_file)
         .map(File::open)?
