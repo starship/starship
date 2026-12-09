@@ -57,6 +57,7 @@ static ONE_SHELL_AT_A_TIME: Mutex<()> = Mutex::new(());
 #[derive(Clone, Copy)]
 enum Shell {
     Zsh,
+    Fish,
     /// bash with readline, which draws each prompt once.
     Bash,
 }
@@ -65,6 +66,7 @@ impl Shell {
     const fn name(self) -> &'static str {
         match self {
             Self::Zsh => "zsh",
+            Self::Fish => "fish",
             Self::Bash => "bash",
         }
     }
@@ -80,7 +82,7 @@ impl Shell {
     /// being refined.
     const fn input(self) -> &'static str {
         match self {
-            Self::Zsh | Self::Bash => "printf 'RESULT:%s\\n' typed",
+            Self::Zsh | Self::Fish | Self::Bash => "printf 'RESULT:%s\\n' typed",
         }
     }
 
@@ -88,7 +90,7 @@ impl Shell {
     /// finished, then prints `RESULT:typed`.
     const fn sleep_then_input(self) -> &'static str {
         match self {
-            Self::Zsh | Self::Bash => "sleep 3; printf 'RESULT:%s\\n' typed",
+            Self::Zsh | Self::Fish | Self::Bash => "sleep 3; printf 'RESULT:%s\\n' typed",
         }
     }
 
@@ -97,19 +99,21 @@ impl Shell {
     const fn right_prompt_indent(self) -> Option<usize> {
         match self {
             Self::Zsh => Some(1),
+            Self::Fish => Some(0),
             Self::Bash => None,
         }
     }
 
     /// Whether the shell renders its prompt again for a new width.
     const fn renders_for_a_new_width(self) -> bool {
-        matches!(self, Self::Zsh)
+        matches!(self, Self::Zsh | Self::Fish)
     }
 
     /// The command that turns on the shell's vi key bindings, if it has them.
     const fn vi_key_bindings(self) -> Option<&'static str> {
         match self {
             Self::Zsh => Some("bindkey -v"),
+            Self::Fish => Some("fish_vi_key_bindings"),
             Self::Bash => None,
         }
     }
@@ -120,6 +124,7 @@ impl Shell {
         let source = Some("source \"$STARSHIP_INIT\"\n");
         match self {
             Self::Zsh => (vec!["-f".into(), "-i".into()], source),
+            Self::Fish => (vec!["--no-config".into(), "--interactive".into()], source),
             Self::Bash => {
                 let rcfile = fixture.directory.path().join("bashrc");
                 fs::write(&rcfile, "source \"$STARSHIP_INIT\"\n").expect("a bash rcfile");
@@ -140,6 +145,7 @@ impl Shell {
     const fn init_arguments(self) -> &'static [&'static str] {
         match self {
             Self::Zsh => &["init", "zsh", "--print-full-init"],
+            Self::Fish => &["init", "fish", "--print-full-init"],
             Self::Bash => &["init", "bash", "--print-full-init"],
         }
     }
@@ -1070,6 +1076,15 @@ in_shells! {
         zsh_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
         zsh_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint,
         zsh_reports_into_the_log_alone_while_editing => a_stream_started_while_editing_reports_into_the_log_alone;
+    Fish, "requires fish":
+        fish_streams => streams,
+        fish_redraws_keep_the_layout => redraws_keep_the_layout,
+        fish_leaves_an_accepted_line_alone => an_accepted_line_is_left_alone,
+        fish_shows_text_as_it_is => text_is_shown_as_it_is,
+        fish_keeps_the_right_prompt_current => the_right_prompt_is_kept_current,
+        fish_runs_a_command_without_its_stream => a_command_runs_without_its_stream,
+        fish_shows_warnings_only_before_the_first_paint => warnings_are_shown_only_before_the_first_paint,
+        fish_reports_into_the_log_alone_while_editing => a_stream_started_while_editing_reports_into_the_log_alone;
     Bash, "requires bash":
         bash_shows_text_as_it_is => text_is_shown_as_it_is,
         bash_redraws_keep_the_layout => redraws_keep_the_layout;
@@ -1095,6 +1110,79 @@ format = "$env_value"
     session.enter();
     session.wait_for("updated>");
     session.close();
+}
+
+#[test]
+#[ignore = "requires fish"]
+fn fish_stops_its_stream_which_removes_its_directory() {
+    let fixture = Fixture::new(
+        Shell::Fish,
+        r#"
+format = "MARK${custom.slow}"
+add_newline = false
+[custom.slow]
+command = 'touch rendering; sleep 30'
+when = true
+shell = ["/bin/sh"]
+ignore_timeout = true
+"#,
+    );
+    let output = command(Shell::Fish.program())
+        .args([
+            "--no-config",
+            "--command",
+            r#"
+source "$STARSHIP_INIT"
+__starship_prompt 1 --status=0 >/dev/null
+set -l directory $__starship_stream_directory
+test -d "$directory"; or exit 1
+for attempt in (seq 50)
+    test -f rendering; and break
+    sleep 0.1
+end
+test -f rendering; or exit 2
+__starship_stream_stop
+for attempt in (seq 20)
+    test -d "$directory"; or break
+    sleep 0.1
+end
+test -d "$directory"; and exit 3
+printf 'STOPPED\n'
+"#,
+        ])
+        .envs(fixture.environment(Shell::Fish))
+        .current_dir(fixture.directory.path())
+        .output()
+        .expect("fish starts and stops a stream");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(b"STOPPED\n", output.stdout.as_slice());
+    assert!(output.stderr.is_empty(), "{output:?}");
+}
+
+#[test]
+#[ignore = "requires fish"]
+fn fish_retries_failed_streams_and_caches_complete_prompt_pairs() {
+    let fixture = Fixture::new(Shell::Fish, "format = \"MARK\"\nadd_newline = false\n");
+    // Replace only the native command, keeping the generated integration intact.
+    let source = read_file(&fixture.init).unwrap();
+    fs::write(
+        &fixture.init,
+        source.replace(starship().to_str().unwrap(), "__starship_test_command"),
+    )
+    .unwrap();
+    let output = command(Shell::Fish.program())
+        .arg("--no-config")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fish-stream.fish"))
+        .envs(fixture.environment(Shell::Fish))
+        .current_dir(fixture.directory.path())
+        .output()
+        .expect("fish exercises stream startup and caching");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        b"PASS: stream fallback and prompt pair caching\n",
+        output.stdout.as_slice()
+    );
+    assert!(output.stderr.is_empty(), "{output:?}");
 }
 
 /// A module whose command never finishes, writing the command's process ID to

@@ -390,6 +390,7 @@ later are written only to the log, so that none land in the line being typed.
 Supported shell integrations:
 
 - zsh streams both prompts, including refreshes, vi mode changes, and terminal resizing.
+- fish streams and refreshes both prompts on Unix. With a Windows Starship binary, prompts render synchronously.
 
 ### Options
 
