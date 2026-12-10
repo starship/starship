@@ -1,5 +1,6 @@
 use std::string::ToString;
 
+use super::utils::format;
 use super::{Context, Module, ModuleConfig};
 
 use crate::configs::status::StatusConfig;
@@ -142,46 +143,44 @@ fn format_exit_code<'a>(
         None
     };
 
+    let symbol = match exit_code_int {
+        0 => config.success_symbol,
+        126 if config.map_symbol => config.not_executable_symbol,
+        127 if config.map_symbol => config.not_found_symbol,
+        130 if config.recognize_signal_code && config.map_symbol => config.sigint_symbol,
+        x if (129..256).contains(&x) && config.recognize_signal_code && config.map_symbol => {
+            config.signal_symbol
+        }
+        _ => config.symbol,
+    };
+    let style = if exit_code_int == 0 {
+        config.success_style
+    } else {
+        config.failure_style
+    }
+    .unwrap_or(config.style);
+
+    let map_variable = |variable: &str| match variable {
+        "status" | "int" => Some(exit_code),
+        "hex_status" => Some(hex_status.as_str()),
+        "maybe_int" => maybe_exit_code_number,
+        "common_meaning" => common_meaning,
+        "signal_number" => signal_number.as_deref(),
+        "signal_name" => signal_name,
+        _ => None,
+    };
+
     StringFormatter::new(format).and_then(|formatter| {
         formatter
-            .map_meta(|var, _| match var {
-                "symbol" => match exit_code_int {
-                    0 => Some(config.success_symbol),
-                    126 if config.map_symbol => Some(config.not_executable_symbol),
-                    127 if config.map_symbol => Some(config.not_found_symbol),
-                    130 if config.recognize_signal_code && config.map_symbol => {
-                        Some(config.sigint_symbol)
-                    }
-                    x if (129..256).contains(&x)
-                        && config.recognize_signal_code
-                        && config.map_symbol =>
-                    {
-                        Some(config.signal_symbol)
-                    }
-                    _ => Some(config.symbol),
-                },
-                _ => None,
-            })
             .map_style(|variable| match variable {
-                "style" => Some(Ok(if exit_code_int == 0 {
-                    config.success_style
-                } else {
-                    config.failure_style
-                }
-                .unwrap_or(config.style))),
+                "style" => Some(Ok(style)),
                 _ => None,
             })
-            .map(|variable| match variable {
-                "status" => Some(Ok(exit_code)),
-                "hex_status" => Some(Ok(hex_status.as_ref())),
-                "int" => Some(Ok(exit_code)),
-                "maybe_int" => Ok(maybe_exit_code_number).transpose(),
-                "common_meaning" => Ok(common_meaning).transpose(),
-                "signal_number" => Ok(signal_number.as_deref()).transpose(),
-                "signal_name" => Ok(signal_name).transpose(),
-                _ => None,
-            })
+            .map(|variable| map_variable(variable).map(Ok))
             .map_variables_to_segments(|variable| match variable {
+                "symbol" => Some(format::styled(symbol, style, context, |variable| {
+                    map_variable(variable).map(str::to_owned)
+                })),
                 "pipestatus" if pipestatus.is_none() => {
                     // We might enter this case if pipestatus hasn't
                     // been processed yet, which means that it has been
@@ -270,6 +269,57 @@ mod tests {
     use nu_ansi_term::{Color, Style};
 
     use crate::test::ModuleRenderer;
+
+    #[test]
+    fn conditional_symbol() {
+        for (status, expected) in [(0, Some("okok ".to_owned())), (1, Some("xx ".to_owned()))] {
+            let actual = ModuleRenderer::new("status")
+                .status(status)
+                .config(toml::toml! {
+                    [status]
+                    disabled = false
+                    success_symbol = "ok"
+                    symbol = "x"
+                    format = "$symbol($symbol) "
+                })
+                .collect();
+            assert_eq!(expected, actual, "status: {status}");
+        }
+    }
+
+    #[test]
+    fn conditional_symbol_with_variable() {
+        let expected = Some("E1 ".to_owned());
+        let actual = ModuleRenderer::new("status")
+            .status(1)
+            .config(toml::toml! {
+                [status]
+                disabled = false
+                symbol = "E$int"
+                format = "($symbol) "
+            })
+            .collect();
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn conditional_symbol_empty() {
+        let expected = Some("0|x 1".to_owned());
+        let actual = ModuleRenderer::new("status")
+            .status(1)
+            .pipestatus(&[0, 1])
+            .config(toml::toml! {
+                [status]
+                disabled = false
+                symbol = "x"
+                format = "($symbol )$status"
+                pipestatus = true
+                pipestatus_format = "$pipestatus"
+                pipestatus_separator = "|"
+            })
+            .collect();
+        assert_eq!(expected, actual);
+    }
 
     #[test]
     fn success_status_success_symbol_empty() {
