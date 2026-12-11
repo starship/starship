@@ -2477,16 +2477,16 @@ The `hostname` module shows the system hostname.
 
 ### Options
 
-| Option            | Default                                | Description                                                                                                                           |
-| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `ssh_only`        | `true`                                 | Only show hostname when connected to an SSH session.                                                                                  |
-| `ssh_symbol`      | `'🌐 '`                                | A format string representing the symbol when connected to SSH session.                                                                |
-| `trim_at`         | `'.'`                                  | String that the hostname is cut off at, after the first match. `'.'` will stop after the first dot. `''` will disable any truncation. |
-| `detect_env_vars` | `[]`                                   | Which environment variable(s) should trigger this module.                                                                             |
-| `format`          | `'[$ssh_symbol$hostname]($style) in '` | The format for the module.                                                                                                            |
-| `style`           | `'bold dimmed green'`                  | The style for the module.                                                                                                             |
-| `disabled`        | `false`                                | Disables the `hostname` module.                                                                                                       |
-| `aliases`         | `{}`                                   | Translate system hostnames to something else. If `trim_at` is specified, only the first part will be matched and replaced.            |
+| Option            | Default                                | Description                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ssh_only`        | `true`                                 | Only show hostname when connected to an SSH session.                                                                                                                                                                        |
+| `ssh_symbol`      | `'🌐 '`                                | A format string representing the symbol when connected to SSH session.                                                                                                                                                      |
+| `trim_at`         | `'.'`                                  | String (or list of strings) that the hostname is cut off at, after the first match. `'.'` will stop after the first dot. `''` will disable any truncation. With a list, the hostname is cut at whichever match comes first. |
+| `detect_env_vars` | `[]`                                   | Which environment variable(s) should trigger this module.                                                                                                                                                                   |
+| `format`          | `'[$ssh_symbol$hostname]($style) in '` | The format for the module.                                                                                                                                                                                                  |
+| `style`           | `'bold dimmed green'`                  | The style for the module.                                                                                                                                                                                                   |
+| `disabled`        | `false`                                | Disables the `hostname` module.                                                                                                                                                                                             |
+| `aliases`         | `{}`                                   | Translate system hostnames to something else. If `trim_at` is specified, only the first part will be matched and replaced.                                                                                                  |
 
 ### Variables
 
@@ -2510,6 +2510,15 @@ ssh_only = false
 format = '[$ssh_symbol](bold blue) on [$hostname](bold red) '
 trim_at = '.companyname.com'
 disabled = false
+```
+
+#### Trim multiple domain suffixes
+
+```toml
+# ~/.config/starship.toml
+
+[hostname]
+trim_at = ['.companyname.com', '.corp.companyname.net']
 ```
 
 #### Hide the hostname in remote tmux sessions
