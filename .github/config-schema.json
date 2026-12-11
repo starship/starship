@@ -990,6 +990,8 @@
         "change_offset_style": "bold",
         "change_hash_length": 7,
         "commit_hash_length": 7,
+        "description_truncation_length": 65535,
+        "description_truncation_symbol": "…",
         "disabled": false
       }
     },
@@ -4640,6 +4642,19 @@
           "minimum": 0,
           "maximum": 255,
           "default": 7
+        },
+        "description_truncation_length": {
+          "description": "Truncate the change description if it's longer than this length",
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "default": 65535
+        },
+        "description_truncation_symbol": {
+          "description": "Symbol used to signify description truncation was used",
+          "type": "string",
+          "default": "…"
         },
         "disabled": {
           "description": "Disable the module",

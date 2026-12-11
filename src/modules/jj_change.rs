@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use super::utils::truncate::truncate_text;
 use super::{Context, Module, ModuleConfig};
 
 use crate::configs::jj_change::JJChangeConfig;
@@ -47,6 +48,14 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                     config.commit_hash_length,
                 )
                 .map(Ok),
+                "description" => current.description_first_line.as_deref().map(|desc| {
+                    Ok(truncate_text(
+                        desc,
+                        config.description_truncation_length.into(),
+                        config.description_truncation_symbol,
+                    )
+                    .into())
+                }),
                 _ => None,
             })
             .parse(None, Some(context))
@@ -231,6 +240,57 @@ mod tests {
                 Style::new().dimmed().paint("xwmv"),
                 Style::new().bold().paint("/2"),
             ))
+            .render();
+    }
+
+    #[test]
+    fn test_render_description() {
+        // Empty description should be omitted in conditional format group
+        tester(JJRepo::BASE)
+            .options(toml! {
+                format = "$change( \\($description\\))"
+                prefix_style = ""
+                suffix_style = ""
+            })
+            .expected("pvtxwmv")
+            .render();
+
+        // Non-empty description is rendered
+        tester(JJRepo::CHANGE_WITH_DESCRIPTION)
+            .options(toml! {
+                format = "$change( \\($description\\))"
+                prefix_style = ""
+                suffix_style = ""
+            })
+            .expected(r#"pvtxwmv (feat: add "jj" description)"#)
+            .render();
+    }
+
+    #[test]
+    fn test_render_description_truncation() {
+        tester(JJRepo::CHANGE_WITH_DESCRIPTION)
+            .options(toml! {
+                format = "$description"
+                description_truncation_length = 9
+            })
+            .expected("feat: add…")
+            .render();
+
+        tester(JJRepo::CHANGE_WITH_DESCRIPTION)
+            .options(toml! {
+                format = "$description"
+                description_truncation_length = 9
+                description_truncation_symbol = "#"
+            })
+            .expected("feat: add#")
+            .render();
+
+        tester(JJRepo::CHANGE_WITH_DESCRIPTION)
+            .options(toml! {
+                format = "$description"
+                description_truncation_length = 100
+            })
+            .expected(r#"feat: add "jj" description"#)
             .render();
     }
 }
