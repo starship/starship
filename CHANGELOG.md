@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.28.1](https://github.com/starship/starship/compare/v1.28.0...v1.28.1) - 2026-12-11
+
+### Other
+
+- *(deps)* update rust crate serde_json to 1.0.157
+- *(deps)* update rust crate jsonc-parser to 0.34.2 ([#7953](https://github.com/starship/starship/pull/7953))
+- *(deps)* update rust crate anstream to 1.0.1 ([#7952](https://github.com/starship/starship/pull/7952))
+
 ## [1.28.0](https://github.com/starship/starship/compare/v1.27.0...v1.28.0) (2026-12-06)
 
 
