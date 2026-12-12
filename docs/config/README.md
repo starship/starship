@@ -2109,6 +2109,14 @@ current directory.
 | `disabled`             | `false`                                       | Disables the `git_status` module.                                                                           |
 | `windows_starship`     |                                               | Use this (Linux) path to a Windows Starship executable to render `git_status` when on Windows paths in WSL. |
 | `use_git_executable`   | `false`                                       | Do not use `gitoxide` for computing the status, but use the `git` executable instead.                       |
+| `start_fsmonitor`      | `true`                                        | Start Starship's embedded filesystem monitor when Gitoxide status times out.                              |
+| `fsmonitor_journal_max_age` | `0` | Maximum age of a filesystem monitor event in seconds. `0` uses only the journal's entry and byte limits. |
+
+Gitoxide status has a 40 ms budget without a filesystem monitor and a 500 ms budget when using one.
+A lower `command_timeout` takes precedence. If status times out on a supported local worktree with
+`core.fsmonitor` unset or `true`, Starship can start its monitor and refresh the index in the
+background for a later prompt. The monitor exits after 20 minutes without a client connection.
+Changes to the journal age take effect the next time Starship starts the monitor.
 
 ### Variables
 

@@ -349,10 +349,17 @@ impl<'a> Context<'a> {
                             ..Default::default()
                         },
                         |options, trust| {
-                            options.permissions(gix::open::Permissions {
-                                config,
-                                ..gix::open::Permissions::default_for_level(trust)
-                            })
+                            options
+                                .permissions(gix::open::Permissions {
+                                    config,
+                                    ..gix::open::Permissions::default_for_level(trust)
+                                })
+                                // Preserve the prompt's hook protection in submodules.
+                                .configure_related_repository(|_, options| {
+                                    Ok(std::ops::ControlFlow::Continue(
+                                        options.config_overrides(["core.fsmonitor=false"]),
+                                    ))
+                                })
                         },
                     ) {
                         Ok(repo) => repo,
@@ -873,7 +880,7 @@ fn get_remote_repository_info(
         .map(|r| r.shorten().to_string());
     let name = repository
         .branch_remote_name(branch_name.shorten(), gix::remote::Direction::Fetch)
-        .map(|n| n.as_bstr().to_string());
+        .map(|n| n.to_string());
 
     Some(GitRemote { branch, name })
 }
@@ -1046,7 +1053,7 @@ mod tests {
                 .path(repo_dir.path())
                 .into();
 
-            for (trust, expected) in [(Trust::Full, true), (Trust::Reduced, false)] {
+            for (trust, expected) in [(Trust::Full, reftable || sparse), (Trust::Reduced, false)] {
                 context.set_git_trust(trust);
                 context
                     .git_repo

@@ -5,14 +5,16 @@ use crate::formatter::StringFormatter;
 use crate::segment::Segment;
 use crate::{context, num_configured_starship_threads, num_rayon_threads};
 use gix::bstr::ByteSlice;
+use gix::fsmonitor::{daemon, server::ipc};
 use gix::status::Submodule;
 use regex::Regex;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 const ALL_STATUS_FORMAT: &str =
     "$conflicted$stashed$deleted$renamed$modified$typechanged$staged$untracked";
+const FSMONITOR_REFRESH_TIMEOUT: Duration = Duration::from_millis(5);
 
 /// Creates a module with the Git branch in the current directory
 ///
@@ -329,6 +331,7 @@ fn get_repo_status(
 ) -> Option<RepoStatus> {
     log::debug!("New repo status created");
 
+    let started = Instant::now();
     let mut repo_status = RepoStatus::default();
     let has_untracked = !config.untracked.is_empty();
     let has_branch_status = !config.ahead.is_empty()
@@ -370,27 +373,56 @@ fn get_repo_status(
             (repo_status.ahead, repo_status.behind) = ahead_behind_from_git(context, repo).unzip();
         }
     } else {
-        let gix_repo = repo.open();
+        let mut gix_repo = repo.open();
+        let fsmonitor = gix_repo.config_snapshot().plumbing().boolean_filter(
+            gix::config::tree::Core::FS_MONITOR,
+            gix::config::section::is_trusted,
+        );
+        let trusted = repo.trust == gix::sec::Trust::Full;
+        // The daemon reexecutes the Starship CLI, which is unavailable in the unit test harness.
+        let start_fsmonitor = trusted
+            && !cfg!(test)
+            && config.start_fsmonitor
+            && matches!(fsmonitor, Ok(None | Some(true)));
+        let daemon_endpoint = if start_fsmonitor {
+            gix_repo
+                .fsmonitor_server_context()
+                .ok()
+                .map(|context| context.endpoint)
+        } else {
+            None
+        };
+        let daemon_running = daemon_endpoint
+            .as_deref()
+            .is_some_and(|endpoint| ipc::is_running(endpoint).unwrap_or(false));
+        let use_fsmonitor =
+            daemon_running || (!start_fsmonitor && trusted && matches!(fsmonitor, Ok(Some(true))));
+        let max_scan_ms = if use_fsmonitor { 500 } else { 40 };
+        let deadline =
+            started + Duration::from_millis(context.root_config.command_timeout.min(max_scan_ms));
+        let timed_out = move || Instant::now() >= deadline;
+        // Keep configured fsmonitor hooks from running in the prompt.
+        let fsmonitor_override = match (trusted, fsmonitor) {
+            (false, _) | (_, Err(_)) => Some("core.fsmonitor=false"),
+            (true, Ok(None)) if use_fsmonitor => Some("core.fsmonitor=true"),
+            // Let a timeout trigger startup when Git's native daemon is configured but absent.
+            (true, Ok(Some(true))) if !use_fsmonitor => Some("core.fsmonitor=false"),
+            _ => None,
+        };
+        if let Some(setting) = fsmonitor_override {
+            let mut git_config = gix_repo.config_snapshot_mut();
+            git_config
+                .append_config([setting], gix::config::Source::Api)
+                .ok()?;
+            git_config.commit().ok()?;
+        }
         let git_config = gix_repo.config_snapshot();
-        let is_interrupted = Arc::new(AtomicBool::new(false));
-        std::thread::Builder::new()
-            .name("starship timer".into())
-            .stack_size(256 * 1024)
-            .spawn({
-                let is_interrupted = is_interrupted.clone();
-                let abort_after =
-                    std::time::Duration::from_millis(context.root_config.command_timeout);
-                move || {
-                    std::thread::sleep(abort_after);
-                    is_interrupted.store(true, std::sync::atomic::Ordering::SeqCst);
-                }
-            })
-            .expect("should be able to spawn timer thread");
         // We don't show details in submodules.
         let check_dirty = true;
         let status = gix_repo
             .status(gix::progress::Discard)
             .ok()?
+            .skip_tree_index_if_unchanged(true)
             .index_worktree_submodules(if config.ignore_submodules {
                 Submodule::Given {
                     ignore: gix::submodule::config::Ignore::Dirty,
@@ -410,13 +442,13 @@ fn get_repo_status(
                 } else {
                     Some(num_rayon_threads())
                 };
-                if config.untracked.is_empty() {
+                if !has_untracked {
                     opts.dirwalk_options.take();
                 } else if let Some(opts) = opts.dirwalk_options.as_mut() {
-                    opts.set_emit_untracked(gix::dir::walk::EmissionMode::Matching)
-                        .set_emit_ignored(None)
+                    opts.set_emit_ignored(None)
                         .set_emit_pruned(false)
                         .set_emit_empty_directories(false);
+                    *opts = opts.allow_untyped_untracked(true);
                 }
             })
             .tree_index_track_renames(if config.renamed.is_empty() {
@@ -430,18 +462,18 @@ fn get_repo_status(
                         .unwrap_or_default(),
                 ))
             })
-            .should_interrupt_owned(is_interrupted.clone());
+            .should_interrupt(timed_out);
 
         // This will start the status machinery, collecting status items in the background.
         // Thus, we can do some work in this thread without blocking, before starting to count status items.
-        let status = status.into_iter(None).ok()?;
+        let mut status = status.into_iter(None).ok()?;
 
         if has_branch_status && let Some((ahead, behind)) = ahead_behind(&gix_repo) {
             repo_status.ahead = Some(ahead);
             repo_status.behind = Some(behind);
         }
 
-        for change in status.filter_map(Result::ok) {
+        for change in status.by_ref().filter_map(Result::ok) {
             use gix::status;
             match &change {
                 status::Item::TreeIndex(change) => {
@@ -535,12 +567,53 @@ fn get_repo_status(
             // Keep it for potential reuse by `git_metrics`
             repo_status.changes.push(change);
         }
-        if is_interrupted.load(std::sync::atomic::Ordering::Relaxed) {
+        let ordinary_index = gix_repo.index_path()
+            == gix_repo
+                .current_dir()
+                .join(gix_repo.git_dir())
+                .join("index");
+        if status.outcome_mut().is_none() && timed_out() {
+            // The daemon only refreshes the ordinary index, and optional writes still belong to the caller.
+            if let Some(endpoint) = daemon_endpoint.as_deref()
+                && ordinary_index
+                && git_config
+                    .plumbing()
+                    .boolean_filter(
+                        gix::config::tree::gitoxide::Core::OPTIONAL_LOCKS,
+                        gix::config::section::is_trusted,
+                    )
+                    .is_ok_and(|value| value.unwrap_or(true))
+            {
+                let result =
+                    match daemon::request_status_refresh(endpoint, FSMONITOR_REFRESH_TIMEOUT) {
+                        Err(_) if !daemon_running => {
+                            spawn_fsmonitor_startup(&gix_repo, config.fsmonitor_journal_max_age)
+                        }
+                        result => result.map(|_| ()),
+                    };
+                if let Err(err) = result {
+                    log::debug!("Could not queue a filesystem monitor status refresh: {err}");
+                }
+            }
             repo_status = RepoStatus {
                 ahead: repo_status.ahead,
                 behind: repo_status.behind,
                 ..Default::default()
             };
+        } else if use_fsmonitor
+            && let Some(outcome) = status.outcome_mut()
+            && outcome.has_changes()
+        {
+            // Rewriting the index can take longer than computing status on large worktrees.
+            let queued = ordinary_index
+                && daemon_running
+                && daemon_endpoint.as_deref().is_some_and(|endpoint| {
+                    daemon::request_status_refresh(endpoint, FSMONITOR_REFRESH_TIMEOUT)
+                        .unwrap_or(false)
+                });
+            if !queued && let Some(Err(err)) = outcome.write_changes() {
+                log::debug!("Failed to save Git status index updates: {err}");
+            }
         }
     }
 
@@ -617,6 +690,37 @@ fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
         .ahead_behind_counts(branch.peel_to_id().ok()?, upstream.peel_to_id().ok()?)
         .ok()?;
     Some((counts.ahead, counts.behind))
+}
+
+fn spawn_fsmonitor_startup(repo: &gix::Repository, journal_max_age: u64) -> gix::Result<()> {
+    use gix::error::ResultExt;
+    use std::process::{Command, Stdio};
+
+    // A separate invocation can wait for daemon readiness after the prompt exits.
+    let mut command = Command::try_from(
+        gix::command::prepare(std::env::current_exe().or_error()?)
+            .with_context(repo.command_context()?)
+            .args(["fsmonitor-refresh", &journal_max_age.to_string()]),
+    )?;
+    command
+        .current_dir(repo.current_dir())
+        .env("GIT_COMMON_DIR", repo.current_dir().join(repo.common_dir()))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS};
+        command.creation_flags((CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS).0);
+    }
+    command.spawn().or_error()?;
+    Ok(())
 }
 
 const fn sanitize_rename_tracking(mut config: gix::diff::Rewrites) -> gix::diff::Rewrites {
