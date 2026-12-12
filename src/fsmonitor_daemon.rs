@@ -122,29 +122,11 @@ fn refresh_index(worktree: &Path) -> gix::Result<()> {
     let Some(repo) = open_refresh_repo(worktree)? else {
         return Ok(());
     };
-    let executable = std::env::current_exe().or_error()?;
-    let executable = dunce::simplified(&executable)
-        .to_str()
-        .ok_or_raise(|| message("the monitor hook executable path must be UTF-8"))?;
-    // Hook v2 lets Git refresh both index extensions on platforms without its native daemon.
-    let hook = format!(
-        "core.fsmonitor={} fsmonitor-query",
-        shell_words::quote(executable)
-    );
-    let git =
-        which::which("git").or_raise(|| message("finding Git to refresh the status cache"))?;
+    // A child lets us bound refreshes even when a worktree filter blocks.
     let mut command = Command::try_from(
-        gix::command::prepare(git)
+        gix::command::prepare(std::env::current_exe().or_error()?)
             .with_context(repo.command_context()?)
-            .args([
-                "-c",
-                &hook,
-                "-c",
-                "core.fsmonitorHookVersion=2",
-                "status",
-                "--porcelain=2",
-                "--ignore-submodules=all",
-            ]),
+            .arg("fsmonitor-update-index"),
     )?;
     let result = command
         .current_dir(worktree)
@@ -162,8 +144,44 @@ fn refresh_index(worktree: &Path) -> gix::Result<()> {
         .wait()
         .or_error()?;
     if !result.is_some_and(|status| status.success()) {
-        bail!(message("Git could not complete the status refresh"));
+        bail!(message("Gitoxide could not complete the status refresh"));
     }
+    Ok(())
+}
+
+pub(super) fn update_index() -> gix::Result<()> {
+    let Some(mut repo) = open_refresh_repo(Path::new("."))? else {
+        return Ok(());
+    };
+    let enable_untracked = matches!(
+        repo.config_snapshot().plumbing().boolean_filter(
+            gix::config::tree::Core::UNTRACKED_CACHE,
+            gix::config::section::is_trusted,
+        ),
+        Ok(None)
+    );
+    let mut config = repo.config_snapshot_mut();
+    config.append_config(
+        ["core.fsmonitor=true"]
+            .into_iter()
+            .chain(enable_untracked.then_some("core.untrackedCache=true")),
+        gix::config::Source::Api,
+    )?;
+    config.commit()?;
+
+    let mut status = repo
+        .status(gix::progress::Discard)?
+        .index_worktree_submodules(None)
+        .dirwalk_options(|options| options.allow_untyped_untracked(true))
+        .into_index_worktree_iter(None)?;
+    for entry in status.by_ref() {
+        entry?;
+    }
+    status
+        .into_outcome()
+        .ok_or_raise(|| message("Gitoxide status did not complete"))?
+        .write_changes()
+        .transpose()?;
     Ok(())
 }
 

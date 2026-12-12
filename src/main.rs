@@ -96,6 +96,8 @@ enum Commands {
     #[clap(hide = true)]
     FsmonitorRefresh { journal_max_age: u64 },
     #[clap(hide = true)]
+    FsmonitorUpdateIndex,
+    #[clap(hide = true)]
     FsmonitorQuery {
         version: u8,
         #[clap(allow_hyphen_values = true)]
@@ -225,6 +227,7 @@ fn main() {
         args.command,
         Commands::FsmonitorDaemon { .. }
             | Commands::FsmonitorRefresh { .. }
+            | Commands::FsmonitorUpdateIndex
             | Commands::FsmonitorQuery { .. }
     ) {
         logger::init();
@@ -247,6 +250,9 @@ fn main() {
         }
         Commands::FsmonitorRefresh { journal_max_age } => {
             fsmonitor_daemon::report_error(fsmonitor_daemon::refresh(journal_max_age));
+        }
+        Commands::FsmonitorUpdateIndex => {
+            fsmonitor_daemon::report_error(fsmonitor_daemon::update_index());
         }
         Commands::FsmonitorQuery { version, token } => {
             fsmonitor_daemon::report_error(fsmonitor_daemon::query(version, &token));
