@@ -99,4 +99,20 @@ setopt promptsubst
 
 PROMPT='$('::STARSHIP::' prompt --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT")'
 RPROMPT='$('::STARSHIP::' prompt --right --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT")'
-PROMPT2="$(::STARSHIP:: prompt --continuation)"
+
+# Keep the config path from initialization even if the first continuation follows a cd.
+if [[ ${parameters[STARSHIP_CONFIG]-} == *export* ]]; then
+    __starship_continuation_config=$STARSHIP_CONFIG
+else
+    __starship_continuation_config=$HOME/.config/starship.toml
+fi
+if [[ -n $__starship_continuation_config && $__starship_continuation_config != /* ]]; then
+    __starship_continuation_config=$PWD/$__starship_continuation_config
+fi
+__starship_get_continuation() {
+    STARSHIP_CONFIG="$__starship_continuation_config" ::STARSHIP:: prompt --continuation
+}
+
+# Cache even an empty prompt until the next initialization.
+unset __starship_continuation
+PROMPT2='${__starship_continuation=$(__starship_get_continuation)}'

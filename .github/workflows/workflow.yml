@@ -213,6 +213,10 @@ jobs:
             --accept-source-agreements
           Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Mercurial" -Encoding utf8
 
+      - name: Test | Zsh continuation prompt
+        if: matrix.os == 'macOS-latest' && matrix.rust == 'stable'
+        run: zsh -f tests/zsh-continuation.zsh
+
       # Run the ignored tests that expect the above setup
       - name: Build | Test
         run: "cargo llvm-cov
