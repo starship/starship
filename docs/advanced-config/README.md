@@ -329,6 +329,8 @@ Starship can set the continuation prompt using the `continuation_prompt` option.
 
 Note: `continuation_prompt` should be set to a literal string without any variables.
 
+Note: In `zsh`, Starship renders the continuation prompt on the first incomplete command and reuses it until you initialize Starship again. Relative paths in `STARSHIP_CONFIG` resolve from the directory where you initialized Starship. Zsh treats the rendered text literally. If rendering fails, zsh retries on the next continuation line.
+
 Note: Continuation prompts are only available in the following shells:
 
 - `bash`
