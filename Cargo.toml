@@ -36,6 +36,7 @@ notify = ["notify-rust"]
 
 [dependencies]
 anstream = { version = "1.0.1", default-features = false }
+anstyle-parse = "1.0.1"
 clap = { version = "4.6.10", features = ["derive", "cargo", "unicode"] }
 clap_complete = "4.6.12"
 clap_complete_nushell = "4.6.3"

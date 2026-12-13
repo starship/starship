@@ -146,7 +146,18 @@ pub fn prompt_with_claude_code(args: Properties, target: Target) {
     write!(handle, "{}", get_prompt(&context)).unwrap();
 }
 
+pub fn prompt_for_tmux(mut args: Properties, target: Target) {
+    args.use_path_as_logical_path();
+    let mut context = Context::new(args, target);
+    context.shell = Shell::Unknown;
+    print!("{}", render_prompt(&context, true));
+}
+
 pub fn get_prompt(context: &Context) -> String {
+    render_prompt(context, false)
+}
+
+fn render_prompt(context: &Context, tmux: bool) -> String {
     let config = &context.root_config;
     let mut buf = String::new();
 
@@ -194,6 +205,10 @@ pub fn get_prompt(context: &Context) -> String {
         .parse(None, Some(context))
         .expect("Unexpected error returned in root format variables");
     let painted = Painted::new(&segments, Some(context.width));
+
+    if tmux {
+        return painted.for_tmux();
+    }
 
     if config.add_newline && context.target != Target::Continuation {
         // continuation prompts normally do not include newlines, but they can
@@ -942,5 +957,18 @@ mod test {
         let expected = "user profile";
         let actual = get_prompt(&context);
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn tmux_profile_is_customizable_and_single_line() {
+        let mut context = default_context().set_config(toml::toml! {
+            [profiles]
+            tmux = "[one](red)\ntwo"
+        });
+        context.target = Target::Profile("tmux".to_string());
+        assert_eq!(
+            render_prompt(&context, true),
+            "#[default,fg=red]one#[default] #[default]two#[default]"
+        );
     }
 }

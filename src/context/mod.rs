@@ -936,6 +936,14 @@ pub struct Properties {
     pub shlvl: Option<i64>,
 }
 
+impl Properties {
+    pub fn use_path_as_logical_path(&mut self) {
+        if self.logical_path.is_none() {
+            self.logical_path.clone_from(&self.path);
+        }
+    }
+}
+
 impl Default for Properties {
     fn default() -> Self {
         Self {
@@ -975,6 +983,21 @@ fn parse_width(width: &str) -> Result<usize, ParseIntError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tmux_path_uses_explicit_logical_path_when_present() {
+        use super::Properties;
+        use std::path::PathBuf;
+
+        let mut properties = Properties {
+            path: Some(PathBuf::from("pane path")),
+            ..Default::default()
+        };
+        properties.use_path_as_logical_path();
+        assert_eq!(properties.logical_path, properties.path);
+        properties.logical_path = Some(PathBuf::from("logical path"));
+        properties.use_path_as_logical_path();
+        assert_eq!(properties.logical_path, Some(PathBuf::from("logical path")));
+    }
     use super::*;
     use crate::test::default_context;
     use std::io;
