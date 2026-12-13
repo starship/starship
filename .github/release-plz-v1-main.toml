@@ -1,0 +1,9 @@
+[workspace]
+git_only = true
+release_always = false
+semver_check = false
+git_tag_name = "v{{ version }}"
+git_release_draft = true
+git_release_type = "auto"
+pr_branch_prefix = "release-plz-v1-main-"
+pr_name = "chore(v1-main): release v{{ version }}"

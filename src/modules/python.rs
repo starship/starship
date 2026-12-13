@@ -146,7 +146,10 @@ fn get_prompt_from_venv(venv_path: &Path) -> Option<String> {
 }
 
 fn get_venv_from_path(venv_path: &Path) -> Option<String> {
-    venv_path.file_name()?.to_str().map(|s| s.to_string())
+    venv_path
+        .file_name()?
+        .to_str()
+        .map(std::string::ToString::to_string)
 }
 
 #[cfg(test)]
@@ -157,6 +160,22 @@ mod tests {
     use std::fs::{File, create_dir_all};
     use std::io;
     use std::io::Write;
+
+    #[test]
+    fn conditional_symbol_without_virtualenv() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        File::create(dir.path().join("main.py"))?;
+        let actual = ModuleRenderer::new("python")
+            .path(dir.path())
+            .config(toml::toml! {
+                [python]
+                symbol = "Python"
+                format = "($symbol$virtualenv )"
+            })
+            .collect();
+        assert_eq!(None, actual);
+        dir.close()
+    }
 
     #[test]
     fn test_parse_python_version() {

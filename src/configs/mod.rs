@@ -53,6 +53,10 @@ pub mod hg_branch;
 pub mod hg_state;
 pub mod hostname;
 pub mod java;
+pub mod jj_bookmark;
+pub mod jj_change;
+pub mod jj_metrics;
+pub mod jj_status;
 pub mod jobs;
 pub mod julia;
 pub mod kotlin;
@@ -90,6 +94,7 @@ pub mod rlang;
 pub mod ruby;
 pub mod rust;
 pub mod scala;
+pub mod scaleway;
 pub mod shell;
 pub mod shlvl;
 pub mod singularity;
@@ -228,6 +233,14 @@ pub struct FullConfig<'a> {
     #[serde(borrow)]
     java: java::JavaConfig<'a>,
     #[serde(borrow)]
+    jj_bookmark: jj_bookmark::JJBookmarkConfig<'a>,
+    #[serde(borrow)]
+    jj_change: jj_change::JJChangeConfig<'a>,
+    #[serde(borrow)]
+    jj_metrics: jj_metrics::JJMetricsConfig<'a>,
+    #[serde(borrow)]
+    jj_status: jj_status::JJStatusConfig<'a>,
+    #[serde(borrow)]
     jobs: jobs::JobsConfig<'a>,
     #[serde(borrow)]
     julia: julia::JuliaConfig<'a>,
@@ -300,6 +313,8 @@ pub struct FullConfig<'a> {
     rust: rust::RustConfig<'a>,
     #[serde(borrow)]
     scala: scala::ScalaConfig<'a>,
+    #[serde(borrow)]
+    scaleway: scaleway::ScalewayConfig<'a>,
     #[serde(borrow)]
     shell: shell::ShellConfig<'a>,
     #[serde(borrow)]

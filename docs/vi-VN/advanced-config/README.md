@@ -5,15 +5,14 @@ While Starship is a versatile shell, sometimes you need to do more than edit
 
 > [!WARNING] The configurations in this section are subject to change in future releases of Starship.
 
-## TransientPrompt in PowerShell
+## TransientPrompt trong PowerShell
 
-It is possible to replace the previous-printed prompt with a custom string. This
-is useful in cases where all the prompt information is not always needed. To enable
+Có thể thay thế những prompt đã được in trước đó bằng một chuỗi tùy chỉnh. Điều này hữu ích trong các trường hợp không phải lúc nào cũng cần đến toàn bộ thông tin trong prompt. To enable
 this, run `Enable-TransientPrompt` in the shell session. To make it permanent, put
 this statement in your `$PROFILE`. Transience can be disabled on-the-fly with
 `Disable-TransientPrompt`.
 
-By default, the left side of input gets replaced with `>`. To customize this,
+Theo mặc định, phần bên trái của input được thay thế bằng `>`. To customize this,
 define a new function called `Invoke-Starship-TransientFunction`. For example, to
 display Starship's `character` module here, you would do
 
@@ -27,20 +26,19 @@ Invoke-Expression (&starship init powershell)
 Enable-TransientPrompt
 ```
 
-## TransientPrompt and TransientRightPrompt in Cmd
+## TransientPrompt và TransientRightPrompt trong Cmd
 
-Clink allows you to replace the previous-printed prompt with custom strings. This
-is useful in cases where all the prompt information is not always needed. To enable
+Clink cho phép bạn thay thế prompt đã hiển thị trước đó bằng các chuỗi tùy chỉnh. Điều này hữu ích trong các trường hợp không phải lúc nào cũng cần đến toàn bộ thông tin trong prompt. To enable
 this, run `clink set prompt.transient <value>` where \<value\> can be one of:
 
 - `always`: always replace the previous prompt
 - `same_dir`: replace the previous prompt only if the working directory is same
 - `off`: do not replace the prompt (i.e. turn off transience)
 
-You need to do this only once. Make the following changes to your `starship.lua`
+Bạn chỉ cần thực hiện việc này một lần. Make the following changes to your `starship.lua`
 to customize what gets displayed on the left and on the right:
 
-- By default, the left side of input gets replaced with `>`. To customize this,
+- Theo mặc định, phần bên trái của input được thay thế bằng `>`. To customize this,
   define a new function called `starship_transient_prompt_func`. This function
   receives the current prompt as a string that you can utilize. For example, to
   display Starship's `character` module here, you would do
@@ -54,7 +52,7 @@ end
 load(io.popen('starship init cmd'):read("*a"))()
 ```
 
-- By default, the right side of input is empty. To customize this, define a new
+- Theo mặc định, phía bên phải của input bị bỏ trống. To customize this, define a new
   function called `starship_transient_rprompt_func`. This function receives the
   current prompt as a string that you can utilize. For example, to display
   the time at which the last command was started here, you would do
@@ -66,10 +64,9 @@ end
 load(io.popen('starship init cmd'):read("*a"))()
 ```
 
-## TransientPrompt and TransientRightPrompt in Fish
+## TransientPrompt và TransientRightPrompt trong Fish
 
-It is possible to replace the previous-printed prompt with a custom string. This
-is useful in cases where all the prompt information is not always needed. To enable
+Có thể thay thế những prompt đã được in trước đó bằng một chuỗi tùy chỉnh. Điều này hữu ích trong các trường hợp không phải lúc nào cũng cần đến toàn bộ thông tin trong prompt. To enable
 this, run `enable_transience` in the shell session. To make it permanent, put
 this statement in your `~/.config/fish/config.fish`. Transience can be disabled on-the-fly with
 `disable_transience`.
@@ -88,7 +85,7 @@ starship init fish | source
 enable_transience
 ```
 
-- By default, the right side of input is empty. To customize this, define a new
+- Theo mặc định, phía bên phải của input bị bỏ trống. To customize this, define a new
   function called `starship_transient_rprompt_func`. For example, to display
   the time at which the last command was started here, you would do
 
@@ -100,11 +97,10 @@ starship init fish | source
 enable_transience
 ```
 
-## TransientPrompt and TransientRightPrompt in Bash
+## TransientPrompt và TransientRightPrompt trong Bash
 
 The [Ble.sh](https://github.com/akinomyoga/ble.sh) framework at v0.4 or higher allows you to replace
-the previous-printed prompt with custom strings. This is useful in cases where all
-the prompt information is not always needed. To enable this, put this in `~/.bashrc`
+the previous-printed prompt with custom strings. Điều này hữu ích trong các trường hợp không phải lúc nào cũng cần đến toàn bộ thông tin trong prompt. To enable this, put this in `~/.bashrc`
 `bleopt prompt_ps1_transient=<value>`:
 
 The \<value\> here is a colon-separated list of `always`, `same-dir` and `trim`.
@@ -134,10 +130,9 @@ bleopt prompt_ps1_final='$(starship module character)'
 bleopt prompt_rps1_final='$(starship module time)'
 ```
 
-## Custom pre-prompt and pre-execution Commands in Cmd
+## Các lệnh tùy chỉnh trước prompt và trước khi thực thi trong Cmd
 
-Clink provides extremely flexible APIs to run pre-prompt and pre-exec commands
-in Cmd shell. It is fairly simple to use with Starship. Make the following changes
+Clink cung cấp các API cực kỳ linh hoạt để thực thi các lệnh trước khi hiển thị prompt (pre-prompt) và trước khi thực thi lệnh (pre-exec) trong shell Cmd. Việc sử dụng nó với Starship khá đơn giản. Make the following changes
 to your `starship.lua` file as per your requirements:
 
 - To run a custom function right before the prompt is drawn, define a new
@@ -168,7 +163,7 @@ load(io.popen('starship init cmd'):read("*a"))()
 
 ## Tùy chỉnh các hàm được thực thi trước prompt và các lệnh Linux mặc định của bash shell
 
-Bash không có một preexec/precmd framework chính thống giống như các shells khác.
+Bash không có một preexec/precmd framework chính thống giống như các shell khác.
 Because of this, it is difficult to provide fully customizable hooks in `bash`.
 Tuy nhiên, Starship cho phép bạn viết các hàm riêng của bạn để tùy biến việc render prompt:
 
@@ -193,15 +188,15 @@ starship_precmd_user_func="blastoff"
 function blastoff(){
     echo "🚀"
 }
-trap blastoff DEBUG     # Trap DEBUG *before* running starship
+trap blastoff DEBUG     # Bẫy DEBUG *trước* running starship
 set -o functrace
 eval $(starship init bash)
 set +o functrace
 ```
 
-## Custom pre-prompt and pre-execution Commands in PowerShell
+## Các lệnh tùy chỉnh chạy trước prompt và trước khi thực thi trong PowerShell
 
-PowerShell does not have a formal preexec/precmd framework like most other shells.
+PowerShell không có cơ chế preexec/precmd chính thức như hầu hết các shell khác.
 Because of this, it is difficult to provide fully customizable hooks in `powershell`.
 Tuy nhiên, Starship cho phép bạn viết các hàm riêng của bạn để tùy biến việc render prompt:
 
@@ -273,33 +268,33 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## Enable Right Prompt
+## Enable Right Prompt {#enable-right-prompt}
 
-Some shells support a right prompt which renders on the same line as the input. Starship can
+Một số shell hỗ trợ prompt bên phải, render trên cùng một dòng với input. Starship can
 set the content of the right prompt using the `right_format` option. Any module that can be used
 in `format` is also supported in `right_format`. The `$all` variable will only contain modules
 not explicitly used in either `format` or `right_format`.
 
-Note: The right prompt is a single line following the input location. To right align modules above
+Lưu ý: Prompt bên phải là một dòng duy nhất nằm ngay sau vị trí input. To right align modules above
 the input line in a multi-line prompt, see the [`fill` module](../config/#fill).
 
 `right_format` is currently supported for the following shells: elvish, fish, zsh, xonsh, cmd, nushell, bash.
 
-Note: The [Ble.sh](https://github.com/akinomyoga/ble.sh) framework v0.4 or higher should be installed in order to use right prompt in bash.
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### Ví dụ
 
 ```toml
 # ~/.config/starship.toml
 
-# A minimal left prompt
+# Một prompt tối giản bên trái
 format = """$character"""
 
-# move the rest of the prompt to the right
+# di chuyển phần còn lại của prompt sang bên phải
 right_format = """$all"""
 ```
 
-Produces a prompt like the following:
+Tạo ra một prompt như sau:
 
 ```
 ▶                                   starship on  rprompt [!] is 📦 v0.57.0 via 🦀 v1.54.0 took 17s
@@ -311,38 +306,39 @@ When using `zsh` (v5.0.5+), the shell adds a default trailing space to the right
 ZLE_RPROMPT_INDENT=0
 ```
 
-## Continuation Prompt
+## Prompt Tiếp Nối
 
-Some shells support a continuation prompt along with the normal prompt. This prompt is rendered instead of the normal prompt when the user has entered an incomplete statement (such as a single left parenthesis or quote).
+Một số shell hỗ trợ prompt tiếp nối (Continuation Prompt) bên cạnh prompt thông thường. Prompt này sẽ render thay cho prompt thông thường khi người dùng nhập một câu lệnh chưa hoàn chỉnh (chẳng hạn như chỉ có một dấu ngoặc đơn mở hoặc dấu ngoặc kép).
 
 Starship can set the continuation prompt using the `continuation_prompt` option. The default prompt is `'[∙](bright-black) '`.
 
 Note: `continuation_prompt` should be set to a literal string without any variables.
 
-Note: Continuation prompts are only available in the following shells:
+Lưu ý: Prompt tiếp nối chỉ khả dụng trong các shell sau:
 
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### Ví dụ
 
 ```toml
 # ~/.config/starship.toml
 
-# A continuation prompt that displays two filled-in arrows
+# Một prompt tiếp nối hiển thị hai mũi tên đã được tô
 continuation_prompt = '▶▶ '
 ```
 
-## Statusline for Claude Code
+## Thanh trạng thái cho Claude Code
 
-Starship supports displaying a custom statusline when running inside Claude Code, Anthropic's CLI tool for interactive coding with Claude. This statusline provides real-time information about your Claude session, including the model being used, context window usage, and session costs.
+Starship hỗ trợ hiển thị thanh trạng thái tùy chỉnh khi chạy trong Claude Code, CLI của Anthropic dùng để lập trình tương tác với Claude. Thanh trạng thái này cung cấp thông tin theo thời gian thực về session Claude của bạn, bao gồm mô hình đang được sử dụng, mức độ sử dụng cửa sổ ngữ cảnh (context window) và chi phí của session.
 
 For more information about the Claude Code statusline feature, see the [Claude Code statusline documentation](https://code.claude.com/docs/en/statusline).
 
-### Setup
+### Cài đặt
 
-To use Starship as your Claude Code statusline:
+Để sử dụng Starship làm thanh trạng thái cho Claude Code:
 
 1. Run `/statusline` in Claude Code and ask it to configure Starship, or manually add the following to your `.claude/settings.json`:
 
@@ -357,35 +353,35 @@ To use Starship as your Claude Code statusline:
 
 2. Customize the statusline appearance in your `~/.config/starship.toml` (see [Configuration](#configuration) below)
 
-### Overview
+### Tổng quan
 
 When invoked with `starship statusline claude-code`, Starship receives Claude Code session data via stdin and renders a statusline using a dedicated profile named `claude-code`.
 
-The profile includes three specialized modules:
+Profile bao gồm ba mô-đun chuyên biệt:
 
 - `claude_model`: Displays the current Claude model being used
 - `claude_context`: Shows context window usage with a visual gauge
 - `claude_cost`: Displays session cost and statistics
 
-The default profile format is:
+Định dạng profile mặc định là:
 
 ```toml
 [profiles]
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### Cấu hình
+### Configuration {#configuration}
 
 You can customize the Claude Code statusline by modifying the `claude-code` profile and individual module configurations in your `~/.config/starship.toml`:
 
 ```toml
 # ~/.config/starship.toml
 
-# Customize the claude-code profile
+# Tùy chỉnh profile claude-code
 [profiles]
 claude-code = "$claude_model$claude_context$claude_cost"
 
-# Configure individual modules
+# Cấu hình các mô-đun riêng lẻ
 [claude_model]
 format = "[$symbol$model]($style) "
 symbol = "🤖 "
@@ -400,28 +396,29 @@ format = "[$symbol$cost]($style) "
 symbol = "💰 "
 ```
 
-### Claude Model
+### Mô hình Claude
 
 The `claude_model` module displays the current Claude model being used in the session.
 
 #### Các biến
 
-| Biến            | Ví dụ                        | Mô tả                                                                                                                     |
-| --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `format`        | `'[$symbol$model]($style) '` | Định dạng cho module.                                                                                     |
-| `symbol`        | `'🤖 '`                      | The symbol shown before the model name.                                                                   |
-| `style`         | `'bold blue'`                | Giá trị ghi đè tuỳ chọn `symbol`                                                                                          |
-| `model_aliases` | `{}`                         | Map of model IDs or display names to shorter aliases. Checks ID first, then display name. |
-| `disabled`      | `false`                      | Disables the `claude_model` module.                                                                       |
+| Biến            | Ví dụ                        | Mô tả                                                                                                                                                            |
+| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `'[$symbol$model]($style) '` | Định dạng cho module.                                                                                                                            |
+| `symbol`        | `'🤖 '`                      | Biểu tượng hiển thị trước tên mô hình                                                                                                                            |
+| `style`         | `'bold blue'`                | Giá trị ghi đè tuỳ chọn `symbol`                                                                                                                                 |
+| `model_aliases` | `{}`                         | Ánh xạ các ID mô hình hoặc tên hiển thị sang các bí danh (alias) ngắn gọn hơn Kiểm tra ID trước, sau đó mới đến tên hiển thị. |
+| `disabled`      | `false`                      | Disables the `claude_model` module.                                                                                                              |
 
 #### Các biến
 
-| Biến                          | Ví dụ               | Mô tả                                 |
-| ----------------------------- | ------------------- | ------------------------------------- |
-| model                         | `Claude 3.5 Sonnet` | The display name of the current model |
-| model_id | `claude-3-5-sonnet` | The model ID                          |
-| symbol                        |                     | Giá trị ghi đè của `style`            |
-| style\*                       |                     | Giá trị ghi đè của `style`            |
+| Biến                          | Ví dụ               | Mô tả                                   |
+| ----------------------------- | ------------------- | --------------------------------------- |
+| model                         | `Claude 3.5 Sonnet` | Tên hiển thị của mô hình hiện tại       |
+| model_id | `claude-3-5-sonnet` | ID của mô hình                          |
+| effort                        | `high`              | The reasoning effort level, if reported |
+| symbol                        |                     | Giá trị ghi đè của `style`              |
+| style\*                       |                     | Giá trị ghi đè của `style`              |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -430,47 +427,46 @@ The `claude_model` module displays the current Claude model being used in the se
 ```toml
 # ~/.config/starship.toml
 
-# Basic customization
+# Cấu hình cơ bản
 [claude_model]
 format = "on [$symbol$model]($style) "
 symbol = "🧠 "
 style = "bold cyan"
 
-# Using model aliases for vendor-specific model names
-# You can alias by model ID or display name
-[claude_model.model_aliases]
-# Alias by vendor model ID (e.g. AWS Bedrock)
+# Sử dụng alias mô hình cho các tên mô hình dành riêng cho nhà cung cấp
+# Bạn có thể đặt alias theo ID mô hình hoặc tên hiển thị [claude_model.model_aliases]
+# Đặt alias theo ID mô hình của nhà cung cấp (ví dụ: AWS Bedrock)
 "global.anthropic.claude-sonnet-4-5-20250929-v1:0" = "Sonnet 4.5"
-# Alias by display name
+# Đặt alias theo tên hiển thị
 "Claude Sonnet 4.5 (Vendor Proxy)" = "Sonnet"
 ```
 
 ### Claude Context
 
-The `claude_context` module displays context window usage as a percentage and visual gauge. The style automatically changes based on configurable thresholds.
+The `claude_context` module displays context window usage as a percentage and visual gauge. Kiểu dáng tự động thay đổi dựa trên các ngưỡng có thể cấu hình.
 
 #### Các tuỳ chọn
 
-| Tuỳ chọn               | Mặc định                          | Mô tả                                                              |
-| ---------------------- | --------------------------------- | ------------------------------------------------------------------ |
-| `format`               | `'[$gauge $percentage]($style) '` | Định dạng cho module.                              |
-| `symbol`               | `''`                              | The symbol shown before the gauge.                 |
-| `gauge_width`          | `5`                               | The width of the gauge in characters.              |
-| `gauge_full_symbol`    | `'█'`                             | The symbol used for filled segments of the gauge.  |
-| `gauge_partial_symbol` | `'▒'`                             | The symbol used for partial segments of the gauge. |
-| `gauge_empty_symbol`   | `'░'`                             | The symbol used for empty segments of the gauge.   |
-| `display`              | [see below](#display)             | Threshold and style configurations.                |
-| `disabled`             | `false`                           | Disables the `claude_context` module.              |
+| Tuỳ chọn               | Mặc định                          | Mô tả                                                                              |
+| ---------------------- | --------------------------------- | ---------------------------------------------------------------------------------- |
+| `format`               | `'[$gauge $percentage]($style) '` | Định dạng cho module.                                              |
+| `symbol`               | `''`                              | Biểu tượng hiển thị trước thước đo.                                |
+| `gauge_width`          | `5`                               | Chiều rộng của thước đo tính bằng số ký tự.                        |
+| `gauge_full_symbol`    | `'█'`                             | Ký hiệu được sử dụng cho các segment đã được lấp đầy của thước đo. |
+| `gauge_partial_symbol` | `'▒'`                             | Ký hiệu được sử dụng cho các đoạn segment của thước đo.            |
+| `gauge_empty_symbol`   | `'░'`                             | Ký hiệu được sử dụng cho các segment trống của thước đo.           |
+| `hiển thị`             | [see below](#display)             | Cấu hình ngưỡng và kiểu dáng.                                      |
+| `disabled`             | `false`                           | Disables the `claude_context` module.                              |
 
-##### Display
+##### Hiển thị
 
 The `display` option is an array of objects that define thresholds and styles for different usage levels. The module uses the style from the highest matching threshold or hides the module if `hidden` is `true`.
 
-| Tuỳ chọn    | Mặc định     | Mô tả                                                                    |
-| ----------- | ------------ | ------------------------------------------------------------------------ |
-| `threshold` | `0.0`        | The minimum context windows usage percentage to match this configuration |
-| `style`     | `bold green` | The value of `style` if this display configuration is matched            |
-| `hidden`    | `false`      | Hide this module if this the configuration is matched.   |
+| Tuỳ chọn    | Mặc định     | Mô tả                                                            |
+| ----------- | ------------ | ---------------------------------------------------------------- |
+| `threshold` | `0.0`        | Tỷ lệ sử dụng cửa sổ ngữ cảnh tối thiểu để khớp với cấu hình này |
+| `style`     | `bold green` | The value of `style` if this display configuration is matched    |
+| `hidden`    | `false`      | Ẩn mô-đun này nếu cấu hình khớp.                 |
 
 ```toml
 [[claude_context.display]]
@@ -492,25 +488,25 @@ style = "bold red"
 
 #### Các biến
 
-| Biến                                                                                      | Ví dụ   | Mô tả                                                 |
-| ----------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------- |
-| gauge                                                                                     | `██▒░░` | Visual representation of context usage                |
-| percentage                                                                                | `65%`   | Context usage as a percentage                         |
-| input_tokens                                                         | `45.2k` | Total input tokens in conversation                    |
-| output_tokens                                                        | `12.3k` | Total output tokens in conversation                   |
-| curr_input_tokens                               | `5.1k`  | Input tokens from most recent API call                |
-| curr_output_tokens                              | `1.2k`  | Output tokens from most recent API call               |
-| curr_cache_creation_tokens | `1.5k`  | Cache creation tokens from most recent API call       |
-| curr_cache_read_tokens     | `23.4k` | Cache read tokens from most recent API call           |
-| total_tokens                                                         | `200k`  | Total context window size                             |
-| symbol                                                                                    |         | Giá trị ghi đè của `style`                            |
-| style\*                                                                                   |         | Mirrors the style from the matching display threshold |
+| Biến                                                                                      | Ví dụ   | Mô tả                                            |
+| ----------------------------------------------------------------------------------------- | ------- | ------------------------------------------------ |
+| gauge                                                                                     | `██▒░░` | Visual minh họa việc sử dụng context             |
+| percentage                                                                                | `65%`   | Tỷ lệ phần trăm sử dụng theo context             |
+| input_tokens                                                         | `45.2k` | Tổng số token đầu vào trong cuộc hội thoại       |
+| output_tokens                                                        | `12.3k` | Tổng số token đầu ra trong cuộc hội thoại        |
+| curr_input_tokens                               | `5.1k`  | Các token đầu vào từ lệnh gọi API gần đây nhất   |
+| curr_output_tokens                              | `1.2k`  | Các token đầu ra từ lệnh gọi API gần đây nhất    |
+| curr_cache_creation_tokens | `1.5k`  | Cache các token tạo từ lệnh gọi API gần đây nhất |
+| curr_cache_read_tokens     | `23.4k` | Cache các token đọc từ lệnh gọi API gần đây nhất |
+| total_tokens                                                         | `200k`  | Tổng kích cỡ context window                      |
+| symbol                                                                                    |         | Giá trị ghi đè của `style`                       |
+| style\*                                                                                   |         | Phản ánh kiểu dáng từ ngưỡng hiển thị tương ứng  |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
 #### Các ví dụ
 
-**Minimal gauge-only display**
+**Màn hình tối giản chỉ hiển thị các chỉ số**
 
 ```toml
 # ~/.config/starship.toml
@@ -520,7 +516,7 @@ format = "[$gauge]($style) "
 gauge_width = 10
 ```
 
-**Detailed token information**
+**Thông tin chi tiết về token**
 
 ```toml
 # ~/.config/starship.toml
@@ -529,7 +525,7 @@ gauge_width = 10
 format = "[$percentage ($input_tokens in / $output_tokens out)]($style) "
 ```
 
-**Custom gauge symbols**
+**Các biểu tượng thước đo tùy chỉnh**
 
 ```toml
 # ~/.config/starship.toml
@@ -542,7 +538,7 @@ gauge_width = 10
 format = "[$gauge]($style) "
 ```
 
-**Custom thresholds**
+**Ngưỡng tùy chỉnh**
 
 ```toml
 # ~/.config/starship.toml
@@ -570,24 +566,24 @@ The `claude_cost` module displays the total cost of the current Claude Code sess
 
 #### Các tuỳ chọn
 
-| Tuỳ chọn   | Mặc định                           | Mô tả                                               |
-| ---------- | ---------------------------------- | --------------------------------------------------- |
-| `format`   | `'[$symbol(\\$$cost)]($style) '` | Định dạng cho module.               |
-| `symbol`   | `'💰 '`                            | The symbol shown before the cost.   |
-| `display`  | [see below](#display-1)            | Threshold and style configurations. |
-| `disabled` | `false`                            | Disables the `claude_cost` module.  |
+| Tuỳ chọn   | Mặc định                           | Mô tả                                              |
+| ---------- | ---------------------------------- | -------------------------------------------------- |
+| `format`   | `'[$symbol(\\$$cost)]($style) '` | Định dạng cho module.              |
+| `symbol`   | `'💰 '`                            | Ký hiệu hiển thị trước chi phí.    |
+| `hiển thị` | [see below](#display-1)            | Cấu hình ngưỡng và kiểu dáng.      |
+| `disabled` | `false`                            | Disables the `claude_cost` module. |
 
-##### Display
+##### Hiển thị
 
 The `display` option is an array of objects that define cost thresholds and styles. The module uses the style from the highest matching threshold or hides the module if `hidden` is `true`.
 
-| Tuỳ chọn    | Mặc định     | Mô tả                                                              |
-| ----------- | ------------ | ------------------------------------------------------------------ |
-| `threshold` | `0.0`        | The minimum cost in USD to match this configuration                |
-| `style`     | `bold green` | The value of `style` if this display configuration is matched      |
-| `hidden`    | `false`      | Hide this module if this configuration is matched. |
+| Tuỳ chọn    | Mặc định     | Mô tả                                                                         |
+| ----------- | ------------ | ----------------------------------------------------------------------------- |
+| `threshold` | `0.0`        | Chi phí tối thiểu (tính bằng USD) để đạt được cấu hình này |
+| `style`     | `bold green` | The value of `style` if this display configuration is matched                 |
+| `hidden`    | `false`      | Ẩn mô-đun này nếu cấu hình này khớp.                          |
 
-**Default configuration:**
+**Cấu hình mặc định:**
 
 ```toml
 [[claude_cost.display]]
@@ -605,15 +601,15 @@ style = "bold red"
 
 #### Các biến
 
-| Biến                               | Ví dụ    | Mô tả                                                                  |
-| ---------------------------------- | -------- | ---------------------------------------------------------------------- |
-| cost                               | `1.23`   | Total session cost in USD (formatted to 2 decimals) |
-| duration                           | `1m 30s` | Total session duration                                                 |
-| api_duration  | `45s`    | Total API call duration                                                |
-| lines_added   | `1.2k`   | Total lines of code added                                              |
-| lines_removed | `500`    | Total lines of code removed                                            |
-| symbol                             |          | Giá trị ghi đè của `style`                                             |
-| style\*                            |          | Mirrors the style from the matching display threshold                  |
+| Biến                               | Ví dụ    | Mô tả                                                                                 |
+| ---------------------------------- | -------- | ------------------------------------------------------------------------------------- |
+| cost                               | `1.23`   | Tổng chi phí session (tính bằng USD, định dạng 2 chữ số thập phân) |
+| duration                           | `1m 30s` | Tổng thời lượng session                                                               |
+| api_duration  | `45s`    | Tổng thời gian gọi API                                                                |
+| lines_added   | `1.2k`   | Tổng số dòng code được thêm vào                                                       |
+| lines_removed | `500`    | Tổng số dòng code bị xóa                                                              |
+| symbol                             |          | Giá trị ghi đè của `style`                                                            |
+| style\*                            |          | Phản ánh kiểu dáng từ ngưỡng hiển thị tương ứng                                       |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -638,13 +634,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
+
+```toml
+# ~/.config/starship.toml
 
 # Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## Các chuỗi kiểu
+## Style Strings {#style-strings}
 
 Chuỗi kiểu là một danh sách các từ, được phân cách bởi khoảng trắng. The words are not case sensitive (i.e. `bold` and `BoLd` are considered the same string). Mỗi từ có thể là một trong các từ sau:
 
@@ -662,7 +662,7 @@ Chuỗi kiểu là một danh sách các từ, được phân cách bởi khoả
 - `none`
 
 where `<color>` is a color specifier (discussed below). `fg:<color>` and `<color>` currently do the same thing, though this may change in the future.
-`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise.
+`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` swaps the background and foreground colors. Thứ tự các từ trong chuỗi là không quan trọng.
 
 The `none` token overrides all other tokens in a string if it is not part of a `bg:` specifier, so that e.g. `fg:red none fg:blue` will still create a string with no styling. `bg:none` sets the background to the default color so `fg:red bg:none` is equivalent to `red` or `fg:red` and `bg:green fg:red bg:none` is also equivalent to `fg:red` or `red`. It may become an error to use `none` in conjunction with other tokens in the future.
@@ -678,7 +678,7 @@ Nếu nhiều màu được quy định cho màu chữ/màu nền, cái cuối c
 
 Nếu nhiều màu được quy định cho màu chữ/màu nền, cái cuối cùng trong chuỗi sẽ được ưu tiên.
 
-Not every style string will be displayed correctly by every terminal. In particular, the following known quirks exist:
+Không phải mọi chuỗi kiểu dáng đều sẽ được hiển thị chính xác trên mọi terminal. Cụ thể, tồn tại những điểm khác biệt đặc thù đã biết sau đây:
 
 - Many terminals disable support for `blink` by default.
 - `hidden` is [not supported on iTerm](https://gitlab.com/gnachman/iterm2/-/issues/4564).
