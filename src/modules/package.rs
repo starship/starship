@@ -358,20 +358,23 @@ fn get_cargo_version(context: &Context, config: &PackageConfig) -> Option<String
 }
 
 fn get_nimble_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    if !context
-        .try_begin_scan()?
-        .set_extensions(&["nimble"])
-        .is_match()
-    {
+    let dir_contents = context.dir_contents().ok()?;
+    if !dir_contents.has_extension("nimble") {
         return None;
     }
 
-    let cmd_output = context.exec_cmd("nimble", &["dump", "--json"])?;
-    let nimble_json: json::Value = json::from_str(&cmd_output.stdout).ok()?;
+    let mut nimble_files: Vec<_> = dir_contents
+        .files()
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("nimble"))
+        .collect();
+    nimble_files.sort();
 
-    let raw_version = nimble_json.get("version")?.as_str()?;
-
-    format_version(raw_version, config.version_format)
+    let re = Regex::new(r#"(?m)^\s*version\s*=\s*"(?P<version>[^"]+)""#).unwrap();
+    nimble_files.into_iter().find_map(|file| {
+        let file_contents = read_file(context.current_dir.join(file)).ok()?;
+        let caps = re.captures(&file_contents)?;
+        format_version(&caps["version"], config.version_format)
+    })
 }
 
 fn get_shard_version(context: &Context, config: &PackageConfig) -> Option<String> {
@@ -451,7 +454,7 @@ fn format_version(version: &str, version_format: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test::ModuleRenderer, utils::CommandOutput};
+    use crate::test::ModuleRenderer;
     use nu_ansi_term::Color;
     use std::fs::File;
     use std::io;
@@ -609,67 +612,23 @@ mod tests {
         let config_name = "test_project.nimble";
 
         let config_content = r#"
-version = "0.1.0"
-author = "Mr. nimble"
-description = "A new awesome nimble package"
-license = "MIT"
+version       = "0.1.0"
+author        = "Mr. nimble"
+description   = "A new awesome nimble package"
+license       = "MIT"
 "#;
 
         let project_dir = create_project_dir()?;
         fill_config(&project_dir, config_name, Some(config_content))?;
-
-        let starship_config = toml::toml! {
-            [package]
-            disabled = false
-        };
-        let actual = ModuleRenderer::new("package")
-            .cmd(
-                "nimble dump --json",
-                Some(CommandOutput {
-                    stdout: r#"
-{
-  "name": "test_project.nimble",
-  "version": "0.1.0",
-  "author": "Mr. nimble",
-  "desc": "A new awesome nimble package",
-  "license": "MIT",
-  "skipDirs": [],
-  "skipFiles": [],
-  "skipExt": [],
-  "installDirs": [],
-  "installFiles": [],
-  "installExt": [],
-  "requires": [],
-  "bin": [],
-  "binDir": "",
-  "srcDir": "",
-  "backend": "c"
-}
-"#
-                    .to_owned(),
-                    stderr: String::new(),
-                }),
-            )
-            .path(project_dir.path())
-            .config(starship_config)
-            .collect();
-
-        let expected = Some(format!(
-            "is {} ",
-            Color::Fixed(208).bold().paint(format!("📦 {}", "v0.1.0"))
-        ));
-
-        assert_eq!(actual, expected);
+        expect_output(&project_dir, Some("v0.1.0"), None);
         project_dir.close()
     }
 
     #[test]
-    fn test_extract_nimble_package_version_for_nimble_directory_when_nimble_is_not_available()
-    -> io::Result<()> {
+    fn test_extract_nimble_package_version_without_version() -> io::Result<()> {
         let config_name = "test_project.nimble";
 
         let config_content = r#"
-version = "0.1.0"
 author = "Mr. nimble"
 description = "A new awesome nimble package"
 license = "MIT"
@@ -677,20 +636,7 @@ license = "MIT"
 
         let project_dir = create_project_dir()?;
         fill_config(&project_dir, config_name, Some(config_content))?;
-
-        let starship_config = toml::toml! {
-            [package]
-            disabled = false
-        };
-        let actual = ModuleRenderer::new("package")
-            .cmd("nimble dump --json", None)
-            .path(project_dir.path())
-            .config(starship_config)
-            .collect();
-
-        let expected = None;
-
-        assert_eq!(actual, expected);
+        expect_output(&project_dir, None, None);
         project_dir.close()
     }
 
@@ -698,20 +644,7 @@ license = "MIT"
     fn test_extract_nimble_package_version_for_non_nimble_directory() -> io::Result<()> {
         // Only create an empty directory. There's no .nimble file for this case.
         let project_dir = create_project_dir()?;
-
-        let starship_config = toml::toml! {
-            [package]
-            disabled = false
-        };
-        let actual = ModuleRenderer::new("package")
-            .cmd("nimble dump --json", None)
-            .path(project_dir.path())
-            .config(starship_config)
-            .collect();
-
-        let expected = None;
-
-        assert_eq!(actual, expected);
+        expect_output(&project_dir, None, None);
         project_dir.close()
     }
 
