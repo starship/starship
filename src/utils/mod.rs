@@ -1,6 +1,7 @@
 pub mod env;
 pub mod escape;
 pub mod path;
+pub mod process;
 pub mod serde;
 pub mod statusline;
 #[cfg(windows)]
