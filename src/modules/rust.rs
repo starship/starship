@@ -11,7 +11,7 @@ use serde::Deserialize;
 use super::{Context, Module, ModuleConfig};
 use crate::configs::rust::RustConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
-use crate::utils::{create_command, read_file};
+use crate::utils::read_file;
 
 /// Lazily shares toolchain selection and version detection within one module render.
 struct RustToolchainInfo {
@@ -397,7 +397,7 @@ fn rust_command(
     args: &[&str],
     toolchain: &str,
 ) -> std::io::Result<Output> {
-    let mut command = create_command(program)?;
+    let mut command = context.create_command(program)?;
     #[cfg(test)]
     command.envs(&context.env.env);
     command

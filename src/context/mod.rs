@@ -1,7 +1,10 @@
+use crate::cache::{CommandCache, EnvHash, compute_env_hash};
 use crate::config::{ModuleConfig, StarshipConfig};
 use crate::configs::StarshipRootConfig;
 use crate::module::Module;
-use crate::utils::{CommandOutput, PathExt, create_command, exec_timeout, read_file};
+use crate::utils::{
+    CommandOutput, PathExt, command_from_path, exec_timeout, read_file, resolve_binary,
+};
 
 use crate::modules;
 use crate::utils;
@@ -92,6 +95,12 @@ pub struct Context<'a> {
 
     /// Claude Code session data (when running as statusline)
     pub claude_code_data: Option<Box<ClaudeCodeData>>,
+
+    /// Single-execution cache for resolved binary paths and command outputs
+    cmd_cache: CommandCache,
+
+    /// Lazily computed collision-resistant digest of the environment
+    env_hash: OnceLock<EnvHash>,
 
     /// Avoid issues with unused lifetimes when features are disabled
     _marker: PhantomData<&'a ()>,
@@ -196,6 +205,8 @@ impl<'a> Context<'a> {
             battery_info_provider: &crate::modules::BatteryInfoProviderImpl,
             root_config,
             claude_code_data: None,
+            cmd_cache: CommandCache::new(),
+            env_hash: OnceLock::new(),
             _marker: PhantomData,
         }
     }
@@ -446,6 +457,47 @@ impl<'a> Context<'a> {
             .and_then(|cd| cd.parse::<u128>().ok())
     }
 
+    /// Lazily compute or retrieve the SHA-1 digest of the current environment.
+    pub fn env_hash(&self) -> EnvHash {
+        #[cfg(test)]
+        {
+            if let Some(hash) = self.env_hash.get() {
+                return *hash;
+            }
+            compute_env_hash(&self.env)
+        }
+        #[cfg(not(test))]
+        {
+            *self.env_hash.get_or_init(|| compute_env_hash(&self.env))
+        }
+    }
+
+    /// Resolve a binary name in `PATH` using the context's single-execution binary cache.
+    pub fn resolve_binary<T: AsRef<OsStr>>(&self, binary_name: T) -> Option<PathBuf> {
+        let binary_name = binary_name.as_ref();
+        self.cmd_cache.get_or_resolve_binary(
+            binary_name,
+            &self.current_dir,
+            self.env_hash(),
+            || resolve_binary(binary_name).ok(),
+        )
+    }
+
+    /// Resolve a binary name using the context's binary cache and create a `std::process::Command`.
+    pub fn create_command<T: AsRef<OsStr>>(
+        &self,
+        binary_name: T,
+    ) -> std::io::Result<std::process::Command> {
+        let binary_name = binary_name.as_ref();
+        let full_path = self.resolve_binary(binary_name).ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("Unable to find {binary_name:?} in PATH"),
+            )
+        })?;
+        Ok(command_from_path(full_path))
+    }
+
     /// Execute a command and return the output on stdout and stderr if successful
     #[inline]
     pub fn exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
@@ -454,26 +506,40 @@ impl<'a> Context<'a> {
         args: &[U],
     ) -> Option<CommandOutput> {
         log::trace!("Executing command {cmd:?} with args {args:?} from context");
+        let env_hash = self.env_hash();
+        let timeout = Duration::from_millis(self.root_config.command_timeout);
+
         #[cfg(test)]
-        {
+        let mock_output = {
             let command = crate::utils::display_command(&cmd, args);
-            if let Some(output) = self
-                .cmd
+            self.cmd
                 .get(command.as_str())
                 .cloned()
                 .or_else(|| crate::utils::mock_cmd(&cmd, args))
-            {
-                return output;
-            }
-        }
-        let mut cmd = create_command(cmd).ok()?;
+        };
+
         #[cfg(test)]
-        cmd.envs(&self.env.env);
-        cmd.args(args).current_dir(&self.current_dir);
-        exec_timeout(
-            &mut cmd,
-            Duration::from_millis(self.root_config.command_timeout),
-        )
+        let binary_path = if mock_output.is_some() {
+            PathBuf::from(cmd.as_ref())
+        } else {
+            self.resolve_binary(&cmd)?
+        };
+
+        #[cfg(not(test))]
+        let binary_path = self.resolve_binary(&cmd)?;
+
+        self.cmd_cache
+            .get_or_exec_cmd(binary_path, args, &self.current_dir, env_hash, |bin| {
+                #[cfg(test)]
+                if let Some(output) = mock_output {
+                    return output;
+                }
+                let mut command = command_from_path(bin);
+                #[cfg(test)]
+                command.envs(&self.env.env);
+                command.args(args).current_dir(&self.current_dir);
+                exec_timeout(&mut command, timeout)
+            })
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
@@ -1473,5 +1539,52 @@ mod tests {
         let expected_path = Path::new(r"C:\");
 
         assert_eq!(&context.current_dir, expected_path);
+    }
+
+    #[test]
+    fn exec_cmd_caches_real_process_execution_and_isolates_args() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let counter_file_a = dir.path().join("count_a");
+        let counter_file_b = dir.path().join("count_b");
+
+        let context = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            dir.path().to_path_buf(),
+            dir.path().to_path_buf(),
+            Env::default(),
+        );
+
+        // Execute a real command in `current_dir` that appends to a relative file
+        // so we can verify it only spawns once per distinct argument vector.
+        let (bin, args_a, args_b): (&str, &[&str], &[&str]) = if cfg!(windows) {
+            (
+                "cmd",
+                &["/C", "echo run>>count_a && echo out_a"],
+                &["/C", "echo run>>count_b && echo out_b"],
+            )
+        } else {
+            (
+                "sh",
+                &["-c", "echo run >> count_a && echo out_a"],
+                &["-c", "echo run >> count_b && echo out_b"],
+            )
+        };
+
+        let first = context.exec_cmd(bin, args_a).expect("first exec_cmd");
+        let second = context.exec_cmd(bin, args_a).expect("second exec_cmd");
+        let different = context.exec_cmd(bin, args_b).expect("different exec_cmd");
+
+        assert_eq!(first.stdout.trim(), "out_a");
+        assert_eq!(second.stdout.trim(), "out_a");
+        assert_eq!(different.stdout.trim(), "out_b");
+
+        let runs_a = crate::utils::read_file(&counter_file_a)?.lines().count();
+        let runs_b = crate::utils::read_file(&counter_file_b)?.lines().count();
+        assert_eq!(runs_a, 1, "Identical command should only be spawned once");
+        assert_eq!(runs_b, 1);
+
+        dir.close()
     }
 }
