@@ -26,7 +26,6 @@ $null = New-Module starship {
     function Invoke-Native {
         param($Executable, $Arguments)
         $startInfo = New-Object System.Diagnostics.ProcessStartInfo -ArgumentList $Executable -Property @{
-            StandardOutputEncoding = [System.Text.Encoding]::UTF8;
             RedirectStandardOutput = $true;
             RedirectStandardError = $true;
             CreateNoWindow = $true;
@@ -52,22 +51,48 @@ $null = New-Module starship {
             $startInfo.Arguments = $escaped -Join ' ';
         }
         $process = [System.Diagnostics.Process]::Start($startInfo)
+        try {
+            # Read the output and error streams asynchronously
+            # Avoids potential deadlocks when the child process fills one of the buffers
+            # https://docs.microsoft.com/en-us/dotnet/api/system.diagnostics.process.standardoutput?view=net-6.0#remarks
+            $stdout = New-Object System.IO.MemoryStream
+            $stderr = New-Object System.IO.MemoryStream
+            $stdoutSync = [System.IO.Stream]::Synchronized($stdout)
+            $stderrSync = [System.IO.Stream]::Synchronized($stderr)
+            $copies = [System.Threading.Tasks.Task[]]@(
+                $process.StandardOutput.BaseStream.CopyToAsync($stdoutSync),
+                $process.StandardError.BaseStream.CopyToAsync($stderrSync)
+            )
 
-        # Read the output and error streams asynchronously
-        # Avoids potential deadlocks when the child process fills one of the buffers
-        # https://docs.microsoft.com/en-us/dotnet/api/system.diagnostics.process.standardoutput?view=net-6.0#remarks
-        $stdout = $process.StandardOutput.ReadToEndAsync()
-        $stderr = $process.StandardError.ReadToEndAsync()
-        [System.Threading.Tasks.Task]::WaitAll(@($stdout, $stderr))
+            # Wait for starship to exit rather than for EOF on its pipes: a descendant that outlives
+            # starship (e.g. an orphaned grandchild of a timed-out command) inherits the pipes and
+            # would otherwise hang the prompt until it exits.
+            $process.WaitForExit()
+            if (-not [System.Threading.Tasks.Task]::WaitAll($copies, 1000)) {
+                $host.ui.WriteErrorLine("starship: a descendant process is holding the prompt's output pipe open; not waiting for it")
+            }
 
-        # stderr isn't displayed with this style of invocation
-        # Manually write it to console
-        if ($stderr.Result.Trim() -ne '') {
-            # Write-Error doesn't work here
-            $host.ui.WriteErrorLine($stderr.Result)
+            # Stream.Synchronized locks on the underlying MemoryStream for every write, so
+            # taking the same monitor lets us snapshot safely even if CopyToAsync is still running.
+            [System.Threading.Monitor]::Enter($stderr)
+            try { $stderrBytes = $stderr.ToArray() } finally { [System.Threading.Monitor]::Exit($stderr) }
+            [System.Threading.Monitor]::Enter($stdout)
+            try { $stdoutBytes = $stdout.ToArray() } finally { [System.Threading.Monitor]::Exit($stdout) }
+
+            # stderr isn't displayed with this style of invocation
+            # Manually write it to console
+            $stderrText = [System.Text.Encoding]::UTF8.GetString($stderrBytes)
+            if ($stderrText.Trim() -ne '') {
+                # Write-Error doesn't work here
+                $host.ui.WriteErrorLine($stderrText)
+            }
+
+            [System.Text.Encoding]::UTF8.GetString($stdoutBytes)
+        } finally {
+            $process.StandardOutput.Dispose()
+            $process.StandardError.Dispose()
+            $process.Dispose()
         }
-
-        $stdout.Result;
     }
 
     function Enable-TransientPrompt {
