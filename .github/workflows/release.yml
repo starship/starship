@@ -3,6 +3,11 @@ on:
   push:
     branches:
       - main
+      - v1-main
+
+permissions:
+  contents: read
+
 env:
   CARGO_INCREMENTAL: 0
   CARGO_NET_RETRY: 10
@@ -12,25 +17,73 @@ env:
 
 jobs:
   # Update release PR
-  release_please:
-    name: Release Please
+  release_plz_pr:
+    name: Release-plz PR
     runs-on: ubuntu-latest
     if: github.repository == 'starship/starship'
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: release-plz-${{ github.ref }}
+      cancel-in-progress: false
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
-        id: release
+      - name: Setup | Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          release-type: rust
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup | Prune tags from other branches
+        run: git tag --no-merged HEAD | xargs -r git tag -d
+
+      - name: Setup | Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - name: Release | Update release PR
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release-pr
+          config: ${{ github.ref_name == 'v1-main' && '.github/release-plz-v1-main.toml' || 'release-plz.toml' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Create Git tag and draft GitHub release when a release PR is merged
+  release_plz_release:
+    name: Release-plz release
+    runs-on: ubuntu-latest
+    if: github.repository == 'starship/starship'
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      tag_name: ${{ fromJSON(steps.release.outputs.releases)[0].tag }}
+    steps:
+      - name: Setup | Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup | Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - name: Release | Create release
+        id: release
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release
+          config: ${{ github.ref_name == 'v1-main' && '.github/release-plz-v1-main.toml' || 'release-plz.toml' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Build sources for every OS
   github_build:
     name: Build release binaries
-    needs: release_please
-    if: ${{ needs.release_please.outputs.release_created == 'true' }}
+    needs: release_plz_release
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -93,7 +146,10 @@ jobs:
       RUSTFLAGS: ${{ matrix.rustflags || '' }}
     steps:
       - name: Setup | Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.release_plz_release.outputs.tag_name }}
 
       - name: Setup | Rust
         run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} --no-self-update
@@ -101,24 +157,24 @@ jobs:
       - name: Setup | Install cargo-wix [Windows]
         continue-on-error: true
         if: matrix.os == 'windows-latest'
-        run: cargo install --version 0.3.8 cargo-wix
+        run: cargo install --version 0.3.9 cargo-wix
         env:
           # cargo-wix does not require static crt
           RUSTFLAGS: ""
 
       - name: Setup | Install cross [Linux]
         if: matrix.os == 'ubuntu-latest' && !matrix.use_zigbuild
-        uses: taiki-e/install-action@b8cecb83565409bcc297b2df6e77f030b2a468d5 # v2.82.0
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
         with:
-          tool: cross@0.2.5
+          tool: cross
 
       - name: Setup | Install Zig [riscv64]
         if: matrix.use_zigbuild
-        run: pip install ziglang==0.16.0
+        run: pip install ziglang==0.17.1
 
       - name: Setup | Install cargo-zigbuild [riscv64]
         if: matrix.use_zigbuild
-        uses: taiki-e/install-action@b8cecb83565409bcc297b2df6e77f030b2a468d5 # v2.82.0
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
         with:
           tool: cargo-zigbuild
 
@@ -146,7 +202,7 @@ jobs:
         continue-on-error: true
         if: matrix.os == 'windows-latest'
         id: unsigned-artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ matrix.name }}
           path: |
@@ -156,7 +212,7 @@ jobs:
       - name: Sign | Sign [Windows]
         continue-on-error: true
         if: matrix.os == 'windows-latest'
-        uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2.2
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
@@ -181,7 +237,7 @@ jobs:
           cd -
 
       - name: Release | Upload artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.name }}
@@ -189,7 +245,7 @@ jobs:
       - name: Release | Upload installer artifacts [Windows]
         continue-on-error: true
         if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: starship-${{ matrix.target }}.msi
           path: target/${{ matrix.target }}/release/starship-${{ matrix.target }}.msi
@@ -198,7 +254,8 @@ jobs:
   notarize_and_pkgbuild:
     runs-on: macos-latest
     continue-on-error: true
-    needs: [github_build, merge_crowdin_pr]
+    needs: [release_plz_release, github_build, merge_crowdin_pr]
+    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && needs.github_build.result == 'success' && (needs.merge_crowdin_pr.result == 'success' || needs.merge_crowdin_pr.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -216,13 +273,14 @@ jobs:
     env:
       KEYCHAIN_FILENAME: app-signing.keychain-db
       KEYCHAIN_ENTRY: AC_PASSWORD
-      STARSHIP_VERSION: ${{ needs.release_please.outputs.tag_name }}
+      STARSHIP_VERSION: ${{ needs.release_plz_release.outputs.tag_name }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Required to include the recently merged Crowdin PR
-          ref: main
+          persist-credentials: false
+          # Required to include the recently merged Crowdin PR on main
+          ref: ${{ github.ref_name }}
 
       - name: Notarize | Set up secrets
         env:
@@ -256,9 +314,9 @@ jobs:
           xcrun notarytool store-credentials "$KEYCHAIN_ENTRY" --team-id "$APPLEID_TEAMID" --apple-id "$APPLEID_USERNAME" --password "$APPLEID_PASSWORD" --keychain "$KEYCHAIN_PATH"
 
       - name: Setup | Node
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.18.0
+          node-version: 26.14.0
 
       - name: Notarize | Build docs
         run: |
@@ -267,7 +325,7 @@ jobs:
           npm run build
 
       - name: Notarize | Download artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ matrix.name }}
           path: artifacts
@@ -279,7 +337,7 @@ jobs:
         run: bash install/macos_packages/build_and_notarize.sh starship docs ${{ matrix.arch }} ${{ matrix.pkgname }}
 
       - name: Notarize | Upload Notarized Flat Installer
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.pkgname }}
           path: ${{ matrix.pkgname }}
@@ -288,7 +346,7 @@ jobs:
         run: tar czvf ${{ matrix.name }} starship
 
       - name: Notarize | Upload Notarized Binary
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.name }}
@@ -303,57 +361,69 @@ jobs:
   # Create GitHub release with Rust build targets and release notes
   upload_artifacts:
     name: Add Build Artifacts to Release
-    needs: [release_please, github_build, notarize_and_pkgbuild]
+    needs: [release_plz_release, github_build, notarize_and_pkgbuild]
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Setup | Artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
 
       - name: Setup | Checksums
         run: for file in starship-*/starship-*; do openssl dgst -sha256 -r "$file" | awk '{print $1}' > "${file}.sha256"; done
 
-      - name: Setup | Publish Release
-        run: gh release edit ${{ needs.release_please.outputs.tag_name }} --draft=false --repo=starship/starship
+      - name: Build | Add Artifacts to Release
+        run: gh release upload "$RELEASE_TAG" starship-*/starship-* --repo starship/starship
         env:
+          RELEASE_TAG: ${{ needs.release_plz_release.outputs.tag_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build | Add Artifacts to Release
-        run: gh release upload ${{ needs.release_please.outputs.tag_name }} starship-*/starship-* --repo starship/starship
+      - name: Setup | Publish Release
+        run: gh release edit "$RELEASE_TAG" --draft=false --repo=starship/starship
         env:
+          RELEASE_TAG: ${{ needs.release_plz_release.outputs.tag_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Publish starship to Crates.io
   cargo_publish:
     name: Publish Cargo Package
     runs-on: ubuntu-latest
-    needs: [release_please, upload_artifacts]
-    if: ${{ needs.release_please.outputs.release_created == 'true' }}
+    environment: crates-io
+    needs: [release_plz_release, upload_artifacts]
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
     permissions:
+      contents: read
       id-token: write
     steps:
       - name: Setup | Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.release_plz_release.outputs.tag_name }}
 
       - name: Setup | Rust
         run: rustup toolchain install stable --profile minimal --no-self-update
 
       - name: Build | Authenticate
-        uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18 # v1.0.5
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
 
       - name: Build | Publish
-        run: cargo publish --token ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
   update_brew_formula:
     name: Update Brew Formula
     runs-on: ubuntu-latest
-    needs: [release_please, upload_artifacts]
-    if: ${{ needs.release_please.outputs.release_created == 'true' }}
+    needs: [release_plz_release, upload_artifacts]
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
     steps:
-      - uses: mislav/bump-homebrew-formula-action@ccf2332299a883f6af50a1d2d41e5df7904dd769 # v4.1
+      - uses: mislav/bump-homebrew-formula-action@f865c8b0dbebd6e263cc06782a0e974c61cf12d2 # v4.2
         with:
           formula-name: starship
-          tag-name: ${{ needs.release_please.outputs.tag_name }}
+          tag-name: ${{ needs.release_plz_release.outputs.tag_name }}
         env:
           # Used for creating the formula update PR
           COMMITTER_TOKEN: ${{ secrets.GH_PAT }}
@@ -363,63 +433,72 @@ jobs:
   winget_update:
     name: Update Winget Manifest
     runs-on: windows-latest
-    needs: [release_please, github_build, upload_artifacts]
-    if: ${{ needs.release_please.outputs.release_created == 'true' }}
+    needs: [release_plz_release, github_build, upload_artifacts]
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
     env:
-      URL_64: https://github.com/starship/starship/releases/download/${{ needs.release_please.outputs.tag_name }}/starship-x86_64-pc-windows-msvc
-      URL_32: https://github.com/starship/starship/releases/download/${{ needs.release_please.outputs.tag_name }}/starship-i686-pc-windows-msvc
-      URL_ARM: https://github.com/starship/starship/releases/download/${{ needs.release_please.outputs.tag_name }}/starship-aarch64-pc-windows-msvc
+      RELEASE_TAG: ${{ needs.release_plz_release.outputs.tag_name }}
+      URL_64: https://github.com/starship/starship/releases/download/${{ needs.release_plz_release.outputs.tag_name }}/starship-x86_64-pc-windows-msvc
+      URL_32: https://github.com/starship/starship/releases/download/${{ needs.release_plz_release.outputs.tag_name }}/starship-i686-pc-windows-msvc
+      URL_ARM: https://github.com/starship/starship/releases/download/${{ needs.release_plz_release.outputs.tag_name }}/starship-aarch64-pc-windows-msvc
     steps:
       # Publishing will fail if the repo is too far behind the upstream
       - run: gh repo sync matchai/winget-pkgs
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}
       - run: |
-          $version = '${{ needs.release_please.outputs.tag_name }}'.replace('v', '')
+          $version = $env:RELEASE_TAG.replace('v', '')
           iwr https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
           ./wingetcreate.exe update Starship.Starship -s -v $version `
-            -u ${{ env.URL_64 }}.msi  ${{ env.URL_64 }}.zip `
-               ${{ env.URL_32 }}.msi  ${{ env.URL_32 }}.zip `
-               ${{ env.URL_ARM }}.msi ${{ env.URL_ARM }}.zip `
-            -t ${{ secrets.GH_PAT }}
+            -u "$($env:URL_64).msi" "$($env:URL_64).zip" `
+               "$($env:URL_32).msi" "$($env:URL_32).zip" `
+               "$($env:URL_ARM).msi" "$($env:URL_ARM).zip" `
+            -t $env:GH_PAT
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
 
   choco_update:
     name: Update Chocolatey Package
     runs-on: windows-latest
-    needs: [release_please, github_build, upload_artifacts]
-    if: ${{ needs.release_please.outputs.release_created == 'true' }}
+    needs: [release_plz_release, github_build, upload_artifacts]
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
     steps:
       - name: Setup | Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.release_plz_release.outputs.tag_name }}
       - name: Setup | Artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       - run: pwsh ./install/windows/choco/update.ps1
         env:
-          STARSHIP_VERSION: ${{ needs.release_please.outputs.tag_name }}
+          STARSHIP_VERSION: ${{ needs.release_plz_release.outputs.tag_name }}
           PUSH_TOKEN: ${{ secrets.CHOCO_TOKEN }}
 
   merge_crowdin_pr:
     name: Merge Crowdin PR
     runs-on: ubuntu-latest
-    needs: release_please
-    if: ${{ needs.release_please.outputs.release_created == 'true' }}
+    needs: release_plz_release
+    if: ${{ github.ref_name == 'main' && needs.release_plz_release.outputs.releases_created == 'true' }}
     continue-on-error: true
     steps:
       - name: Setup | Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Merge | Merge Crowdin PR
         run: gh pr merge l10n_main --squash --repo=starship/starship
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}
 
   publish_docs:
-    name: Trigger docs deployment
-    runs-on: ubuntu-latest
-    needs: merge_crowdin_pr
-    steps:
-      - name: Setup | Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - name: Trigger workflow dispatch
-        run: gh workflow run publish-docs.yml
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    name: Publish docs
+    needs: [release_plz_release, merge_crowdin_pr]
+    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && (needs.merge_crowdin_pr.result == 'success' || needs.merge_crowdin_pr.result == 'skipped') }}
+    permissions:
+      contents: read
+    uses: $/.github/workflows/publish-docs.yml
+    with:
+      ref: ${{ github.ref_name }}
+    secrets:
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}

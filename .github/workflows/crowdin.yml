@@ -1,0 +1,66 @@
+# Sync source docs to Crowdin, run TM auto-translate, and open/update the translations PR.
+name: Crowdin Sync
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: crowdin-sync
+  cancel-in-progress: false
+
+jobs:
+  crowdin_sync:
+    name: Crowdin Sync
+    runs-on: ubuntu-latest
+    # Prevent this workflow from running (and failing) on forks
+    if: github.repository == 'starship/starship'
+    permissions:
+      contents: read
+    env:
+      CROWDIN_PROJECT_ID: 372655
+      CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_API_TOKEN }}
+    steps:
+      - name: Setup | Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup | Create GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.STARSHIP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.STARSHIP_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Crowdin | Upload sources
+        uses: crowdin/github-action@5b9790df740c85af5412a3a3a91b24988d5d324f # v3.5.1
+        with:
+          upload_sources: true
+          download_translations: false
+          crowdin_branch_name: main
+
+      - name: Crowdin | Auto-translate with TM
+        uses: crowdin/github-action@5b9790df740c85af5412a3a3a91b24988d5d324f # v3.5.1
+        with:
+          upload_sources: false
+          command: auto-translate
+          command_args: --method tm --branch main --no-progress --no-colors
+
+      - name: Crowdin | Download translations
+        uses: crowdin/github-action@5b9790df740c85af5412a3a3a91b24988d5d324f # v3.5.1
+        with:
+          upload_sources: false
+          download_translations: true
+          crowdin_branch_name: main
+          localization_branch_name: l10n_main
+          pull_request_base_branch_name: main
+          pull_request_title: 'docs(i18n): new Crowdin updates'
+          commit_message: 'docs(i18n): new Crowdin updates'
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}

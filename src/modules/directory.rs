@@ -50,10 +50,14 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     log::debug!("Physical dir: {physical_dir:?}");
     log::debug!("Display dir: {display_dir:?}");
 
+    // Setting either repo root style splits the path around the repo root
+    let highlight_repo_root =
+        config.repo_root_style.is_some() || config.before_repo_root_style.is_some();
+
     // Attempt repository path contraction (if we are in a git repository)
     // Otherwise use the logical path, automatically contracting
-    let repo = if config.truncate_to_repo || config.repo_root_style.is_some() {
-        context.get_repo().ok()
+    let repo = if config.truncate_to_repo || highlight_repo_root {
+        context.get_git_repo().ok()
     } else {
         None
     };
@@ -110,24 +114,34 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         String::new()
     };
 
-    let path_vec = match &repo.and_then(|r| r.workdir.as_ref()) {
-        Some(repo_root) if config.repo_root_style.is_some() => {
-            let contracted_path = contract_repo_path(display_dir, repo_root)?;
+    // The path is only split around the repo root when there is a root to
+    // highlight and the logical path actually lies under it. A symlink pointing
+    // sideways into a subdirectory of the repo resolves into it without sharing
+    // a prefix with it, so it has no contracted form and is not split.
+    let split_at_repo_root = repo
+        .and_then(|r| r.workdir.as_ref())
+        .filter(|_| highlight_repo_root)
+        .and_then(|repo_root| contract_repo_path(display_dir, repo_root))
+        .and_then(|contracted_path| {
             let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
             let after_repo_root = contracted_path.replacen(repo_path_vec[0], "", 1);
             let num_segments_after_root = after_repo_root.split('/').count();
 
-            if config.truncation_length == 0
-                || ((num_segments_after_root - 1) as i64) < config.truncation_length
-            {
-                let root = repo_path_vec[0];
-                let before = before_root_dir(&dir_string, &contracted_path);
-                [prefix + before, root.to_string(), after_repo_root]
-            } else {
-                [String::new(), String::new(), prefix + dir_string.as_str()]
-            }
-        }
-        _ => [String::new(), String::new(), prefix + dir_string.as_str()],
+            (config.truncation_length == 0
+                || ((num_segments_after_root - 1) as i64) < config.truncation_length)
+                .then(|| {
+                    [
+                        before_root_dir(&dir_string, &contracted_path).to_string(),
+                        repo_path_vec[0].to_string(),
+                        after_repo_root,
+                    ]
+                })
+        });
+
+    let path_vec = match split_at_repo_root {
+        Some([before_root, root, after_root]) => [prefix + &before_root, root, after_root],
+        // the whole path in one segment, with no repo root to highlight
+        None => [String::new(), String::new(), prefix + dir_string.as_str()],
     };
 
     let path_vec = if config.use_os_path_sep {
@@ -572,6 +586,36 @@ mod tests {
             symlink(&src_dir, &symlink_dir)?;
 
             let actual = ModuleRenderer::new("directory")
+                .env("HOME", tmp_dir.path().to_str().unwrap())
+                .path(symlink_dir)
+                .collect();
+            let expected = Some(format!("{} ", Color::Cyan.bold().paint("~/fuel-gauge")));
+
+            assert_eq!(expected, actual);
+
+            tmp_dir.close()
+        }
+
+        #[test]
+        #[ignore]
+        fn highlight_git_root_dir_symlinked_out_of_tree() -> io::Result<()> {
+            // Same shape as above, but with repo_root_style set, which is what
+            // selects the contracting branch. The symlink resolves into the repo
+            // without sharing a prefix with it, so there is no contracted form,
+            // and that used to abandon the module and print nothing at all.
+            let tmp_dir = TempDir::new_in(home_dir().unwrap().as_path())?;
+            let repo_dir = tmp_dir.path().join("above-repo").join("rocket-controls");
+            let src_dir = repo_dir.join("src/meters/fuel-gauge");
+            let symlink_dir = tmp_dir.path().join("fuel-gauge");
+            fs::create_dir_all(&src_dir)?;
+            init_repo(&repo_dir)?;
+            symlink(&src_dir, &symlink_dir)?;
+
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    repo_root_style = "bold red"
+                })
                 .env("HOME", tmp_dir.path().to_str().unwrap())
                 .path(symlink_dir)
                 .collect();
@@ -1796,6 +1840,38 @@ mod tests {
     }
 
     #[test]
+    fn highlight_git_root_dir_before_repo_root_style_only() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("above").join("repo");
+        let dir = repo_dir.join("src/sub/path");
+        fs::create_dir_all(&dir)?;
+        init_repo(&repo_dir).unwrap();
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 5
+                truncation_symbol = "…/"
+                truncate_to_repo = false
+                before_repo_root_style = "blue"
+            })
+            .path(dir)
+            .collect();
+        // repo_root_style falls back to style, so the root and the rest of the
+        // path share one style
+        let expected = Some(format!(
+            "{}{}{} ",
+            Color::Blue.prefix(),
+            convert_path_sep("…/above/"),
+            Color::Cyan
+                .bold()
+                .paint(convert_path_sep("repo/src/sub/path"))
+        ));
+        assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
     fn highlight_git_root_dir_zero_truncation_length() -> io::Result<()> {
         let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
         let repo_dir = tmp_dir.path().join("above").join("repo");
@@ -1905,5 +1981,25 @@ mod tests {
             before_root_dir("~/user/gitrepo-diff/gitrepo", "aaa"),
             "~/user/gitrepo-diff/gitrepo".to_string()
         );
+    }
+
+    #[test]
+    fn a_directory_name_shows_rather_than_performs_its_controls() {
+        let hostile = PathBuf::from("/tmp/evil\x1b]52;c;SGk=\x07dir\x1b[2Jname");
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                use_os_path_sep = false
+            })
+            .path(hostile)
+            .collect();
+        let expected = Some(format!(
+            "{} ",
+            Color::Cyan
+                .bold()
+                .paint("/tmp/evil^[]52;c;SGk=^Gdir^[[2Jname")
+        ));
+
+        assert_eq!(expected, actual);
     }
 }

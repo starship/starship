@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use ini::Ini;
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 use serde_json as json;
 use sha1::{Digest, Sha1};
 
@@ -179,7 +179,7 @@ fn get_credentials_duration(
         expires_at?.parse::<Timestamp>().ok()
     }?;
 
-    Some(expiration_date.as_second() - Zoned::now().timestamp().as_second())
+    Some(expiration_date.as_second() - ZonedDateTime::now().timestamp().as_second())
 }
 
 fn alias_name(name: Option<String>, aliases: &HashMap<String, &str>) -> Option<String> {
@@ -227,6 +227,8 @@ fn has_defined_credentials(
         "AWS_ACCESS_KEY_ID",
         "AWS_SECRET_ACCESS_KEY",
         "AWS_SESSION_TOKEN",
+        "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+        "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
     ];
 
     // accept if set through environment variable
@@ -402,6 +404,20 @@ mod tests {
     }
 
     #[test]
+    fn conditional_symbol_without_profile() {
+        let actual = ModuleRenderer::new("aws")
+            .env("AWS_REGION", "ap-northeast-2")
+            .env("AWS_ACCESS_KEY_ID", "dummy")
+            .config(toml::toml! {
+                [aws]
+                symbol = "AWS"
+                format = "($symbol$profile )"
+            })
+            .collect();
+        assert_eq!(None, actual);
+    }
+
+    #[test]
     fn profile_set() {
         let actual = ModuleRenderer::new("aws")
             .env("AWS_PROFILE", "astronauts")
@@ -428,6 +444,47 @@ mod tests {
         ));
 
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn profile_set_from_aws_vault_server() -> io::Result<()> {
+        let (module_renderer, dir) = ModuleRenderer::new_with_home("aws")?;
+        let actual = module_renderer
+            .env("AWS_VAULT", "astronauts-vault")
+            .env("AWS_REGION", "ap-northeast-2")
+            .env(
+                "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+                "http://127.0.0.1:45647",
+            )
+            .collect();
+        let expected = Some(format!(
+            "on {}",
+            Color::Yellow
+                .bold()
+                .paint("☁️  astronauts-vault (ap-northeast-2) ")
+        ));
+
+        assert_eq!(expected, actual);
+        dir.close()
+    }
+
+    #[test]
+    fn region_set_with_credential_server() -> io::Result<()> {
+        let (module_renderer, dir) = ModuleRenderer::new_with_home("aws")?;
+        let actual = module_renderer
+            .env("AWS_REGION", "ap-northeast-2")
+            .env(
+                "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+                "/v2/credentials/abc",
+            )
+            .collect();
+        let expected = Some(format!(
+            "on {}",
+            Color::Yellow.bold().paint("☁️  (ap-northeast-2) ")
+        ));
+
+        assert_eq!(expected, actual);
+        dir.close()
     }
 
     #[test]
@@ -744,7 +801,8 @@ credential_process = /opt/bin/awscreds-retriever
         let expiration_env_vars = ["AWS_SESSION_EXPIRATION", "AWS_CREDENTIAL_EXPIRATION"];
         for env_var in expiration_env_vars {
             let now_plus_half_hour =
-                Timestamp::from_second(Zoned::now().timestamp().as_second() + 1800).unwrap();
+                Timestamp::from_second(ZonedDateTime::now().timestamp().as_second() + 1800)
+                    .unwrap();
 
             let actual = ModuleRenderer::new("aws")
                 .env("AWS_PROFILE", "astronauts")
@@ -777,7 +835,7 @@ credential_process = /opt/bin/awscreds-retriever
         let mut file = File::create(&credentials_path)?;
 
         let now_plus_half_hour =
-            Timestamp::from_second(Zoned::now().timestamp().as_second() + 1800).unwrap();
+            Timestamp::from_second(ZonedDateTime::now().timestamp().as_second() + 1800).unwrap();
 
         let expiration_date = now_plus_half_hour.to_string();
 
@@ -845,7 +903,8 @@ aws_secret_access_key=dummy
 
     #[test]
     fn expiration_date_set_expired() {
-        let now = Timestamp::from_second(Zoned::now().timestamp().as_second() - 1800).unwrap();
+        let now =
+            Timestamp::from_second(ZonedDateTime::now().timestamp().as_second() - 1800).unwrap();
 
         let symbol = "!!!";
 
@@ -1071,7 +1130,7 @@ sso_role_name = <AWS-ROLE-NAME>
         )?;
 
         let one_second_ago =
-            Timestamp::from_second(Zoned::now().timestamp().as_second() - 1).unwrap();
+            Timestamp::from_second(ZonedDateTime::now().timestamp().as_second() - 1).unwrap();
 
         file.write_all(format!(r#"{{"expiresAt": "{one_second_ago}"}}"#).as_bytes())?;
         file.sync_all()?;
@@ -1117,7 +1176,7 @@ sso_registration_scopes = sso:account:access
         )?;
 
         let one_second_ago =
-            Timestamp::from_second(Zoned::now().timestamp().as_second() - 1).unwrap();
+            Timestamp::from_second(ZonedDateTime::now().timestamp().as_second() - 1).unwrap();
 
         cache_file.write_all(format!(r#"{{"expiresAt": "{one_second_ago}"}}"#).as_bytes())?;
         cache_file.sync_all()?;

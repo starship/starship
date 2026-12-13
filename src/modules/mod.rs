@@ -50,6 +50,10 @@ mod hg_branch;
 mod hg_state;
 mod hostname;
 mod java;
+mod jj_bookmark;
+mod jj_change;
+mod jj_metrics;
+mod jj_status;
 mod jobs;
 mod julia;
 mod kotlin;
@@ -87,6 +91,7 @@ mod rlang;
 mod ruby;
 mod rust;
 mod scala;
+mod scaleway;
 mod shell;
 mod shlvl;
 mod singularity;
@@ -110,6 +115,8 @@ mod zig;
 mod battery;
 mod typst;
 
+#[cfg(all(test, feature = "battery"))]
+pub use self::battery::BatteryInfo;
 #[cfg(feature = "battery")]
 pub use self::battery::{BatteryInfoProvider, BatteryInfoProviderImpl};
 
@@ -174,6 +181,10 @@ pub fn handle<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
             "hg_state" => hg_state::module(context),
             "hostname" => hostname::module(context),
             "java" => java::module(context),
+            "jj_bookmark" => jj_bookmark::module(context),
+            "jj_change" => jj_change::module(context),
+            "jj_metrics" => jj_metrics::module(context),
+            "jj_status" => jj_status::module(context),
             "jobs" => jobs::module(context),
             "julia" => julia::module(context),
             "kotlin" => kotlin::module(context),
@@ -211,6 +222,7 @@ pub fn handle<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
             "ruby" => ruby::module(context),
             "rust" => rust::module(context),
             "scala" => scala::module(context),
+            "scaleway" => scaleway::module(context),
             "shell" => shell::module(context),
             "shlvl" => shlvl::module(context),
             "singularity" => singularity::module(context),
@@ -295,11 +307,13 @@ pub fn description(module: &str) -> &'static str {
         "fossil_branch" => "The active branch of the check-out in your current directory",
         "fossil_metrics" => "The currently added/deleted lines in your check-out",
         "gcloud" => "The current GCP client configuration",
-        "git_branch" => "The active branch of the repo in your current directory",
-        "git_commit" => "The active commit (and tag if any) of the repo in your current directory",
-        "git_metrics" => "The currently added/deleted lines in your repo",
-        "git_state" => "The current git operation, and it's progress",
-        "git_status" => "Symbol representing the state of the repo",
+        "git_branch" => "The active branch of the current Git repo",
+        "git_commit" => "The active commit (and tag if any) of the current Git repo",
+        "git_metrics" => "The currently added/deleted lines in your Git repo",
+        "git_state" => "The current Git operation, and it's progress",
+        "git_status" => {
+            "Symbols representing the state of the current Git repo, filtered to your current directory"
+        }
         "gleam" => "The currently installed version of Gleam",
         "golang" => "The currently installed version of Golang",
         "gradle" => "The currently installed version of Gradle",
@@ -311,6 +325,10 @@ pub fn description(module: &str) -> &'static str {
         "hg_state" => "The current hg operation",
         "hostname" => "The system hostname",
         "java" => "The currently installed version of Java",
+        "jj_bookmark" => "The closest ancestor bookmark in Jujutsu",
+        "jj_change" => "The current change in Jujutsu",
+        "jj_metrics" => "The number of added and deleted lines in Jujutsu",
+        "jj_status" => "Current status in Jujutsu represented via symbols",
         "jobs" => "The current number of jobs running",
         "julia" => "The currently installed version of Julia",
         "kotlin" => "The currently installed version of Kotlin",
@@ -352,6 +370,7 @@ pub fn description(module: &str) -> &'static str {
         "ruby" => "The currently installed version of Ruby",
         "rust" => "The currently installed version of Rust",
         "scala" => "The currently installed version of Scala",
+        "scaleway" => "The current Scaleway profile, organization, project, zone and region",
         "shell" => "The currently used shell indicator",
         "shlvl" => "The current value of SHLVL",
         "singularity" => "The currently used Singularity image",
