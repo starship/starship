@@ -400,16 +400,22 @@ fn rust_command(
     let mut command = create_command(program)?;
     #[cfg(test)]
     command.envs(&context.env.env);
-    command
+    let child = command
         .args(args)
         .current_dir(&context.current_dir)
         .env("RUSTUP_TOOLCHAIN", toolchain)
         .env("RUSTUP_AUTO_INSTALL", "0")
-        .spawn()?
+        .spawn()?;
+    let mut guard = crate::utils::process::ChildProcessGuard::new(&child);
+    let result = child
         .controlled_with_output()
         .time_limit(Duration::from_millis(context.root_config.command_timeout))
         .terminate_for_timeout()
-        .wait()?
+        .wait()?;
+    if result.is_some() {
+        guard.disarm();
+    }
+    result
         .map(process_control::Output::into_std_lossy)
         .ok_or_else(|| {
             std::io::Error::new(

@@ -199,6 +199,7 @@ fn shell_command(cmd: &str, config: &CustomConfig, context: &Context) -> Option<
             return None;
         }
     };
+    let mut guard = crate::utils::process::ChildProcessGuard::new(&child);
 
     if use_stdin {
         child.stdin.as_mut()?.write_all(cmd.as_bytes()).ok()?;
@@ -212,7 +213,12 @@ fn shell_command(cmd: &str, config: &CustomConfig, context: &Context) -> Option<
             .terminate_for_timeout()
     }
 
-    match output.wait().ok()? {
+    let result = output.wait();
+    if matches!(result, Ok(Some(_))) {
+        guard.disarm();
+    }
+
+    match result.ok()? {
         None => {
             log::warn!("Executing custom command {cmd:?} timed out.");
             log::warn!(
