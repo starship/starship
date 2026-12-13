@@ -1,4 +1,4 @@
-[Return to Presets](./#pure-prompt)
+[Trở lại Mẫu thiết lập](./#pure-prompt)
 
 # Pure Preset
 

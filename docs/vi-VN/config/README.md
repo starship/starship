@@ -130,7 +130,7 @@ line2
 """
 ```
 
-### Định dạng các chuỗi
+### Format Strings {#format-strings}
 
 Định dạng các chuỗi là định dạng một module với việc in ra tất cả các biến của nó.
 Most modules have an entry called `format` that configures the display format of the module.
@@ -162,7 +162,7 @@ Ví dụ:
 - `'[⌘ $version](bold green)'` will print a symbol `⌘` followed by the content of variable `version`, with bold text colored green.
 - `'[a [b](red) c](green)'` will print `a b c` with `b` red, and `a` and `c` green.
 
-#### Các chuỗi kiểu
+#### Style Strings {#style-strings}
 
 Đa số các module trong starship cho phép bạn cấu hình kiểu hiển thị của chúng. This is done with an entry (usually called `style`) which is a string specifying the configuration. Đây là vài ví dụ của các chuỗi kiểu cũng với những gì chúng làm. For details on the full syntax, consult the [advanced config guide](../advanced-config/).
 
@@ -251,7 +251,7 @@ blue = '21'
 mustard = '#af8700'
 ```
 
-### Định dạng prompt mặc định
+### Default Prompt Format {#default-prompt-format}
 
 The default `format` is used to define the format of the prompt, if empty or no `format` is provided. Mặc định như sau:
 
@@ -344,6 +344,7 @@ $aws\
 $gcloud\
 $openstack\
 $azure\
+$scaleway\
 $direnv\
 $env_var\
 $mise\
@@ -376,10 +377,14 @@ format = '$all$directory$character'
 The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.
 The output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.
 
-The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.
+The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice, as will the `AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` env var set by a credential server.
 If the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.
 
-When using [aws-vault](https://github.com/99designs/aws-vault) the profile is read from the `AWS_VAULT` env var and the credentials expiration date is read from the `AWS_SESSION_EXPIRATION` env var.
+When using [aws-vault](https://github.com/99designs/aws-vault) the profile
+is read from the `AWS_VAULT` env var and the credentials expiration date
+is read from the `AWS_CREDENTIAL_EXPIRATION` or `AWS_SESSION_EXPIRATION` env var.
+With `aws-vault exec --server` the profile is still read from `AWS_VAULT`,
+and the module is displayed while the credential server is in use.
 
 When using [awsu](https://github.com/kreuzwerker/awsu) the profile is read from the `AWSU_PROFILE` env var.
 
@@ -394,7 +399,7 @@ When using [aws-sso-cli](https://github.com/synfinatic/aws-sso-cli) the profile 
 | Tuỳ chọn            | Mặc định                                                              | Mô tả                                                                                                                       |
 | ------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'on [$symbol($profile )(\($region\) )(\[$duration\] )]($style)'` | Định dạng cho module.                                                                                       |
-| `symbol`            | `'☁️ '`                                                               | Kí hiệu sử dụng hiển thị trước profile AWS hiện tại.                                                        |
+| `symbol`            | `'☁️  '`                                                              | Kí hiệu sử dụng hiển thị trước profile AWS hiện tại.                                                        |
 | `region_aliases`    | `{}`                                                                  | Bảng của các region alias để hiển thị ngoài tên AWS.                                                        |
 | `profile_aliases`   | `{}`                                                                  | Table of profile aliases to display in addition to the AWS name.                                            |
 | `style`             | `'bold yellow'`                                                       | Kiểu cho module.                                                                                            |
@@ -526,8 +531,9 @@ Module chỉ được nhìn thấy khi pin của thiết bị dưới 10%.
 | `discharging_symbol` | `'󰂃 '`                           | Kí hiệu cho biết khi pin đang không sạc.                 |
 | `unknown_symbol`     | `'󰂑 '`                           | Kí hiệu cho biết khi trạng thái pin không được xác định. |
 | `empty_symbol`       | `'󰂎 '`                           | Kí hiệu cho biết khi hết pin.                            |
+| `paused_symbol`      | `'󱞜 '`                           | The symbol shown when charging is paused.                |
 | `format`             | `'[$symbol$percentage]($style) '` | Định dạng cho module.                                    |
-| `display`            | [link](#battery-display)          | Ngưỡng hiển thị và kiểu cho module.                      |
+| `hiển thị`           | [link](#battery-display)          | Ngưỡng hiển thị và kiểu cho module.                      |
 | `disabled`           | `false`                           | Vô hiệu `battery` module.                                |
 
 ### Ví dụ
@@ -541,7 +547,7 @@ charging_symbol = '⚡️ '
 discharging_symbol = '💀 '
 ```
 
-### Hiển thị pin
+### Battery Display {#battery-display}
 
 The `display` configuration option is used to define when the battery indicator should be shown (threshold), which symbol would be used (symbol), and what it would like (style).
 If no `display` is provided. Mặc định như sau:
@@ -774,16 +780,16 @@ look at [this example](#with-custom-error-shape).
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn                    | Mặc định             | Mô tả                                                                                                   |
-| --------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `format`                    | `'$symbol '`         | Định dạng chuỗi sử dụng trước văn bản nhập vào.                                         |
-| `success_symbol`            | `'[❯](bold green)'`  | Định dạng chuỗi sửa dụng trước văn bản nhập vào nếu câu lệnh trước đó đã thành công.    |
-| `error_symbol`              | `'[❯](bold red)'`    | Định dạng chuỗi sửa dụng trước văn bản nhập vào nếu câu lệnh trước đó đã thất bại.      |
-| `vimcmd_symbol`             | `'[❮](bold green)'`  | Định dạng chuỗi sửa dụng trước văn bản nhập vào nếu shell trong chế độ vim normal.      |
-| `vimcmd_replace_one_symbol` | `'[❮](bold purple)'` | The format string used before the text input if the shell is in vim `replace_one` mode. |
-| `vimcmd_replace_symbol`     | `'[❮](bold purple)'` | The format string used before the text input if the shell is in vim replace mode.       |
-| `vimcmd_visual_symbol`      | `'[❮](bold yellow)'` | The format string used before the text input if the shell is in vim visual mode.        |
-| `disabled`                  | `false`              | Vô hiệu module `character`.                                                             |
+| Tuỳ chọn                            | Mặc định             | Mô tả                                                                                                   |
+| ----------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `format`                            | `'$symbol '`         | Định dạng chuỗi sử dụng trước văn bản nhập vào.                                         |
+| success_symbol | `'[❯](bold green)'`  | Định dạng chuỗi sửa dụng trước văn bản nhập vào nếu câu lệnh trước đó đã thành công.    |
+| `error_symbol`                      | `'[❯](bold red)'`    | Định dạng chuỗi sửa dụng trước văn bản nhập vào nếu câu lệnh trước đó đã thất bại.      |
+| `vimcmd_symbol`                     | `'[❮](bold green)'`  | Định dạng chuỗi sửa dụng trước văn bản nhập vào nếu shell trong chế độ vim normal.      |
+| `vimcmd_replace_one_symbol`         | `'[❮](bold purple)'` | The format string used before the text input if the shell is in vim `replace_one` mode. |
+| `vimcmd_replace_symbol`             | `'[❮](bold purple)'` | The format string used before the text input if the shell is in vim replace mode.       |
+| `vimcmd_visual_symbol`              | `'[❮](bold yellow)'` | The format string used before the text input if the shell is in vim visual mode.        |
+| `disabled`                          | `false`              | Vô hiệu module `character`.                                                             |
 
 ### Các biến
 
@@ -793,7 +799,7 @@ look at [this example](#with-custom-error-shape).
 
 ### Các ví dụ
 
-#### Có tuỳ chỉnh hình dạng lỗi
+#### With custom error shape {#with-custom-error-shape}
 
 ```toml
 # ~/.config/starship.toml
@@ -1162,7 +1168,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 format = 'via [🦕 $version](green bold) '
 ```
 
-## Đường dẫn
+## Directory {#directory}
 
 The `directory` module shows the path to your current directory, truncated to
 three parent folders. Đường dẫn của bạn cũng sẽ được cắt ngắn tới đường dẫn gốc của git repo hiện tại của bạn.
@@ -1187,7 +1193,7 @@ it would have been `nixpkgs/pkgs`.
 | `truncation_symbol`      | `''`                                                                                                                         | Biểu tượng tiền tố cho các đường dẫn rút gọn. eg: '…/'                                                     |
 | `before_repo_root_style` |                                                                                                                              | The style for the path segment above the root of the git repo. The default value is equivalent to `style`. |
 | `repo_root_style`        |                                                                                                                              | The style for the root of the git repo. The default value is equivalent to `style`.                        |
-| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` and `repo_root_style` is defined.                                   |
+| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                                    |
 | `home_symbol`            | `'~'`                                                                                                                        | Biểu tượng nhận biết thư mục home.                                                                                         |
 | `use_os_path_sep`        | `true`                                                                                                                       | Use the OS specific path separator instead of always using `/` (e.g. `\` on Windows)   |
 
@@ -1285,7 +1291,7 @@ The `direnv` module shows the status of the current rc file if one is present. T
 | ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `format`            | `'[$symbol$loaded/$allowed]($style) '` | Định dạng cho module.                                                      |
 | `symbol`            | `'direnv '`                            | The symbol used before displaying the direnv context.                      |
-| `style`             | `'bold orange'`                        | Kiểu cho module.                                                           |
+| `style`             | `'bold bright-yellow'`                 | Kiểu cho module.                                                           |
 | `disabled`          | `true`                                 | Disables the `direnv` module.                                              |
 | `detect_extensions` | `[]`                                   | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                        |
 | `detect_files`      | `['.envrc']`                           | Những tên tệp nào sẽ kích hoạt mô-đun này.                                 |
@@ -1584,7 +1590,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | `symbol`            | `' '`                               | Biểu tượng sử dụng để hiển thị trước phiên bản của erlang.                                    |
 | `style`             | `'bold red'`                         | Kiểu cho module.                                                                              |
 | `detect_extensions` | `[]`                                 | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
-| `detect_files`      | `['rebar.config', 'elang.mk']`       | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
+| `detect_files`      | `['rebar.config', 'erlang.mk']`      | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `[]`                                 | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `disabled`          | `false`                              | Vô hiệu mô đun `erlang`.                                                                      |
 
@@ -1625,7 +1631,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | `detect_extensions` | `['fnl']`                            | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
 | `detect_files`      | `[]`                                 | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `[]`                                 | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
-| `disabled`          | `false`                              | Disables the `fennel` module.                                                                 |
+| `disabled`          | `true`                               | Disables the `fennel` module.                                                                 |
 
 ### Các biến
 
@@ -1685,8 +1691,8 @@ The `fortran` module shows the current compiler version of Fortran.
 
 | Tuỳ chọn            | Mặc định                                                                                                                    | Mô tả                                                                                                         |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `symbol`            | `' '`                                                                                                                      | The symbol used before displaying the version of Fortran.                                     |
-| `format`            | `'via [$symbol($version )]($style)'`                                                                                        | Định dạng cho module.                                                                         |
+| `symbol`            | `'🅵  '`                                                                                                                    | The symbol used before displaying the version of Fortran.                                     |
+| `format`            | `'via [$symbol($version(-$name) )]($style)'`                                                                                | Định dạng cho module.                                                                         |
 | `version_format`    | `'${raw}'`                                                                                                                  | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `style`             | `'bold purple'`                                                                                                             | Kiểu cho module.                                                                              |
 | `detect_extensions` | `['f', 'F', 'for', 'FOR', 'ftn', 'FTN', 'f77', 'F77', 'f90', 'F90', 'f95', 'F95','f03', 'F03', 'f08', 'F08', 'f18', 'F18']` | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
@@ -1887,6 +1893,7 @@ Mô đun `git_branch` hiển thị nhánh hiệu lực của repo trong thư m�
 | `truncation_symbol`  | `'…'`                                             | Biểu tượng sử dụng để nhận biết một tên nhánh được rút gọn. You can use `''` for no symbol. |
 | `only_attached`      | `false`                                           | Only show the branch name when not in a detached `HEAD` state.                                              |
 | `ignore_branches`    | `[]`                                              | A list of names to avoid displaying. Useful for 'master' or 'main'.                         |
+| `ignore_remotes`     | `[]`                                              | A list of remotes to avoid displaying. Useful for 'origin' or fetch-only remotes.           |
 | `ignore_bare_repo`   | `false`                                           | Do not show when in a bare repo.                                                                            |
 | `disabled`           | `false`                                           | Vô hiệu mô đun `git_branch`.                                                                                |
 
@@ -1912,6 +1919,7 @@ symbol = '🌱 '
 truncation_length = 4
 truncation_symbol = ''
 ignore_branches = ['master', 'main']
+ignore_remotes = ['origin', 'upstream']
 ```
 
 ## Git Commit
@@ -2169,6 +2177,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | `symbol`            | `'⭐ '`                               | A format string representing the symbol of Gleam.                                             |
 | `detect_extensions` | `['gleam']`                          | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
 | `detect_files`      | `['gleam.toml']`                     | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
+| `detect_folders`    | `[]`                                 | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `style`             | `'bold #FFAFF3'`                     | Kiểu cho module.                                                                              |
 | `disabled`          | `false`                              | Disables the `gleam` module.                                                                  |
 
@@ -2355,22 +2364,22 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 The `haxe` module shows the currently installed version of [Haxe](https://haxe.org/).
 Mặc định module sẽ được hiển thị nếu có bất kì điều kiện nào dưới đây thoả mãn:
 
-- The current directory contains a `project.xml`, `Project.xml`, `application.xml`, `haxelib.json`, `hxformat.json` or `.haxerc` file
+- The current directory contains a `haxelib.json`, `hxformat.json` or `.haxerc` file
 - The current directory contains a `.haxelib` or a `haxe_libraries` directory
 - The current directory contains a file with the `.hx` or `.hxml` extension
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn            | Mặc định                                                                                        | Mô tả                                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                                                            | Định dạng cho module.                                                                         |
-| `version_format`    | `'v${raw}'`                                                                                     | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['hx', 'hxml']`                                                                                | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
-| `detect_files`      | `['project.xml', 'Project.xml', 'application.xml', 'haxelib.json', 'hxformat.json', '.haxerc']` | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
-| `detect_folders`    | `['.haxelib', 'haxe_libraries']`                                                                | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
-| `symbol`            | `'⌘ '`                                                                                          | A format string representing the symbol of Haxe.                                              |
-| `style`             | `'bold fg:202'`                                                                                 | Kiểu cho module.                                                                              |
-| `disabled`          | `false`                                                                                         | Disables the `haxe` module.                                                                   |
+| Tuỳ chọn            | Mặc định                                       | Mô tả                                                                                                         |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`           | Định dạng cho module.                                                                         |
+| `version_format`    | `'v${raw}'`                                    | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `detect_extensions` | `['hx', 'hxml']`                               | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
+| `detect_files`      | `['haxelib.json', 'hxformat.json', '.haxerc']` | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
+| `detect_folders`    | `['.haxelib', 'haxe_libraries']`               | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
+| `symbol`            | `'⌘ '`                                         | A format string representing the symbol of Haxe.                                              |
+| `style`             | `'bold fg:202'`                                | Kiểu cho module.                                                                              |
+| `disabled`          | `false`                                        | Disables the `haxe` module.                                                                   |
 
 ### Các biến
 
@@ -2505,7 +2514,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [${symbol}(${version} )]($style)'`                                                                              | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${raw}'`                                                                                                           | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `detect_extensions` | `['java', 'class', 'gradle', 'jar', 'cljs', 'cljc']`                                                                  | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
+| `detect_extensions` | `['java', 'class', 'jar', 'gradle', 'clj', 'cljc']`                                                                   | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
 | `detect_files`      | `['pom.xml', 'build.gradle.kts', 'build.sbt', '.java-version', 'deps.edn', 'project.clj', 'build.boot', '.sdkmanrc']` | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `[]`                                                                                                                  | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `symbol`            | `'☕ '`                                                                                                                | Một format string đại diện cho biểu tượng Java                                                                |
@@ -2529,6 +2538,233 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 [java]
 symbol = '🌟 '
+```
+
+## JJ Bookmark
+
+The `jj_bookmark` module shows the [Jujutsu](https://docs.jj-vcs.dev/) bookmark when the current directory is in a Jujutsu repository.
+
+It looks at `@ | @-` to find bookmarks and will prioritize displaying those of `@` (after filtering has been applied).
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Các tuỳ chọn
+
+| Tuỳ chọn            | Mặc định                                                                                  | Mô tả                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `"on [$symbol$bookmark(@$remote)$diverged( \\(+$overflow_count others\\))]($style) "` | Định dạng cho module.                                                                                       |
+| `symbol`            | `" "`                                                                                    | The symbol used in the `$symbol` variable.                                                                  |
+| `style`             | `"bold purple"`                                                                           | Kiểu cho module.                                                                                            |
+| `truncation_length` | `2^16-1`                                                                                  | Truncates the bookmark's name and remote to `N` graphemes.                                                  |
+| `truncation_symbol` | `"…"`                                                                                     | Biểu tượng sử dụng để nhận biết một tên nhánh được rút gọn. You can use `''` for no symbol. |
+| `diverged_symbol`   | `"*"`                                                                                     | Symbol used in the `$diverged` variable in the local bookmark diverged from its remote.                     |
+| `ignore_names`      | `[]`                                                                                      | A list of bookmark names to avoid displaying. Useful for `'master'` or `'main'`.            |
+| `ignore_remotes`    | `[]`                                                                                      | A list of bookmark remotes to avoid displaying. Useful for `'upstream'` or `'fork'`.        |
+| `disabled`          | `false`                                                                                   | Disables the `jj_bookmark` module.                                                                          |
+
+### Các biến
+
+| Biến                                  | Ví dụ    | Mô tả                                                                    |
+| ------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| bookmark                              | `main`   | The bookmark's name                                                      |
+| remote                                | `origin` | The bookmark's remote, if any                                            |
+| diverged\*                            | `*`      | Set when the bookmark is tracked and divergent from its remote           |
+| overflow_count\* | `3`      | How many other bookmarks were found (and not ignored) |
+| symbol                                |          | Giá trị ghi đè tuỳ chọn `symbol`                                         |
+| style\*\*                             |          | Giá trị ghi đè của `style`                                               |
+
+- \*: These variables are only set if there is cause: a tracked and divergent bookmark / a non-zero overflow count
+- \*\*: Biến này có thể chỉ được sử dụng như một phần của style string
+
+### Ví dụ
+
+```toml
+# ~/.config/starship.toml
+
+[jj_bookmark]
+ignore_names = ["main", "master"]
+diverged_symbol = "⇕"
+```
+
+## JJ Change
+
+The `jj_change` module shows the current [Jujutsu](https://docs.jj-vcs.dev/) change and optionally the underlying commit when the current directory is in a Jujutsu repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Các tuỳ chọn
+
+| Tuỳ chọn               | Mặc định     | Mô tả                                                                     |
+| ---------------------- | ------------ | ------------------------------------------------------------------------- |
+| `format`               | `"$change "` | Format string for the module                                              |
+| `prefix_style`         | `bold green` | Value of the `$prefix_style` variable in the format string                |
+| `suffix_style`         | `dimmed`     | Value of the `$suffix_style` variable in the format string                |
+| `change_offset_style`  | `bold`       | Value of the `$change_offset_style` variable in the format string         |
+| `change_hash_length`\* | `7`          | The length of the displayed change hash, when combining prefix and suffix |
+| `commit_hash_length`\* | `7`          | The length of the displayed commit hash, when combining prefix and suffix |
+| `disabled`             | `false`      | Disable the module                                                        |
+
+\*: The length of `$<id>_prefix` will be `max(<id>_prefix.len(), <id>_hash_length)`, to ensure the shortest unique
+prefix is always correctly displayed
+
+### Các biến
+
+| Biến                                                            | Ví dụ  | Mô tả                                                                                                                                                     |
+| --------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| change                                                          |        | The full styled change at once: `[$change_prefix]($prefix_style)[$change_suffix]($suffix_style)([/$change_offset]($change_offset_style))` |
+| change_prefix                              | `vpo`  | Current change hash shortest unique prefix                                                                                                                |
+| change_suffix                              | `vrqx` | Current change hash, truncated to `change_hash_length` and after removing `change_prefix`                                                                 |
+| change_offset                              | `2`    | Offset of the current change, if it is divergent                                                                                                          |
+| commit                                                          |        | The full styled commit at once: `[$commit_prefix]($prefix_style)[$commit_suffix]($suffix_style)`                                          |
+| commit_prefix                              | `303`  | Current commit hash shortest unique prefix                                                                                                                |
+| commit_suffix                              | `63e4` | Current commit hash, truncated to `commit_hash_length` and after removing `commit_prefix`                                                                 |
+| prefix_style\*                             |        | Mirrors the value of option `prefix_style`                                                                                                                |
+| suffix_style\*                             |        | Mirrors the value of option `suffix_style`                                                                                                                |
+| change_offset_style\* |        | Mirrors the value of option `change_offset_style`                                                                                                         |
+
+\*: Biến này có thể chỉ được sử dụng như một phần của style string
+
+### Ví dụ
+
+```toml
+# ~/.config/starship.toml
+
+[jj_change]
+format = "($change:$commit) "
+```
+
+## JJ Metrics
+
+The `jj_metrics` module shows the number of added and deleted lines in the current [Jujutsu](https://docs.jj-vcs.dev/) repository.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Các tuỳ chọn
+
+| Tuỳ chọn             | Mặc định                                                     | Mô tả                                                 |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | The style for the added count.        |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.      |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items. |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Định dạng cho module.                 |
+| `disabled`           | `false`                                                      | Disables the `jj_metrics` module.     |
+
+### Các biến
+
+| Biến                                 | Ví dụ | Mô tả                                       |
+| ------------------------------------ | ----- | ------------------------------------------- |
+| added                                | `1`   | The current number of added lines           |
+| deleted                              | `2`   | The current number of deleted lines         |
+| added_style\*   |       | Mirrors the value of option `added_style`   |
+| deleted_style\* |       | Mirrors the value of option `deleted_style` |
+
+\*: Biến này có thể chỉ được sử dụng như một phần của style string
+
+### Ví dụ
+
+```toml
+# ~/.config/starship.toml
+
+[jj_metrics]
+added_style = 'bold blue'
+format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+```
+
+## JJ Status
+
+The `jj_status` module shows symbols representing the state of the [Jujutsu](https://docs.jj-vcs.dev/) repo in your current directory.
+
+> [!TIP]
+> Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](#vcs), you can either:
+>
+> - Add them manually
+> - Use the [`vcs` module](#vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+
+### Các tuỳ chọn
+
+| Tuỳ chọn              | Mặc định                    | Mô tả                                                                                      |
+| --------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| `format`              | `'([\[$all\]]($style) )'` | The default format for `jj_status`.                                        |
+| `conflicted`          | `'!'`                       | The format shown when the current change or a parent has merge conflicts.  |
+| `description_empty`   | `'◌'`                       | The format shown when the current change has no description.               |
+| `description_present` | `''`                        | The format shown when the current change has a description.                |
+| `hidden`              | `''`                        | The format shown when the current change is hidden.                        |
+| `immutable`           | `'◆'`                       | The format shown when the current change is immutable.                     |
+| `added`               | `'+'`                       | The format shown when a new file has been added in the working directory.  |
+| `copied`              | `'='`                       | The format shown when a new file has been copied in the working directory. |
+| `deleted`             | `'✘'`                       | The format shown when a file has been deleted in the working directory.    |
+| `modified`            | `'~'`                       | The format shown when a file has been modified in the working directory.   |
+| `renamed`             | `'»'`                       | The format shown when a file has been renamed in the working directory.    |
+| `style`               | `'bold red'`                | Kiểu cho module.                                                           |
+| `disabled`            | `false`                     | Disables the `jj_status` module.                                           |
+
+### Các biến
+
+Các biến dưới đây có thể được sử dụng trong `format`:
+
+| Biến         | Mô tả                                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `all`        | Shortcut for `$conflicted$description$hidden$immutable$added$copied$deleted$modified$renamed`. |
+| `conflicted` | Displays `conflicted` when the current change or a parent has merge conflicts.                 |
+| `mô tả`      | Displays `description_empty` or `description_present` accordingly.                             |
+| `hidden`     | Displays `hidden` when the current change is hidden.                                           |
+| `immutable`  | Displays `immutable` when the current change is immutable.                                     |
+| `added`      | Displays `added` when a file has been added in the working directory.                          |
+| `copied`     | Displays `copied` when a file has been copied in the working directory.                        |
+| `deleted`    | Displays `deleted` when a file has been deleted in the working directory.                      |
+| `modified`   | Displays `modified` when a file has been modified in the working directory.                    |
+| `renamed`    | Displays `renamed` when a file has been renamed in the working directory.                      |
+| style\*      | Giá trị ghi đè của `style`.                                                                    |
+
+\*: Biến này có thể chỉ được sử dụng như một phần của style string
+
+The following variable can be used in `added`, `copied`, `deleted`, `modified` and `renamed`:
+
+| Biến    | Mô tả                         |
+| ------- | ----------------------------- |
+| `count` | Hiển thị số lượng các tệp tin |
+
+### Ví dụ
+
+Show symbols:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+conflicted = '🏳'
+description_present = ""
+hidden = '🥷'
+immutable = '🔒'
+added = '📦'
+deleted = '🗑'
+modified = '📝'
+renamed = '👅'
+```
+
+Add `count` to symbols supporting it:
+
+```toml
+# ~/.config/starship.toml
+
+[jj_status]
+added = "+$count"
+copied = "=$count"
+deleted = "✘$count"
+modified = "~$count"
+renamed = "»$count"
 ```
 
 ## Jobs
@@ -2914,7 +3150,7 @@ The `maven` module indicates the presence of a Maven project in the current dire
 Mặc định module sẽ được hiển thị nếu có bất kì điều kiện nào dưới đây thoả mãn:
 
 - Thư mục hiện tại chứa một tập tin `pom.xml`.
-- The current directory contains a `.mvn/wrapper/maven-wrapper.properties` file.
+- The current directory contains a `.mvn` directory.
 
 If you use an alternate POM syntax (for example `pom.hocon`), add its filename to `detect_files`.
 
@@ -2954,13 +3190,13 @@ By default the swap usage is displayed if the total system swap is non-zero.
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn    | Mặc định                                       | Mô tả                                                                    |
-| ----------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
-| `threshold` | `75`                                           | Hide the memory usage unless it exceeds this percentage. |
-| `format`    | `'via $symbol [${ram}( \| ${swap})]($style) '` | Định dạng cho module.                                    |
-| `symbol`    | `'🐏'`                                         | The symbol used before displaying the memory usage.      |
-| `style`     | `'bold dimmed white'`                          | Kiểu cho module.                                         |
-| `disabled`  | `true`                                         | Disables the `memory_usage` module.                      |
+| Tuỳ chọn    | Mặc định                                  | Mô tả                                                                    |
+| ----------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| `threshold` | `75`                                      | Hide the memory usage unless it exceeds this percentage. |
+| `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | Định dạng cho module.                                    |
+| `symbol`    | `'🐏 '`                                   | The symbol used before displaying the memory usage.      |
+| `style`     | `'bold dimmed white'`                     | Kiểu cho module.                                         |
+| `disabled`  | `true`                                    | Disables the `memory_usage` module.                      |
 
 ### Các biến
 
@@ -3140,7 +3376,8 @@ The `mise` module shows the current mise health as reported by running `mise doc
 # ~/.config/starship.toml
 
 [mise]
-health = 'ready'
+disabled = false
+healthy_symbol = 'ready'
 ```
 
 ## Mojo
@@ -3184,12 +3421,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn   | Mặc định                   | Mô tả                                                                                           |
-| ---------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `symbol`   | `'✉️ '`                    | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`            | Kiểu cho module.                                                                |
-| `format`   | `'[$symbol$name]($style)'` | Định dạng cho module.                                                           |
-| `disabled` | `false`                    | Disables the `nats` module.                                                     |
+| Tuỳ chọn   | Mặc định                      | Mô tả                                                                                           |
+| ---------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `symbol`   | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
+| `style`    | `'bold purple'`               | Kiểu cho module.                                                                |
+| `format`   | `'[$symbol($name )]($style)'` | Định dạng cho module.                                                           |
+| `disabled` | `true`                        | Disables the `nats` module.                                                     |
 
 ### Các biến
 
@@ -3264,11 +3501,11 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Các biến
 
-| Biến    | Ví dụ    | Mô tả                            |
-| ------- | -------- | -------------------------------- |
-| version | `v1.2.0` | The version of `nimc`            |
-| symbol  |          | Giá trị ghi đè tuỳ chọn `symbol` |
-| style\* |          | Giá trị ghi đè của `style`       |
+| Biến    | Ví dụ    | Mô tả                      |
+| ------- | -------- | -------------------------- |
+| version | `v1.2.0` | The version of `nimc`      |
+| symbol  |          | Giá trị ghi đè của `style` |
+| style\* |          | Giá trị ghi đè của `style` |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -3292,7 +3529,7 @@ The module will be shown when inside a nix-shell environment.
 | Tuỳ chọn      | Mặc định                                       | Mô tả                                                                                 |
 | ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `format`      | `'via [$symbol$state( \($name\))]($style) '` | Định dạng cho module.                                                 |
-| `symbol`      | `'❄️ '`                                        | A format string representing the symbol of nix-shell.                 |
+| `symbol`      | `'❄️  '`                                       | A format string representing the symbol of nix-shell.                 |
 | `style`       | `'bold blue'`                                  | Kiểu cho module.                                                      |
 | `impure_msg`  | `'impure'`                                     | A format string shown when the shell is impure.                       |
 | `pure_msg`    | `'pure'`                                       | A format string shown when the shell is pure.                         |
@@ -3307,7 +3544,7 @@ The module will be shown when inside a nix-shell environment.
 | state   | `pure`  | The state of the nix-shell       |
 | name    | `lorri` | The name of the nix-shell        |
 | level   | `1`     | Giá trị ghi đè tuỳ chọn `symbol` |
-| symbol  |         | Giá trị ghi đè của `style`       |
+| symbol  |         | Giá trị ghi đè tuỳ chọn `symbol` |
 | style\* |         | Giá trị ghi đè của `style`       |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
@@ -3341,17 +3578,17 @@ Additionally, the module will be hidden by default if the directory contains a `
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn            | Mặc định                                      | Mô tả                                                                                                                                                 |
-| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`          | Định dạng cho module.                                                                                                                 |
-| `version_format`    | `'v${raw}'`                                   | The version format. Available vars are `raw`, `major`, `minor`, & `patch`                                         |
-| `symbol`            | `' '`                                        | A format string representing the symbol of Node.js.                                                                   |
-| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`    | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                                                                   |
-| `detect_files`      | `['package.json', '.node-version', '.nvmrc']` | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                                                            |
-| `detect_folders`    | `['node_modules']`                            | Những thư mục nào sẽ kích hoạt mô-đun này.                                                                                            |
-| `style`             | `'bold green'`                                | Kiểu cho module.                                                                                                                      |
-| `disabled`          | `false`                                       | Disables the `nodejs` module.                                                                                                         |
-| `not_capable_style` | `'bold red'`                                  | The style for the module when an engines property in package.json does not match the Node.js version. |
+| Tuỳ chọn            | Mặc định                                                                                                                            | Mô tả                                                                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'`                                                                                                | Định dạng cho module.                                                                                                                 |
+| `version_format`    | `'v${raw}'`                                                                                                                         | The version format. Available vars are `raw`, `major`, `minor`, & `patch`                                         |
+| `symbol`            | `' '`                                                                                                                              | A format string representing the symbol of Node.js.                                                                   |
+| `detect_extensions` | `['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']`                                                                                          | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                                                                   |
+| `detect_files`      | `['package.json', '.node-version', '.nvmrc', '!bunfig.toml', '!bun.lock', '!bun.lockb', '!deno.json', '!deno.jsonc', '!deno.lock']` | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                                                            |
+| `detect_folders`    | `['node_modules']`                                                                                                                  | Những thư mục nào sẽ kích hoạt mô-đun này.                                                                                            |
+| `style`             | `'bold green'`                                                                                                                      | Kiểu cho module.                                                                                                                      |
+| `disabled`          | `false`                                                                                                                             | Disables the `nodejs` module.                                                                                                         |
+| `not_capable_style` | `'bold red'`                                                                                                                        | The style for the module when an engines property in package.json does not match the Node.js version. |
 
 ### Các biến
 
@@ -3507,7 +3744,7 @@ to fetch the current project in use.
 | Tuỳ chọn   | Mặc định                                        | Mô tả                                                                          |
 | ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------ |
 | `format`   | `'on [$symbol$cloud(\($project\))]($style) '` | Định dạng cho module.                                          |
-| `symbol`   | `'☁️ '`                                         | The symbol used before displaying the current OpenStack cloud. |
+| `symbol`   | `'☁️  '`                                        | The symbol used before displaying the current OpenStack cloud. |
 | `style`    | `'bold yellow'`                                 | Kiểu cho module.                                               |
 | `disabled` | `false`                                         | Disables the `openstack` module.                               |
 
@@ -3657,7 +3894,7 @@ Arch = "Arch is the best! "
 
 The `package` module is shown when the current directory is the repository for a
 package, and shows its current version. The module currently supports `npm`, `nimble`, `cargo`,
-`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml` and `dart` packages.
+`poetry`, `python`, `composer`, `gradle`, `julia`, `mix`, `helm`, `shards`, `galaxy`, `daml`, `dart` and `zig` packages.
 
 - [**npm**](https://docs.npmjs.com/cli/commands/npm) – The `npm` package version is extracted from the `package.json` present in the current directory
 - [**JSR**](https://jsr.io/) – The `jsr` package version is extracted from the `jsr.json`/`jsr.jsonc` or `deno.json`/`deno.jsonc` present in the current directory
@@ -3666,7 +3903,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
 - [**Poetry**](https://python-poetry.org/) – The `poetry` package version is extracted from the `pyproject.toml` present in the current directory
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory
 - [**Composer**](https://getcomposer.org/) – The `composer` package version is extracted from the `composer.json` present in the current directory
-- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` present in the current directory
+- [**Gradle**](https://gradle.org/) – The `gradle` package version is extracted from the `build.gradle` or `build.gradle.kts` present in the current directory
 - [**Julia**](https://docs.julialang.org/en/v1/stdlib/Pkg/) - The package version is extracted from the `Project.toml` present in the current directory
 - [**Mix**](https://hexdocs.pm/mix/) - The `mix` package version is extracted from the `mix.exs` present in the current directory
 - [**Helm**](https://helm.sh/docs/helm/helm_package/) - The `helm` chart version is extracted from the `Chart.yaml` present in the current directory
@@ -3678,6 +3915,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
 - [**SBT**](https://scala-sbt.org) - The `sbt` package version is extracted from the `build.sbt` present in the current directory
 - [**Daml**](https://www.digitalasset.com/developers) - The `daml` package version is extracted from the `daml.yaml` present in the current directory
 - [**Dart**](https://pub.dev/) - The `dart` package version is extracted from the `pubspec.yaml` present in the current directory
+- [**Zig**](https://ziglang.org) - The `zig` package version is extracted from the `build.zig.zon` present in the current directory
 
 > ⚠️ The version being shown is that of the package whose source code is in your current directory, not your package manager.
 
@@ -3776,11 +4014,11 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Các biến
 
-| Biến    | Ví dụ    | Mô tả                            |
-| ------- | -------- | -------------------------------- |
-| version | `v7.3.8` | The version of `php`             |
-| symbol  |          | Giá trị ghi đè tuỳ chọn `symbol` |
-| style\* |          | Giá trị ghi đè của `style`       |
+| Biến    | Ví dụ    | Mô tả                      |
+| ------- | -------- | -------------------------- |
+| version | `v7.3.8` | The version of `php`       |
+| symbol  |          | Giá trị ghi đè của `style` |
+| style\* |          | Giá trị ghi đè của `style` |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -3820,7 +4058,7 @@ The `pixi` module shows the installed [pixi](https://pixi.sh) version as well as
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn                   | Mặc định                                                  | Mô tả                                                                                                                          |
+| Biến                       | Ví dụ                                                     | Mô tả                                                                                                                          |
 | -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `format`                   | `'via [$symbol($version )(\($environment\) )]($style)'` | Định dạng cho module.                                                                                          |
 | `version_format`           | `'v${raw}'`                                               | The version format. Available vars are `raw`, `major`, `minor`, & `patch`. |
@@ -3829,7 +4067,7 @@ The `pixi` module shows the installed [pixi](https://pixi.sh) version as well as
 | `show_default_environment` | `true`                                                    | Whether to indicate that the `default` environment of your project is activated.                               |
 | `pixi_binary`              | `['pixi']`                                                | Configures the pixi binary that Starship should execute when getting the version.                              |
 | `detect_extensions`        | `[]`                                                      | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                                            |
-| `detect_files`             | `['pixi.toml']`                                           | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                                     |
+| `detect_files`             | `['pixi.toml', 'pixi.lock']`                              | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                                     |
 | `detect_folders`           | `[]`                                                      | Những thư mục nào sẽ kích hoạt mô-đun này.                                                                     |
 | `disabled`                 | `false`                                                   | Disables the `pixi` module.                                                                                    |
 
@@ -3840,7 +4078,7 @@ The `pixi` module shows the installed [pixi](https://pixi.sh) version as well as
 | version                           | `v0.33.0`    | The version of `pixi`            |
 | environment                       | `py311`      | The current pixi environment     |
 | project_name | `my-project` | Giá trị ghi đè tuỳ chọn `symbol` |
-| symbol                            |              | Giá trị ghi đè của `style`       |
+| symbol                            |              | Giá trị ghi đè tuỳ chọn `symbol` |
 | style                             |              | Giá trị ghi đè của `style`       |
 
 ### Ví dụ
@@ -3867,7 +4105,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn         | Mặc định                                     | Mô tả                                                                                                         |
+| Biến             | Ví dụ                                        | Mô tả                                                                                                         |
 | ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`         | `'via [$symbol($username@)$stack]($style) '` | The format string for the module.                                                             |
 | `version_format` | `'v${raw}'`                                  | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -3876,7 +4114,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | `search_upwards` | `true`                                       | Enable discovery of pulumi config files in parent directories.                                |
 | `disabled`       | `false`                                      | Disables the `pulumi` module.                                                                 |
 
-### Các biến
+### Ví dụ
 
 | Biến     | Ví dụ      | Mô tả                            |
 | -------- | ---------- | -------------------------------- |
@@ -3890,7 +4128,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Ví dụ
 
-#### With Pulumi Version
+#### With Pulumi Version {#with-pulumi-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -3920,7 +4158,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn            | Mặc định                                      | Mô tả                                                                                                         |
+| Biến                | Ví dụ                                         | Mô tả                                                                                                         |
 | ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'`          | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${raw}'`                                   | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -3931,7 +4169,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | `style`             | `'bold white'`                                | Kiểu cho module.                                                                              |
 | `disabled`          | `false`                                       | Disables the `purescript` module.                                                             |
 
-### Các biến
+### Ví dụ
 
 | Biến    | Ví dụ    | Mô tả                            |
 | ------- | -------- | -------------------------------- |
@@ -3968,22 +4206,23 @@ By default, the module will be shown if any of the following conditions are met:
 - Thư mục hiện tại chứa một tập tin `tox.ini`
 - The current directory contains a file with the `.py` extension.
 - The current directory contains a file with the `.ipynb` extension.
-- A virtual environment is currently activated
+- The `VIRTUAL_ENV` environment variable is set
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn             | Mặc định                                                                                                     | Mô tả                                                                                                         |
+| Biến                 | Ví dụ                                                                                                        | Mô tả                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`             | `'via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)'`                                  | Định dạng cho module.                                                                         |
 | `version_format`     | `'v${raw}'`                                                                                                  | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`             | `'🐍 '`                                                                                                      | A format string representing the symbol of Python                                                             |
 | `style`              | `'yellow bold'`                                                                                              | Kiểu cho module.                                                                              |
 | `pyenv_version_name` | `false`                                                                                                      | Use pyenv to get Python version                                                                               |
-| `pyenv_prefix`       | `'pyenv'`                                                                                                    | Prefix before pyenv version display, only used if pyenv is used                                               |
+| `pyenv_prefix`       | `'pyenv '`                                                                                                   | Prefix before pyenv version display, only used if pyenv is used                                               |
 | `python_binary`      | `['python', 'python3', 'python2']`                                                                           | Configures the python binaries that Starship should execute when getting the version.         |
 | `detect_extensions`  | `['py', 'ipynb']`                                                                                            | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này                                                            |
 | `detect_files`       | `['.python-version', 'Pipfile', '__init__.py', 'pyproject.toml', 'requirements.txt', 'setup.py', 'tox.ini']` | Tên tệp nào sẽ kích hoạt mô-đun này                                                                           |
 | `detect_folders`     | `[]`                                                                                                         | Thư mục nào sẽ kích hoạt mô-đun này                                                                           |
+| `detect_env_vars`    | `['VIRTUAL_ENV']`                                                                                            | Which environment variable(s) should trigger this module                                   |
 | `generic_venv_names` | `[]`                                                                                                         | Which venv names should be replaced with the parent directory name.                           |
 | `disabled`           | `false`                                                                                                      | Disables the `python` module.                                                                 |
 
@@ -4013,7 +4252,7 @@ By default, the module will be shown if any of the following conditions are met:
 | Biến                              | Ví dụ           | Mô tả                                                                       |
 | --------------------------------- | --------------- | --------------------------------------------------------------------------- |
 | version                           | `'v3.8.1'`      | The version of `python`                                                     |
-| symbol                            | `'🐍 '`         | Giá trị ghi đè tuỳ chọn `symbol`                                            |
+| symbol                            | `'🐍 '`         | Giá trị ghi đè của `style`                                                  |
 | style                             | `'yellow bold'` | Giá trị ghi đè của `style`                                                  |
 | pyenv_prefix | `'pyenv '`      | Mirrors the value of option `pyenv_prefix`                                  |
 | virtualenv                        | `'venv'`        | The current `virtualenv` name or the parent if matches `generic_venv_names` |
@@ -4077,7 +4316,7 @@ By default, the module will be shown if any of the following conditions are met:
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'⨁ '`                               | A format string representing the symbol of Quarto                                                             |
 | `style`             | `'bold #75AADB'`                     | Kiểu cho module.                                                                              |
-| `detect_extensions` | `['.qmd']`                           | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
+| `detect_extensions` | `['qmd']`                            | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
 | `detect_files`      | `['_quarto.yml']`                    | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `[]`                                 | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `disabled`          | `false`                              | Disables the `quarto` module.                                                                 |
@@ -4118,7 +4357,7 @@ any of the following conditions are met:
 | `detect_folders`    | `['.Rproj.user']`                    | Thư mục nào sẽ kích hoạt mô-đun này                                                                           |
 | `disabled`          | `false`                              | Disables the `r` module.                                                                      |
 
-### Ví dụ
+### Các biến
 
 | Biến    | Ví dụ         | Mô tả                      |
 | ------- | ------------- | -------------------------- |
@@ -4148,7 +4387,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | Biến                | Ví dụ                                            | Mô tả                                                                                                         |
 | ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version-$vm_version )]($style)'` | The format string for the module.                                                             |
-| `version_format`    | `'v${raw}'`                                      | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `version_format`    | `'${raw}'`                                       | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'🦋 '`                                          | The symbol used before displaying the version of Raku                                                         |
 | `detect_extensions` | `['p6', 'pm6', 'pod6', 'raku', 'rakumod']`       | Giá trị ghi đè của `style`                                                                                    |
 | `detect_files`      | `['META6.json']`                                 | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
@@ -4156,7 +4395,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | `style`             | `'bold 149'`                                     | Kiểu cho module.                                                                              |
 | `disabled`          | `false`                                          | Disables the `raku` module.                                                                   |
 
-### Ví dụ
+### Các biến
 
 | Biến                            | Ví dụ  | Mô tả                                |
 | ------------------------------- | ------ | ------------------------------------ |
@@ -4183,12 +4422,12 @@ Module cho sẽ được hiện nếu bất kì điều kiện nào dưới đâ
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                                | Mô tả                                                                                                         |
+| Biến                | Mặc định                             | Mô tả                                                                                                         |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'🔺 '`                              | A format string representing the symbol of Red.                                               |
-| `detect_extensions` | `['red']`                            | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
+| `detect_extensions` | `['red', 'reds']`                    | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
 | `detect_files`      | `[]`                                 | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `[]`                                 | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `style`             | `'red bold'`                         | Kiểu cho module.                                                                              |
@@ -4227,7 +4466,7 @@ Starship gets the current Ruby version by running `ruby -v`.
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                                | Mô tả                                                                                                         |
+| Biến                | Mặc định                             | Mô tả                                                                                                         |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4314,13 +4553,13 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 | Biến                | Ví dụ                                    | Mô tả                                                                                                         |
 | ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [${symbol}(${version} )]($style)'` | Định dạng cho module.                                                                         |
+| `format`            | `'via [${symbol}(${version} )]($style)'` | Giá trị ghi đè tuỳ chọn `symbol`                                                                              |
 | `version_format`    | `'v${raw}'`                              | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `detect_extensions` | `['sbt', 'scala']`                       | Giá trị ghi đè của `style`                                                                                    |
 | `detect_files`      | `['.scalaenv', '.sbtenv', 'build.sbt']`  | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `['.metals']`                            | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `symbol`            | `'🆂 '`                                  | A format string representing the symbol of Scala.                                             |
-| `style`             | `'red dimmed'`                           | Kiểu cho module.                                                                              |
+| `style`             | `'red bold'`                             | Kiểu cho module.                                                                              |
 | `disabled`          | `false`                                  | Disables the `scala` module.                                                                  |
 
 ### Các biến
@@ -4342,6 +4581,79 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 symbol = '🌟 '
 ```
 
+## Scaleway
+
+The `scaleway` module shows the current Scaleway configuration: active profile,
+organization, project, [zone](https://www.scaleway.com/en/docs/console/account/reference-content/regions-and-zones/), region and API URL.
+It follows the [scaleway SDK](https://github.com/scaleway/scaleway-sdk-go) config file resolution
+(`$SCW_CONFIG_PATH` then `$XDG_CONFIG_HOME/scw/config.{yaml,yml}`, then `$HOME/.config/scw/config.{yaml,yml}`),
+merging the active profile's settings over the root ones.
+
+The module will display when a Scaleway configuration is set (any of the
+following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
+`access_key`/`secret_key` in the config file), unless `force_display` is set to
+`true`:
+
+- `SCW_DEFAULT_ORGANIZATION_ID` environment variable
+- `SCW_DEFAULT_PROJECT_ID` environment variable
+- `SCW_DEFAULT_REGION` environment variable
+- `SCW_DEFAULT_ZONE` environment variable
+- `SCW_PROFILE` environment variable
+- `SCW_API_URL` environment variable
+- or a Scaleway config file containing any of these settings
+
+### Các tuỳ chọn
+
+| Biến                   | Ví dụ                                             | Mô tả                                                                       |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"` | Định dạng cho module.                                       |
+| `symbol`               | `'☁️  '`                                          | The symbol used before displaying the Scaleway information. |
+| `style`                | `'purple'`                                        | Giá trị ghi đè của `style`                                                  |
+| `organization_aliases` |                                                   | Table of aliases for organization IDs.                      |
+| `project_aliases`      |                                                   | Table of aliases for project IDs.                           |
+| `region_aliases`       |                                                   | Table of aliases for regions.                               |
+| `zone_aliases`         |                                                   | Table of aliases for zones.                                 |
+| `api_url_aliases`      |                                                   | Table of aliases for API URLs.                              |
+| `force_display`        | `false`                                           | If `true` displays info even if no credentials are set.     |
+| `disabled`             | `true`                                            | Disables the `scaleway` module.                             |
+
+### Các biến
+
+| Biến                         | Ví dụ                      | Mô tả                                        |
+| ---------------------------- | -------------------------- | -------------------------------------------- |
+| profile                      | `production`               | The active Scaleway profile                  |
+| organization                 | `11111111-1111-1111-...`   | The organization ID, or its alias if defined |
+| project                      | `11111111-1111-1111-...`   | The project ID, or its alias if defined      |
+| zone                         | `fr-par-1`                 | The default zone, or its alias if defined    |
+| region                       | `fr-par`                   | The default region, or its alias if defined  |
+| api_url | `https://api.scaleway.com` | The API URL, or its alias if defined         |
+| symbol                       |                            | Giá trị ghi đè của `style`                   |
+| style\*                      |                            | Giá trị ghi đè của `style`                   |
+
+\*: Biến này có thể chỉ được sử dụng như một phần của style string
+
+### Ví dụ
+
+```toml
+# ~/.config/starship.toml
+
+[scaleway]
+format = 'on [$symbol($profile )($project )(\[$zone\] )]($style) '
+style = 'violet bold'
+symbol = '☁️ '
+
+[scaleway.project_aliases]
+'11111111-1111-1111-1111-111111111111' = 'my-project'
+
+[scaleway.region_aliases]
+'fr-par' = '🇫🇷'
+'nl-ams' = '🇳🇱'
+
+[scaleway.zone_aliases]
+'fr-par-1' = '🗼'
+'nl-ams-1' = '🌷'
+```
+
 ## Shell
 
 The `shell` module shows an indicator for currently used shell.
@@ -4352,7 +4664,7 @@ The `shell` module shows an indicator for currently used shell.
 
 ### Các tuỳ chọn
 
-| Biến                   | Mặc định                  | Mô tả                                                                                                                                  |
+| Biến                   | Ví dụ                     | Mô tả                                                                                                                                  |
 | ---------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `bash_indicator`       | `'bsh'`                   | A format string used to represent bash.                                                                                |
 | `fish_indicator`       | `'fsh'`                   | A format string used to represent fish.                                                                                |
@@ -4372,10 +4684,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### Các biến
 
-| Biến      | Mặc định | Mô tả                                                                      |
-| --------- | -------- | -------------------------------------------------------------------------- |
-| indicator |          | Mirrors the value of `indicator` for currently used shell. |
-| style\*   |          | Giá trị ghi đè của `style`.                                |
+| Biến      | Ví dụ | Mô tả                                                                      |
+| --------- | ----- | -------------------------------------------------------------------------- |
+| indicator |       | Mirrors the value of `indicator` for currently used shell. |
+| style\*   |       | Giá trị ghi đè của `style`.                                |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -4406,11 +4718,11 @@ set to a number and meets or exceeds the specified threshold.
 | Biến            | Ví dụ                        | Mô tả                                                                         |
 | --------------- | ---------------------------- | ----------------------------------------------------------------------------- |
 | `threshold`     | `2`                          | Display threshold.                                            |
-| `format`        | `'[$symbol$shlvl]($style) '` | Giá trị ghi đè tuỳ chọn `symbol`                                              |
+| `format`        | `'[$symbol$shlvl]($style) '` | Định dạng cho module.                                         |
 | `symbol`        | `'↕️  '`                     | The symbol used to represent the `SHLVL`.                     |
 | `repeat`        | `false`                      | Causes `symbol` to be repeated by the current `SHLVL` amount. |
 | `repeat_offset` | `0`                          | Decrements number of times `symbol` is repeated by the offset value           |
-| `style`         | `'bold yellow'`              | Kiểu cho module.                                              |
+| `style`         | `'bold yellow'`              | Giá trị ghi đè của `style`                                                    |
 | `disabled`      | `true`                       | Disables the `shlvl` module.                                  |
 
 ### Các biến
@@ -4460,7 +4772,7 @@ and `$SINGULARITY_NAME` is set.
 | ---------- | -------------------------------- | ---------------------------------------------------------------- |
 | `format`   | `'[$symbol\[$env\]]($style) '` | Định dạng cho module.                            |
 | `symbol`   | `''`                             | A format string displayed before the image name. |
-| `style`    | `'bold dimmed blue'`             | Giá trị ghi đè của `style`                                       |
+| `style`    | `'bold dimmed blue'`             | Kiểu cho module.                                 |
 | `disabled` | `false`                          | Disables the `singularity` module.               |
 
 ### Các biến
@@ -4491,17 +4803,17 @@ The module will be shown if any of the following conditions are met:
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                                                        | Mô tả                                                                                                         |
-| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version )]($style)'`                         | Định dạng cho module.                                                                         |
-| `version_format`    | `'v${major}.${minor}.${patch}'`                              | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'S '`                                                       | A format string representing the symbol of Solidity                                                           |
-| \`compiler          | ['solc'] | The default compiler for Solidity.                                                            |
-| `detect_extensions` | `['sol']`                                                    | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
-| `detect_files`      | `[]`                                                         | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
-| `detect_folders`    | `[]`                                                         | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
-| `style`             | `'bold blue'`                                                | Kiểu cho module.                                                                              |
-| `disabled`          | `false`                                                      | Disables this module.                                                                         |
+| Biến                | Ví dụ                               | Mô tả                                                                                                         |
+| ------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version)]($style)'` | Định dạng cho module.                                                                         |
+| `version_format`    | `'v${major}.${minor}.${patch}'`     | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `symbol`            | `'S '`                              | A format string representing the symbol of Solidity                                                           |
+| `compiler`          | `['solc']`                          | The default compiler for Solidity.                                                            |
+| `detect_extensions` | `['sol']`                           | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
+| `detect_files`      | `[]`                                | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
+| `detect_folders`    | `[]`                                | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
+| `style`             | `'bold blue'`                       | Kiểu cho module.                                                                              |
+| `disabled`          | `false`                             | Disables this module.                                                                         |
 
 ### Các biến
 
@@ -4527,11 +4839,11 @@ The `spack` module shows the current [Spack](https://spack.readthedocs.io/en/lat
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                                  | Mô tả                                                                                                                                                                                          |
+| Tuỳ chọn            | Mặc định                               | Mô tả                                                                                                                                                                                          |
 | ------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `truncation_length` | `1`                                    | The number of directories the environment path should be truncated to. `0` means no truncation. Also see the [`directory`](#directory) module. |
-| `symbol`            | `'🅢  '`                               | Giá trị ghi đè tuỳ chọn `symbol`                                                                                                                                                               |
-| `style`             | `'bold blue'`                          | Giá trị ghi đè của `style`                                                                                                                                                                     |
+| `symbol`            | `'🅢 '`                                | Giá trị ghi đè tuỳ chọn `symbol`                                                                                                                                                               |
+| `style`             | `'bold blue'`                          | Kiểu cho module.                                                                                                                                                               |
 | `format`            | `'via [$symbol$environment]($style) '` | Định dạng cho module.                                                                                                                                                          |
 | `disabled`          | `false`                                | Disables the `spack` module.                                                                                                                                                   |
 
@@ -4566,25 +4878,25 @@ The status code will cast to a signed 32-bit integer.
 
 ### Các tuỳ chọn
 
-| Biến                        | Ví dụ                                                                            | Mô tả                                                                                                |
-| --------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `format`                    | `'[$symbol$status]($style) '`                                                    | The format of the module                                                                             |
-| `symbol`                    | `'❌'`                                                                            | The symbol displayed on program error                                                                |
-| `success_symbol`            | `''`                                                                             | The symbol displayed on program success                                                              |
-| `not_executable_symbol`     | `'🚫'`                                                                           | The symbol displayed when file isn't executable                                                      |
-| `not_found_symbol`          | `'🔍'`                                                                           | The symbol displayed when the command can't be found                                                 |
-| `sigint_symbol`             | `'🧱'`                                                                           | The symbol displayed on SIGINT (Ctrl + c)                                         |
-| `signal_symbol`             | `'⚡'`                                                                            | The symbol displayed on any signal                                                                   |
-| `style`                     | `'bold red'`                                                                     | Kiểu cho module.                                                                     |
-| `success_style`             |                                                                                  | The style used on program success (defaults to `style` if unset). |
-| `failure_style`             |                                                                                  | The style used on program failure (defaults to `style` if unset). |
-| `recognize_signal_code`     | `true`                                                                           | Enable signal mapping from exit code                                                                 |
-| `map_symbol`                | `false`                                                                          | Enable symbols mapping from exit code                                                                |
-| `pipestatus`                | `false`                                                                          | Enable pipestatus reporting                                                                          |
-| `pipestatus_separator`      | <code>&vert;</code>                                          | The symbol used to separate pipestatus segments (supports formatting)             |
-| `pipestatus_format`         | `'\[$pipestatus\] => [$symbol$common_meaning$signal_name$maybe_int]($style) '` | The format of the module when the command is a pipeline                                              |
-| `pipestatus_segment_format` |                                                                                  | When specified, replaces `format` when formatting pipestatus segments                                |
-| `disabled`                  | `true`                                                                           | Disables the `status` module.                                                        |
+| Tuỳ chọn                            | Mặc định                                                                         | Mô tả                                                                                                |
+| ----------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `format`                            | `'[$symbol$status]($style) '`                                                    | The format of the module                                                                             |
+| `symbol`                            | `'❌'`                                                                            | The symbol displayed on program error                                                                |
+| success_symbol | `''`                                                                             | The symbol displayed on program success                                                              |
+| `not_executable_symbol`             | `'🚫'`                                                                           | The symbol displayed when file isn't executable                                                      |
+| `not_found_symbol`                  | `'🔍'`                                                                           | The symbol displayed when the command can't be found                                                 |
+| `sigint_symbol`                     | `'🧱'`                                                                           | The symbol displayed on SIGINT (Ctrl + c)                                         |
+| `signal_symbol`                     | `'⚡'`                                                                            | The symbol displayed on any signal                                                                   |
+| `style`                             | `'bold red'`                                                                     | Kiểu cho module.                                                                     |
+| `success_style`                     |                                                                                  | The style used on program success (defaults to `style` if unset). |
+| `failure_style`                     |                                                                                  | The style used on program failure (defaults to `style` if unset). |
+| `recognize_signal_code`             | `true`                                                                           | Enable signal mapping from exit code                                                                 |
+| `map_symbol`                        | `false`                                                                          | Enable symbols mapping from exit code                                                                |
+| `pipestatus`                        | `false`                                                                          | Enable pipestatus reporting                                                                          |
+| `pipestatus_separator`              | <code>&vert;</code>                                          | The symbol used to separate pipestatus segments (supports formatting)             |
+| `pipestatus_format`                 | `'\[$pipestatus\] => [$symbol$common_meaning$signal_name$maybe_int]($style) '` | The format of the module when the command is a pipeline                                              |
+| `pipestatus_segment_format`         |                                                                                  | When specified, replaces `format` when formatting pipestatus segments                                |
+| `disabled`                          | `true`                                                                           | Disables the `status` module.                                                        |
 
 ### Các biến
 
@@ -4628,13 +4940,14 @@ The module will only be shown if credentials are cached.
 
 ### Các tuỳ chọn
 
-| Biến            | Ví dụ                    | Mô tả                                                                   |
-| --------------- | ------------------------ | ----------------------------------------------------------------------- |
-| `format`        | `'[as $symbol]($style)'` | The format of the module                                                |
-| `symbol`        | `'🧙 '`                  | The symbol displayed when credentials are cached                        |
-| `style`         | `'bold blue'`            | Kiểu cho module.                                        |
-| `allow_windows` | `false`                  | Since windows has no default sudo, default is disabled. |
-| `disabled`      | `true`                   | Disables the `sudo` module.                             |
+| Tuỳ chọn           | Mặc định                 | Mô tả                                                                                       |
+| ------------------ | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `format`           | `'[as $symbol]($style)'` | The format of the module                                                                    |
+| `symbol`           | `'🧙 '`                  | The symbol displayed when credentials are cached                                            |
+| `style`            | `'bold blue'`            | Kiểu cho module.                                                            |
+| `allow_windows`    | `false`                  | Since windows has no default sudo, default is disabled.                     |
+| `disabled`         | `true`                   | Disables the `sudo` module.                                                 |
+| `use_legacy_check` | `false`                  | Uses the legacy sudo check for compatibility with older versions of `sudo`. |
 
 ### Các biến
 
@@ -4675,7 +4988,7 @@ Module cho sẽ được hiện nếu bất kì điều kiện nào dưới đâ
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                                | Mô tả                                                                                                         |
+| Tuỳ chọn            | Mặc định                             | Mô tả                                                                                                         |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4696,7 +5009,7 @@ Module cho sẽ được hiện nếu bất kì điều kiện nào dưới đâ
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
-### Ví dụ
+### Các tuỳ chọn
 
 ```toml
 # ~/.config/starship.toml
@@ -4717,16 +5030,16 @@ It supports both Hashicorp Terraform and OpenTofu for version detection.
 Mặc định module sẽ được hiển thị nếu có bất kì điều kiện nào dưới đây thoả mãn:
 
 - The current directory contains a `.terraform` folder
-- Current directory contains a file with the `.tf`, `.tfplan` or `.tfstate` extensions
+- Current directory contains a file with the `.tf`, `.tofu`, `.tfplan` or `.tfstate` extensions
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                                                   | Mô tả                                                                                                         |
+| Tuỳ chọn            | Mặc định                                                | Mô tả                                                                                                         |
 | ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol$workspace]($style) '`                    | The format string for the module.                                                             |
 | `version_format`    | `'v${raw}'`                                             | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'💠'`                                                  | A format string shown before the terraform workspace.                                         |
-| `detect_extensions` | `['tf', 'tfplan', 'tfstate']`                           | Giá trị ghi đè của `style`                                                                                    |
+| `symbol`            | `'💠 '`                                                 | A format string shown before the terraform workspace.                                         |
+| `detect_extensions` | `['tf', 'tofu', 'tfplan', 'tfstate']`                   | Giá trị ghi đè của `style`                                                                                    |
 | `detect_files`      | `[]`                                                    | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `['.terraform']`                                        | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `style`             | `'bold 105'`                                            | Kiểu cho module.                                                                              |
@@ -4744,9 +5057,9 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
-### Ví dụ
+### Các tuỳ chọn
 
-#### With Terraform Version
+#### With Terraform Version {#with-terraform-version}
 
 ```toml
 # ~/.config/starship.toml
@@ -4779,7 +5092,7 @@ The `format` configuration value is used by the [`jiff`](https://crates.io/crate
 | ----------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `format`          | `'at [$time]($style) '` | The format string for the module.                                                                                                                                                                                                 |
 | `use_12hr`        | `false`                 | Enables 12 hour formatting                                                                                                                                                                                                                        |
-| `time_format`     | see below               | The [jiff format string](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html) used to format the time.                                                                                                                        |
+| `time_format`     | xem bên dưới            | The [jiff format string](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html) used to format the time.                                                                                                                        |
 | `style`           | `'bold yellow'`         | The style for the module time                                                                                                                                                                                                                     |
 | `utc_time_offset` | `'local'`               | Sets the UTC offset to use. Either an IANA time zone name or a range from -24 &lt; x &lt; 24. Allows floats to accommodate 30/45 minute timezone offsets. |
 | `disabled`        | `true`                  | Disables the `time` module.                                                                                                                                                                                                       |
@@ -4840,19 +5153,19 @@ By default, the module will be shown if any of the following conditions are met:
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'t '`                               | A format string representing the symbol of Typst                                                              |
 | `style`             | `'bold #0093A7'`                     | Kiểu cho module.                                                                              |
-| `detect_extensions` | `['.typ']`                           | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
+| `detect_extensions` | `['typ']`                            | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
 | `detect_files`      | `['template.typ']`                   | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
 | `detect_folders`    | `[]`                                 | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
 | `disabled`          | `false`                              | Disables the `typst` module.                                                                  |
 
 ### Các biến
 
-| Biến                               | Ví dụ    | Mô tả                                                                |
-| ---------------------------------- | -------- | -------------------------------------------------------------------- |
-| version                            | `v0.9.0` | The version of `typst`, alias for typst_version |
-| typst_version | `ví dụ`  | The current Typst version                                            |
-| symbol                             |          | Giá trị ghi đè của `style`                                           |
-| style\*                            |          | Giá trị ghi đè của `style`                                           |
+| Biến                               | Các tuỳ chọn | Mô tả                                                                |
+| ---------------------------------- | ------------ | -------------------------------------------------------------------- |
+| version                            | `v0.9.0`     | The version of `typst`, alias for typst_version |
+| typst_version | `ví dụ`      | The current Typst version                                            |
+| symbol                             |              | Giá trị ghi đè của `style`                                           |
+| style\*                            |              | Giá trị ghi đè của `style`                                           |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -4937,7 +5250,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
-### Các tuỳ chọn
+### Ví dụ
 
 ```toml
 # ~/.config/starship.toml
@@ -4975,7 +5288,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 | symbol  |        | Giá trị ghi đè của `style` |
 | style\* |        | Giá trị ghi đè của `style` |
 
-### Các tuỳ chọn
+### Ví dụ
 
 ```toml
 # ~/.config/starship.toml
@@ -4995,10 +5308,11 @@ The module will be shown only if a configured VCS is currently in use.
 
 | Tuỳ chọn         | Mặc định                                                    | Mô tả                                                                 |
 | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `order`          | `["git", "hg", "pijul", "fossil"]`                          | The order in which to search VCSes.                   |
+| `order`          | `["git", "jj", "hg", "pijul", "fossil"]`                    | The order in which to search VCSes.                   |
 | `fossil_modules` | `"$fossil_branch$fossil_metrics"`                           | Modules to show when a Fossil repository is found.    |
 | `git_modules`    | `"$git_branch$git_commit$git_state$git_metrics$git_status"` | Modules to show when a Git repository is found.       |
 | `hg_modules`     | `"$hg_branch$hg_state"`                                     | Modules to show when a Mercurial repository is found. |
+| `jj_modules`     | `"$jj_bookmark$jj_change$jj_metrics$jj_status"`             | Modules to show when a Jujutsu repository is found.   |
 | `pijul_modules`  | `"$pijul_channel"`                                          | Modules to show when a Pijul repository is found.     |
 | `disabled`       | `false`                                                     | Disables the `vcs` module.                            |
 
@@ -5048,7 +5362,7 @@ The module will be shown only if a repository is currently in use.
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
-### Các tuỳ chọn
+### Ví dụ
 
 ```toml
 # ~/.config/starship.toml
@@ -5070,7 +5384,7 @@ module sẽ được kích hoạt nếu thoả mãn bất kì điều kiện nà
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'△ '`                               | Kí hiệu sử dụng trước phiên bản của cmake.                                                    |
+| `symbol`            | `'△ '`                               | The symbol used before the version of xmake.                                                  |
 | `detect_extensions` | `[]`                                 | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này                                                            |
 | `detect_files`      | `['xmake.lua']`                      | Tên tệp nào sẽ kích hoạt mô-đun này                                                                           |
 | `detect_folders`    | `[]`                                 | Thư mục nào sẽ kích hoạt mô-đun này                                                                           |
@@ -5153,8 +5467,12 @@ These modules will be shown if any of the following conditions are met:
 > [!WARNING]
 > If `unsafe_no_escape` is enabled or prior to starship v1.20 command output is printed unescaped to the prompt.
 >
-> Whatever output the command generates is printed unmodified in the prompt. This means if the output
-> contains shell-specific interpretable sequences, they could be interpreted on display.
+> By default (`unsafe_no_escape = false`), Starship escapes shell-interpretable characters in command output and shows
+> its terminal control characters as text, such as `^[` for an escape, keeping only line breaks, tabs, SGR styling
+> sequences (`\e[...m`) and `http(s)` hyperlinks (`\e]8;;https://...\e\\`) as they are.
+>
+> When `unsafe_no_escape` is enabled, whatever output the command generates is printed unmodified in the prompt. This means if the output
+> contains shell-specific interpretable sequences or terminal control sequences, they could be interpreted on display.
 > Depending on the shell, this can mean that e.g. strings enclosed by backticks are executed by the shell.
 > Such sequences are usually shell specific, e.g. you can write a command module that writes bash sequences,
 > e.g. `\h`, but this module will not work in a fish or zsh shell.
@@ -5171,8 +5489,8 @@ These modules will be shown if any of the following conditions are met:
 | `when`              | `false`                         | Either a boolean value (`true` or `false`, without quotes) or a string shell command used as a condition to show the module. In case of a string, the module will be shown if the `shell` returns a `0` status code from executing it.                                                                        |
 | `require_repo`      | `false`                         | If `true`, the module will only be shown in paths containing a (git) repository. This option alone is not sufficient display condition in absence of other options.                                                                                                                                           |
 | `shell`             |                                 | [See below](#custom-command-shell)                                                                                                                                                                                                                                                                                                                               |
-| `mô tả`             | `'<custom module>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                                                                     |
-| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell.                                                                                                                                                                                                                                                    |
+| `mô tả`             | `'<custom config>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                                                                     |
+| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell, and keeps its terminal control characters.                                                                                                                                                                                                         |
 | `detect_files`      | `[]`                            | The files that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                            |
 | `detect_folders`    | `[]`                            | The directories that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                      |
 | `detect_extensions` | `[]`                            | The extensions that will be searched in the working directory for a match.                                                                                                                                                                                                                                                                       |
@@ -5194,7 +5512,7 @@ These modules will be shown if any of the following conditions are met:
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
-#### Custom command shell
+#### Custom command shell {#custom-command-shell}
 
 `shell` accepts a non-empty list of strings, where:
 

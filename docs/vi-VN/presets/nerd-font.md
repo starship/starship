@@ -1,8 +1,8 @@
-[Return to Presets](./#nerd-font-symbols)
+[Trở lại Mẫu thiết lập](./#nerd-font-symbols)
 
-# Nerd Font Symbols Preset
+# Preset Ký tự Nerd Font
 
-This preset changes the symbols for each module to use Nerd Font symbols.
+Preset này thay đổi các symbol của từng mô-đun để sử dụng symbol Nerd Font.
 
 ![Bản chụp màn hình của Nerd Font Symbols preset](/presets/img/nerd-font-symbols.png)
 

@@ -2,7 +2,7 @@
 
 # No Runtime Versions Preset
 
-This preset hides the version of language runtimes. If you work in containers or virtualized environments, this one is for you!
+이 프리셋은 언어 런타임의 버전을 숨깁니다. 컨테이너나 가상화 환경에서 작업하신다면, 이 내용이 바로 여러분을 위한 것입니다!
 
 ![Screenshot of Hide Runtime Versions preset](/presets/img/no-runtime-versions.png)
 

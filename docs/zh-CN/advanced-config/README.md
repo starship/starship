@@ -1,12 +1,12 @@
 # 高级配置
 
-Starship 功能繁多，有时您必须在编辑 `starship.toml` 之外做更多工作才能实现某些效果。 此页面详细介绍了一些在 starship 中使用的高级配置技巧。 此页面详细介绍了一些在 starship 中使用的高级配置技巧。
+Starship 功能繁多，有时您必须在编辑 `starship.toml` 之外做更多工作才能实现某些效果。 此页面详细介绍了一些在 starship 中使用的高级配置技巧。此页面详细介绍了一些在 starship 中使用的高级配置技巧。
 
 > [!WARNING] 本节所述的配置内容可能随 Starship 未来版本的更新而改变。
 
 ## PowerShell 中的 TransientPrompt
 
-可以用自定义字符串替换预设的命令行提示。 这在不经常需要所有提示信息的情况下很有用。 To enable
+可以用自定义字符串替换预设的命令行提示。这在不经常需要所有提示信息的情况下很有用。 To enable
 this, run `Enable-TransientPrompt` in the shell session. To make it permanent, put
 this statement in your `$PROFILE`. Transience can be disabled on-the-fly with
 `Disable-TransientPrompt`.
@@ -27,14 +27,14 @@ Enable-TransientPrompt
 
 ## 在 Cmd 中的命令行提示（TransientPrompt）和语法高亮（TransientRightPrompt）
 
-可以用自定义字符串替换预设的命令行提示。 这在不经常需要所有提示信息的情况下很有用。 To enable
+可以用自定义字符串替换预设的命令行提示。这在不经常需要所有提示信息的情况下很有用。 To enable
 this, run `clink set prompt.transient <value>` where \<value\> can be one of:
 
 - `always`: 总是预设的提示
 - `same_dir`: 仅在工作目录相同的情况下替换预设的提示
 - `off`: 不要替换提示(即关闭命令行提示)
 
-你只需要这样做一次。 你只需要这样做一次。 对您的 `starship.lua` 进行以下更改，以自定义左侧和右侧显示的内容：
+你只需要这样做一次。你只需要这样做一次。 对您的 `starship.lua` 进行以下更改，以自定义左侧和右侧显示的内容：
 
 - By default, the left side of input gets replaced with `>`. To customize this,
   define a new function called `starship_transient_prompt_func`. This function
@@ -63,7 +63,7 @@ load(io.popen('starship init cmd'):read("*a"))()
 
 ## 在 Fish 中的命令行提示（TransientPrompt）和语法高亮（TransientRightPrompt）
 
-可以用自定义字符串替换预设的命令行提示。 这在不经常需要所有提示信息的情况下很有用。 To enable
+可以用自定义字符串替换预设的命令行提示。这在不经常需要所有提示信息的情况下很有用。 To enable
 this, run `enable_transience` in the shell session. To make it permanent, put
 this statement in your `~/.config/fish/config.fish`. Transience can be disabled on-the-fly with
 `disable_transience`.
@@ -119,7 +119,7 @@ bleopt prompt_rps1_final='$(starship module time)'
 
 ## 在 Cmd 中自定义提示符显示前和执行前的命令
 
-Clink 提供了很灵活的 API，能在 Cmd shell 中运行预提示和执行前命令。 在 Starship 中使用这些 API 很容易。 Make the following changes
+Clink 提供了很灵活的 API，能在 Cmd shell 中运行预提示和执行前命令。在 Starship 中使用这些 API 很容易。 Make the following changes
 to your `starship.lua` file as per your requirements:
 
 - 为了在提示符显示前运行一个自定义函数，你需要定义一个名为 `starship_preprompt_user_func` 的函数。 这个函数接受当前的提示符作为字符串参数，你可以在函数中使用它。 例如，如果想在提示符前绘制一个火箭，可以这样写： This function receives
@@ -194,8 +194,7 @@ function Invoke-Starship-PreCommand {
 
 ## 更改窗口标题
 
-一些 shell 会自动更改您的窗口标题（比如改成您的工作目录）。 Fish 甚至默认会执行此功能。
-一些 shell 会自动更改您的窗口标题（比如改成您的工作目录）。 Fish 甚至默认会执行此功能。 Starship 没有实现此功能，但将这个功能添加到 `bash`、`zsh`、`cmd` 或 `powershell` 是相当简单的。
+一些 shell 会自动更改您的窗口标题（比如改成您的工作目录）。 Fish 甚至默认会执行此功能。一些 shell 会自动更改您的窗口标题（比如改成您的工作目录）。 Fish 甚至默认会执行此功能。 Starship 没有实现此功能，但将这个功能添加到 `bash`、`zsh`、`cmd` 或 `powershell` 是相当简单的。
 
 首先，定义窗口标题更改函数（在 bash 和 zsh 中相同）：
 
@@ -251,17 +250,17 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## 启用右侧提示
+## Enable Right Prompt {#enable-right-prompt}
 
 一些 Shell 支持右侧提示, 它与输入区渲染在同一行。 Starship can
 set the content of the right prompt using the `right_format` option. 一些 Shell 支持右侧提示, 它与输入区渲染在同一行。 使用 `right_format` 选项来设置 Starship 的右侧提示。 所有支持 `format` 的组件也同时支持 `right_format`。 未显式在 `format` 或 `right_format` 中使用的组件，会保存在变量 `$all` 中。 The `$all` variable will only contain modules
 not explicitly used in either `format` or `right_format`.
 
-注意：右侧提示和输入区显示在同一行。 注意：右侧提示和输入区显示在同一行。 To right align modules above the input line in a multi-line prompt, see the [`fill` module](../config/#fill).
+注意：右侧提示和输入区显示在同一行。注意：右侧提示和输入区显示在同一行。 To right align modules above the input line in a multi-line prompt, see the [`fill` module](../config/#fill).
 
 `right_format` is currently supported for the following shells: elvish, fish, zsh, xonsh, cmd, nushell, bash.
 
-Note: The [Ble.sh](https://github.com/akinomyoga/ble.sh) framework v0.4 or higher should be installed in order to use right prompt in bash.
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### 示例
 
@@ -289,7 +288,7 @@ ZLE_RPROMPT_INDENT=0
 
 ## 多行提示符
 
-一些 Shell 也同时支持多行提示符。 若用户输入了不完整的命令（例如一个左括号或引号），Shell 会渲染多行提示符。
+一些 Shell 也同时支持多行提示符。若用户输入了不完整的命令（例如一个左括号或引号），Shell 会渲染多行提示符。
 
 使用 `continuation_prompt` 选项来设置 Starship 的多行提示符。 The default prompt is `'[∙](bright-black) '`. The default prompt is `'[∙](bright-black) '`.
 
@@ -300,6 +299,7 @@ ZLE_RPROMPT_INDENT=0
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### 示例
 
@@ -350,7 +350,7 @@ The default profile format is:
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### 配置
+### Configuration {#configuration}
 
 You can customize the Claude Code statusline by modifying the `claude-code` profile and individual module configurations in your `~/.config/starship.toml`:
 
@@ -392,12 +392,13 @@ The `claude_model` module displays the current Claude model being used in the se
 
 #### `symbol`对应值
 
-| 变量                            | 示例                  | 描述                                    |
-| ----------------------------- | ------------------- | ------------------------------------- |
-| model                         | `Claude 3.5 Sonnet` | The display name of the current model |
-| model_id | `claude-3-5-sonnet` | The model ID                          |
-| symbol                        |                     | Mirrors the value of option `symbol`  |
-| style\*                       |                     | Mirrors the value of option `style`   |
+| 变量                            | 示例                  | 描述                                      |
+| ----------------------------- | ------------------- | --------------------------------------- |
+| model                         | `Claude 3.5 Sonnet` | The display name of the current model   |
+| model_id | `claude-3-5-sonnet` | The model ID                            |
+| effort                        | `high`              | The reasoning effort level, if reported |
+| symbol                        |                     | Mirrors the value of option `symbol`    |
+| style\*                       |                     | Mirrors the value of option `style`     |
 
 \*: 此变量只能作为样式字符串的一部分使用
 
@@ -614,13 +615,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
+
+```toml
+# ~/.config/starship.toml
 
 # Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## 样式字符串
+## Style Strings {#style-strings}
 
 样式字符串是用空格分隔的单词列表。 其中单词不是大小写敏感的（例如 `bold` 和 `BoLd` 被视为同一字符串）。 每个单词可以是以下之一： The words are not case sensitive (i.e. `bold` and `BoLd` are considered the same string). 每个单词可以是以下之一：
 
@@ -638,7 +643,7 @@ format = "[$symbol$cost ($duration)]($style) "
 - `none`
 
 where `<color>` is a color specifier (discussed below). `fg:<color>` and `<color>` currently do the same thing, though this may change in the future.
-`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise.
+`<color>` can also be set to `prev_fg` or `prev_bg` which evaluates to the previous item's foreground or background color respectively if available or `none` otherwise. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` swaps the background and foreground colors. 字符串中的单词顺序不影响显示结果。
 
 The `none` token overrides all other tokens in a string if it is not part of a `bg:` specifier, so that e.g. `fg:red none fg:blue` will still create a string with no styling. 若 `none` 不是 `bg:` 的一部分，则它会覆盖其他的设置：比如 `fg:red none fg:blue` 不会更改任何样式。 `bg:none` 会设置成默认背景色，因此 `fg:red bg:none`、`red`、`fg:red` 的作用相同；类似，`bg:green fg:red bg:none`、`fg:red`、`red` 的作用也相同。 未来可能会将 `none` 与其它单词一起使用视为错误。 It may become an error to use `none` in conjunction with other tokens in the future.
@@ -652,7 +657,7 @@ The `none` token overrides all other tokens in a string if it is not part of a `
 
 如果为文本/背景指定了多个颜色，字符串中最后指定的颜色将具有最高优先级。
 
-并非每种类型的字符串都会被每个终端正确显示。 特别地，以下是已知的几种情况： 特别地，以下是已知的几种情况：
+并非每种类型的字符串都会被每个终端正确显示。 特别地，以下是已知的几种情况：特别地，以下是已知的几种情况：
 
 - 许多终端默认禁用对 `blink` 的支持.
 - [iTerm](https://gitlab.com/gnachman/iterm2/-/issues/4564) 不支持 `hidden`
