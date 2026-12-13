@@ -1,5 +1,6 @@
 pub mod env;
 pub mod escape;
+pub mod path;
 pub mod serde;
 pub mod statusline;
 #[cfg(windows)]
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 use crate::context::Context;
 use crate::context::Shell;
 
+pub use self::path::PathExt;
 #[cfg(windows)]
 pub use self::which::which;
 #[cfg(not(windows))]
@@ -908,34 +910,6 @@ pub fn encode_to_hex(slice: &[u8]) -> String {
         dst.push(HEXTABLE[(v & 0x0f) as usize] as u8);
     }
     String::from_utf8(dst).unwrap()
-}
-
-pub trait PathExt {
-    /// Get device / volume info
-    fn device_id(&self) -> Option<u64>;
-}
-
-#[cfg(windows)]
-impl PathExt for Path {
-    fn device_id(&self) -> Option<u64> {
-        // Maybe it should use unimplemented!
-        Some(42u64)
-    }
-}
-
-#[cfg(not(windows))]
-impl PathExt for Path {
-    #[cfg(target_os = "linux")]
-    fn device_id(&self) -> Option<u64> {
-        use std::os::linux::fs::MetadataExt;
-        Some(self.metadata().ok()?.st_dev())
-    }
-
-    #[cfg(all(unix, not(target_os = "linux")))]
-    fn device_id(&self) -> Option<u64> {
-        use std::os::unix::fs::MetadataExt;
-        Some(self.metadata().ok()?.dev())
-    }
 }
 
 #[cfg(test)]

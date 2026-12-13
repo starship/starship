@@ -1,10 +1,16 @@
 use std::path::Path;
 
 pub trait PathExt {
+    /// Get device / volume info
+    fn device_id(&self) -> Option<u64>;
     /// Compare this path with another path, ignoring
     /// the differences between Verbatim and Non-Verbatim paths.
     fn normalised_equals(&self, other: &Path) -> bool;
-    /// Determine if this path starts wit with another path fragment, ignoring
+    /// Compare this path with another path, ignoring ASCII case and
+    /// the differences between Verbatim and Non-Verbatim paths.
+    #[cfg(windows)]
+    fn normalised_equals_ignore_ascii_case(&self, other: &Path) -> bool;
+    /// Determine if this path starts with another path fragment, ignoring
     /// the differences between Verbatim and Non-Verbatim paths.
     fn normalised_starts_with(&self, other: &Path) -> bool;
     /// Strips the path Prefix component from the Path, if there is one
@@ -13,6 +19,24 @@ pub trait PathExt {
     /// E.g. `\\?\UNC\server\share\foo` => `\foo`
     /// E.g. `/foo/bar` => `/foo/bar`
     fn without_prefix(&self) -> &Path;
+}
+
+/// Compare two paths component-by-component ignoring ASCII case.
+#[cfg(windows)]
+fn components_eq_ignore_ascii_case(a: &Path, b: &Path) -> bool {
+    let mut a_components = a.components();
+    let mut b_components = b.components();
+    loop {
+        match (a_components.next(), b_components.next()) {
+            (Some(ac), Some(bc)) => {
+                if !ac.as_os_str().eq_ignore_ascii_case(bc.as_os_str()) {
+                    return false;
+                }
+            }
+            (None, None) => return true,
+            _ => return false,
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -36,9 +60,24 @@ mod normalize {
         Disk(u8),
     }
 
+    impl NormalizedPrefix<'_> {
+        pub fn eq_ignore_ascii_case(&self, other: &Self) -> bool {
+            match (self, other) {
+                (Self::None, Self::None) => true,
+                (Self::Verbatim(a), Self::Verbatim(b)) | (Self::DeviceNS(a), Self::DeviceNS(b)) => {
+                    a.eq_ignore_ascii_case(b)
+                }
+                (Self::UNC(a_srv, a_share), Self::UNC(b_srv, b_share)) => {
+                    a_srv.eq_ignore_ascii_case(b_srv) && a_share.eq_ignore_ascii_case(b_share)
+                }
+                (Self::Disk(a), Self::Disk(b)) => a.eq_ignore_ascii_case(b),
+                _ => false,
+            }
+        }
+    }
+
     /// Normalise Verbatim and Non-Verbatim path prefixes into a comparable structure.
     /// NOTE: "Verbatim" paths are the rust std library's name for Windows extended-path prefixed paths.
-    #[cfg(windows)]
     const fn normalize_prefix(prefix: Prefix) -> NormalizedPrefix {
         match prefix {
             Prefix::Verbatim(segment) => NormalizedPrefix::Verbatim(segment),
@@ -50,7 +89,6 @@ mod normalize {
         }
     }
 
-    #[cfg(windows)]
     pub fn normalize_path(path: &Path) -> (NormalizedPrefix<'_>, &Path) {
         let mut components = path.components();
         if let Some(Component::Prefix(prefix)) = components.next() {
@@ -62,6 +100,11 @@ mod normalize {
 
 #[cfg(windows)]
 impl PathExt for Path {
+    fn device_id(&self) -> Option<u64> {
+        // Maybe it should use unimplemented!
+        Some(42u64)
+    }
+
     fn normalised_starts_with(&self, other: &Path) -> bool {
         // Do a structured comparison of two paths (normalising differences between path prefixes)
         let (a_prefix, a_path) = normalize::normalize_path(self);
@@ -76,6 +119,12 @@ impl PathExt for Path {
         a_prefix == b_prefix && a_path == b_path
     }
 
+    fn normalised_equals_ignore_ascii_case(&self, other: &Path) -> bool {
+        let (a_prefix, a_path) = normalize::normalize_path(self);
+        let (b_prefix, b_path) = normalize::normalize_path(other);
+        a_prefix.eq_ignore_ascii_case(&b_prefix) && components_eq_ignore_ascii_case(a_path, b_path)
+    }
+
     fn without_prefix(&self) -> &Path {
         let (_, path) = normalize::normalize_path(self);
         path
@@ -86,6 +135,18 @@ impl PathExt for Path {
 // On other platforms, we can fall back to the non-normalized versions of these routines.
 #[cfg(not(windows))]
 impl PathExt for Path {
+    #[cfg(target_os = "linux")]
+    fn device_id(&self) -> Option<u64> {
+        use std::os::linux::fs::MetadataExt;
+        Some(self.metadata().ok()?.st_dev())
+    }
+
+    #[cfg(all(unix, not(target_os = "linux")))]
+    fn device_id(&self) -> Option<u64> {
+        use std::os::unix::fs::MetadataExt;
+        Some(self.metadata().ok()?.dev())
+    }
+
     #[inline]
     fn normalised_starts_with(&self, other: &Path) -> bool {
         self.starts_with(other)
@@ -137,6 +198,26 @@ mod windows {
         test_equals(verbatim, verbatim);
         test_equals(no_prefix, no_prefix);
         test_equals(device_ns, device_ns);
+    }
+
+    #[test]
+    fn normalised_equals_ignore_ascii_case() {
+        assert!(
+            Path::new(r"C:\Users\David\scoop")
+                .normalised_equals_ignore_ascii_case(Path::new(r"c:/users/david/Scoop/"))
+        );
+        assert!(
+            Path::new(r"\\?\C:\Users\David\scoop")
+                .normalised_equals_ignore_ascii_case(Path::new(r"c:\users\david\SCOOP"))
+        );
+        assert!(
+            Path::new(r"\\?\UNC\Server\Share\Scoop")
+                .normalised_equals_ignore_ascii_case(Path::new(r"\\server\share\scoop"))
+        );
+        assert!(
+            !Path::new(r"C:\Users\David\scoop")
+                .normalised_equals_ignore_ascii_case(Path::new(r"D:\Users\David\scoop"))
+        );
     }
 
     #[test]
