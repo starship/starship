@@ -1,4 +1,3 @@
-use super::utils::format;
 use super::{Context, Module, ModuleConfig, Shell};
 use crate::configs::character::CharacterConfig;
 use crate::formatter::StringFormatter;
@@ -62,7 +61,17 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
             .map_variables_to_segments(|variable| match variable {
-                "symbol" => Some(format::styled(symbol, "", context, |_| None)),
+                "symbol" => Some(StringFormatter::new(symbol).and_then(|formatter| {
+                    formatter
+                        .map_style(|variable| (variable == "style").then_some(Ok("")))
+                        // Bash expands this fixed escape according to the effective user ID.
+                        .map_no_escaping(|variable| {
+                            (variable == "bash_privilege_symbol" && context.shell == Shell::Bash)
+                                .then_some(Ok(r"\$"))
+                        })
+                        .map(|variable| (variable == "bash_privilege_symbol").then_some(Ok("$")))
+                        .parse(None, Some(context))
+                })),
                 _ => None,
             })
             .parse(None, Some(context))
@@ -81,7 +90,8 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
 #[cfg(test)]
 mod test {
-    use crate::context::Shell;
+    use crate::context::{Context, Shell};
+    use crate::print::get_prompt;
     use crate::test::ModuleRenderer;
     use nu_ansi_term::Color;
 
@@ -98,6 +108,28 @@ mod test {
                 })
                 .collect();
             assert_eq!(expected, actual, "status: {status}");
+        }
+    }
+
+    #[test]
+    fn bash_privilege_symbol() {
+        for (shell, status, expected) in [
+            (Shell::Bash, 0, r"\$ "),
+            (Shell::Bash, 1, r"\\$ "),
+            (Shell::Zsh, 0, "$ "),
+        ] {
+            let render = ModuleRenderer::new("character")
+                .shell(shell)
+                .status(status)
+                .config(toml::toml! {
+                    add_newline = false
+                    format = "$character"
+                    [character]
+                    success_symbol = "$bash_privilege_symbol"
+                    error_symbol = r"\$"
+                });
+            let context: Context = render.into();
+            assert_eq!(expected, get_prompt(&context), "{status}");
         }
     }
 

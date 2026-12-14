@@ -828,6 +828,16 @@ success_symbol = '[➜](bold green) '
 error_symbol = '[➜](bold red) '
 ```
 
+#### With Bash's privilege symbol
+
+Use `$bash_privilege_symbol` in a character symbol to show `#` for root and a dollar sign for other users in Bash. It shows a dollar sign in other shells.
+
+```toml
+[character]
+success_symbol = '[$bash_privilege_symbol](bold green)'
+error_symbol = '[$bash_privilege_symbol](bold red)'
+```
+
 #### With custom vim shape
 
 ```toml
