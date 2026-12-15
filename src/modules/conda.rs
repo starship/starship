@@ -1,6 +1,6 @@
 use super::{Context, Module, ModuleConfig};
 
-use super::utils::directory::truncate;
+use super::utils::directory::truncate_os_path;
 use crate::configs::conda::CondaConfig;
 use crate::formatter::StringFormatter;
 
@@ -24,7 +24,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    let conda_env = truncate(&conda_env, config.truncation_length).unwrap_or(conda_env);
+    let conda_env = truncate_os_path(&conda_env, config.truncation_length).unwrap_or(conda_env);
 
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
@@ -118,5 +118,57 @@ mod tests {
         let expected = Some(format!("via {} ", Color::Green.bold().paint("🅒 my_env")));
 
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn truncate_multiple_components() {
+        let actual = ModuleRenderer::new("conda")
+            .env("CONDA_DEFAULT_ENV", "/some/really/long/path/conda/my_env")
+            .config(toml::toml! {
+                [conda]
+                truncation_length = 2
+            })
+            .collect();
+
+        let expected_env = format!("conda{}my_env", std::path::MAIN_SEPARATOR);
+        let expected = Some(format!(
+            "via {} ",
+            Color::Green.bold().paint(format!("🅒 {expected_env}"))
+        ));
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn truncate_windows_path() {
+        let actual = ModuleRenderer::new("conda")
+            .env(
+                "CONDA_DEFAULT_ENV",
+                r"C:\some\really\long\path\conda\my_env",
+            )
+            .collect();
+
+        let expected = Some(format!("via {} ", Color::Green.bold().paint("🅒 my_env")));
+
+        assert_eq!(expected, actual);
+
+        let actual_two = ModuleRenderer::new("conda")
+            .env(
+                "CONDA_DEFAULT_ENV",
+                r"C:\some\really\long\path\conda\my_env",
+            )
+            .config(toml::toml! {
+                [conda]
+                truncation_length = 2
+            })
+            .collect();
+
+        let expected_two = Some(format!(
+            "via {} ",
+            Color::Green.bold().paint(r"🅒 conda\my_env")
+        ));
+
+        assert_eq!(expected_two, actual_two);
     }
 }
