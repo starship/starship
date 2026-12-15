@@ -58,11 +58,19 @@ impl GitRepo {
             .is_some_and(|kind| kind == "reftable")
     }
 
+    /// Load the shared prompt index using Gitoxide's status checksum policy.
+    pub(crate) fn index_for_status(&self) -> gix::Result<gix::worktree::Index> {
+        let mut repo = self.open();
+        let mut config = repo.config_snapshot_mut();
+        // Limit the override to this read. Status writeback uses the original configuration.
+        config.append_config(["index.skipHash=true"], gix::config::Source::Api)?;
+        config.commit()?.index_or_empty()
+    }
+
     /// Select the Git executable for status and metrics only in fully trusted repositories.
     pub(crate) fn use_git_executable(&self, enabled: bool) -> Option<bool> {
         // TODO: remove the sparse-index fallback once gitoxide supports tree-index comparisons.
-        let use_git =
-            enabled || self.uses_reftables() || self.open().index_or_empty().ok()?.is_sparse();
+        let use_git = enabled || self.uses_reftables() || self.index_for_status().ok()?.is_sparse();
         if use_git && self.trust != TrustLevel::Full {
             log::info!(
                 "Not using the Git executable for status or metrics because repository trust is reduced."

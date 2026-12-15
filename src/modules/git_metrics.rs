@@ -443,6 +443,26 @@ mod tests {
     }
 
     #[test]
+    fn shows_added_lines_without_verifying_the_index_checksum() -> io::Result<()> {
+        let repo_dir = create_repo_with_commit(COMMON_GIT_PROVIDERS[0])?;
+        let path = repo_dir.path();
+        write_file(
+            path.join("the_file"),
+            "First Line\nSecond Line\nThird Line\nAdded line\n",
+        )?;
+
+        // Change only the checksum trailer so the index entries can still be decoded.
+        let index_path = path.join(".git/index");
+        let mut index = std::fs::read(&index_path)?;
+        *index.last_mut().expect("the index has a checksum trailer") ^= 1;
+        std::fs::write(index_path, index)?;
+
+        let expected = Some(format!("{} ", Color::Green.bold().paint("+1")));
+        assert_eq!(render_metrics(path), expected);
+        repo_dir.close()
+    }
+
+    #[test]
     fn shows_staged_addition() -> io::Result<()> {
         for &mode in COMMON_GIT_PROVIDERS {
             let repo_dir = create_repo_with_commit(mode)?;

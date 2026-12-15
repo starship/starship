@@ -422,6 +422,7 @@ fn get_repo_status(
         let status = gix_repo
             .status(gix::progress::Discard)
             .ok()?
+            .index(repo.index_for_status().ok()?.into())
             .skip_tree_index_if_unchanged(true)
             .index_worktree_submodules(if config.ignore_submodules {
                 Submodule::Given {
