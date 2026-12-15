@@ -20,7 +20,7 @@ env:
   RUSTUP_MAX_RETRIES: 10
   MACOSX_DEPLOYMENT_TARGET: 10.7
   # Only main and v1-main save rust-cache entries; other runs only restore them.
-  RUST_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v1-main' }}
+  CACHE_SAVE: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v1-main' }}
 
 jobs:
   # Run the `rustfmt` code formatter
@@ -58,7 +58,7 @@ jobs:
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ env.RUST_CACHE_SAVE }}
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Lint
         run: cargo clippy --workspace --locked -- -D warnings
@@ -79,7 +79,7 @@ jobs:
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ env.RUST_CACHE_SAVE }}
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Check
         run: cargo check --workspace --locked
@@ -101,7 +101,7 @@ jobs:
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ env.RUST_CACHE_SAVE }}
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Check
         run: cargo check --workspace --locked --no-default-features
@@ -123,7 +123,7 @@ jobs:
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ env.RUST_CACHE_SAVE }}
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Check
         run: cargo check --workspace --locked --all-features
@@ -147,7 +147,7 @@ jobs:
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ env.RUST_CACHE_SAVE }}
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Run | Generate Schema
         run: cargo run --locked --features config-schema -- config-schema > .github/config-schema.json
@@ -200,7 +200,7 @@ jobs:
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ env.RUST_CACHE_SAVE }}
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
