@@ -354,11 +354,11 @@ impl<'a> Context<'a> {
                                     config,
                                     ..gix::open::Permissions::default_for_level(trust)
                                 })
-                                // Preserve the prompt's hook protection in submodules.
+                                // Reuse running submodule monitors without starting external commands.
                                 .configure_related_repository(|_, options| {
-                                    Ok(std::ops::ControlFlow::Continue(
-                                        options.config_overrides(["core.fsmonitor=false"]),
-                                    ))
+                                    Ok(std::ops::ControlFlow::Continue(options.config_overrides([
+                                        "gitoxide.fsmonitor.allowExternalCommands=false",
+                                    ])))
                                 })
                         },
                     ) {
