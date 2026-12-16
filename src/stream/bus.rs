@@ -52,11 +52,19 @@ impl Add<Span> for Instant {
 pub enum Estimate {
     /// Changed the prompt, after rendering for this long.
     Changed(Span),
-    /// Left the prompt as it was: showed nothing, or what it already showed.
-    Unchanged,
+    /// Left the prompt as it was, after rendering for this long: showed
+    /// nothing, or what it already showed.
+    Unchanged(Span),
 }
 
 impl Estimate {
+    /// How long it rendered.
+    pub const fn took(self) -> Span {
+        match self {
+            Self::Changed(took) | Self::Unchanged(took) => took,
+        }
+    }
+
     /// What a module is expected to do, having done `measured` when it was
     /// expected to do `previous`. A quarter of the weight goes to a new
     /// measurement of how long it takes, so that one slow prompt moves the
@@ -160,7 +168,7 @@ impl Bus {
         let mut unforeseen = None;
         for module in rendering {
             let leaves = match module.estimate {
-                Some(Estimate::Unchanged) => continue,
+                Some(Estimate::Unchanged(_)) => continue,
                 Some(Estimate::Changed(took)) if module.since + took > now => {
                     self.landings.push(Landing {
                         after: module.since + took - now,
@@ -421,7 +429,7 @@ mod tests {
                 start,
                 [Rendering {
                     since: start,
-                    estimate: Some(Estimate::Unchanged)
+                    estimate: Some(Estimate::Unchanged(milliseconds(0)))
                 }]
             ),
             "but one that changes nothing is not waited for"
@@ -469,7 +477,7 @@ mod tests {
         assert_eq!(
             Estimate::Changed(milliseconds(440)),
             Estimate::after(
-                Some(Estimate::Unchanged),
+                Some(Estimate::Unchanged(milliseconds(40))),
                 Estimate::Changed(milliseconds(440))
             ),
             "a module that changes the prompt again is measured afresh"

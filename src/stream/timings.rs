@@ -7,8 +7,9 @@
 //! one it read, so that a clock set back cannot reorder them.
 //!
 //! A report holds `name=milliseconds` for a module that changed the prompt,
-//! and the bare name of one that did not, separated by commas. It only
-//! decides when to draw, so a stale one costs at most an extra redraw.
+//! and `name~milliseconds` for one that did not, separated by commas. It only
+//! decides when to draw, and on which thread to render, so a stale one costs
+//! at most an extra redraw or a thread.
 
 use std::fs;
 use std::io::{self, Write};
@@ -135,10 +136,13 @@ pub fn report<'a>(estimates: impl IntoIterator<Item = (&'a str, Estimate)>) -> S
     estimates
         .into_iter()
         // A name holding a separator could not be read back as one module.
-        .filter(|(module, _)| !module.is_empty() && !module.contains([',', '=']))
-        .map(|(module, estimate)| match estimate {
-            Estimate::Changed(took) => format!("{module}={}", took.get().as_millis()),
-            Estimate::Unchanged => module.to_owned(),
+        .filter(|(module, _)| !module.is_empty() && !module.contains([',', '=', '~']))
+        .map(|(module, estimate)| {
+            let separator = match estimate {
+                Estimate::Changed(_) => '=',
+                Estimate::Unchanged(_) => '~',
+            };
+            format!("{module}{separator}{}", estimate.took().get().as_millis())
         })
         .collect::<Vec<_>>()
         .join(",")
@@ -147,12 +151,12 @@ pub fn report<'a>(estimates: impl IntoIterator<Item = (&'a str, Estimate)>) -> S
 /// Every well-formed entry of `report`, skipping any other.
 fn entries(report: &str) -> impl Iterator<Item = (&str, Estimate)> {
     report.split(',').filter_map(|entry| {
-        let (module, estimate) = match entry.split_once('=') {
-            Some((module, milliseconds)) => {
-                let took = Duration::from_millis(milliseconds.parse().ok()?);
-                (module, Estimate::Changed(Span::from(took)))
-            }
-            None => (entry, Estimate::Unchanged),
+        let (module, milliseconds) = entry.split_once(['=', '~'])?;
+        let took = Span::from(Duration::from_millis(milliseconds.parse().ok()?));
+        let estimate = if entry[module.len()..].starts_with('=') {
+            Estimate::Changed(took)
+        } else {
+            Estimate::Unchanged(took)
         };
         (!module.is_empty()).then_some((module, estimate))
     })
@@ -191,20 +195,21 @@ mod tests {
     #[test]
     fn malformed_entries_are_skipped_and_the_last_of_a_module_counts() {
         assert_eq!(
-            "rust=12,git_status=40,nodejs,slow=86400000",
+            "rust=12,git_status=40,nodejs~3,slow=86400000",
             handed_back(
-                "rust=12,x=y,=3,,git_status=40,fine=0.5,negative=-1,nodejs,slow=86400001,forever=inf"
+                "rust=12,x=y,=3,~3,,git_status=40,fine=0.5,negative=-1,nodejs~3,bare,slow=86400001,forever=inf"
             ),
-            "a bare name is a module that changed nothing, and none takes over a day"
+            "a module that changed nothing is marked so, and none takes over a day"
         );
         let modules = IndexSet::from(["rust".to_owned(), "character".to_owned()]);
+        let took = |milliseconds| Span::from(Duration::from_millis(milliseconds));
         assert_eq!(
             vec![
-                Some(Estimate::Changed(Span::from(Duration::from_millis(12)))),
-                Some(Estimate::Unchanged)
+                Some(Estimate::Changed(took(12))),
+                Some(Estimate::Unchanged(took(4)))
             ],
             read(
-                "rust=3,rust=12,rust=invalid,character=4,character,missing=1",
+                "rust=3,rust=12,rust=invalid,character=2,character~4,missing=1",
                 &modules
             )
         );
@@ -286,22 +291,27 @@ mod tests {
     #[test]
     fn a_name_holding_a_separator_is_not_reported() {
         let reported = report([
-            ("custom.a,b", Estimate::Unchanged),
+            ("custom.a,b", Estimate::Unchanged(Span::MAX)),
             ("custom.a=b", Estimate::Changed(Span::MAX)),
-            ("", Estimate::Unchanged),
-            ("kept", Estimate::Unchanged),
+            ("custom.a~b", Estimate::Changed(Span::MAX)),
+            ("", Estimate::Unchanged(Span::MAX)),
+            ("kept", Estimate::Unchanged(Span::MAX)),
         ]);
 
-        assert_eq!("kept", reported);
+        assert_eq!("kept~86400000", reported);
     }
 
     fn estimate() -> impl Strategy<Value = Estimate> {
-        prop_oneof![
-            Just(Estimate::Unchanged),
-            (0..=Span::MAX.get().as_millis() as u64).prop_map(|milliseconds| {
-                Estimate::Changed(Span::from(Duration::from_millis(milliseconds)))
-            }),
-        ]
+        (any::<bool>(), 0..=Span::MAX.get().as_millis() as u64).prop_map(
+            |(changed, milliseconds)| {
+                let took = Span::from(Duration::from_millis(milliseconds));
+                if changed {
+                    Estimate::Changed(took)
+                } else {
+                    Estimate::Unchanged(took)
+                }
+            },
+        )
     }
 
     proptest! {

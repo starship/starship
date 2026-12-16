@@ -268,8 +268,9 @@ struct Rendered {
 
 /// What renders modules for a stream: threads, or a simulation of them.
 trait Renderer {
-    /// Starts rendering every module.
-    fn start(&mut self, modules: usize);
+    /// Starts rendering every module, each that `alone` marks on a thread of
+    /// its own.
+    fn start(&mut self, alone: Vec<bool>);
 
     /// Starts rendering the module at `position` again.
     fn render(&mut self, position: usize);
@@ -282,8 +283,8 @@ trait Renderer {
     ) -> Option<(Instant, impl Iterator<Item = Rendered> + '_)>;
 }
 
-/// Renders the modules on the thread pool, and a module again on a thread of
-/// its own, observing the filesystem anew.
+/// Renders the modules on the thread pool, but for those that render alone,
+/// and a module again on a thread of its own, observing the filesystem anew.
 struct Threads<'scope, 'environment, F> {
     scope: &'scope Scope<'scope, 'environment>,
     context: &'environment Context<'environment>,
@@ -291,26 +292,37 @@ struct Threads<'scope, 'environment, F> {
     receiver: Receiver<Rendered>,
 }
 
+impl<'scope, F> Threads<'scope, '_, F> {
+    /// Runs `job` on a thread of its own, or on this one if none starts.
+    fn spawn(&self, job: impl FnOnce() + Clone + Send + 'scope) {
+        if let Err(error) = thread::Builder::new().spawn_scoped(self.scope, job.clone()) {
+            log::debug!("Unable to start a thread to render on: {error}");
+            job();
+        }
+    }
+}
+
 impl<'environment, F> Renderer for Threads<'_, 'environment, F>
 where
     F: Fn(usize, &Context<'environment>) + Sync,
 {
-    fn start(&mut self, modules: usize) {
+    fn start(&mut self, alone: Vec<bool>) {
         let (render, context) = (self.render, self.context);
-        let all = move || parallel::for_each(modules, |position| render(position, context));
-        if let Err(error) = thread::Builder::new().spawn_scoped(self.scope, all) {
-            log::debug!("Unable to start a thread to render on: {error}");
-            all();
+        for position in (0..alone.len()).filter(|&position| alone[position]) {
+            self.spawn(move || render(position, context));
         }
+        self.spawn(move || {
+            parallel::for_each(alone.len(), |position| {
+                if !alone[position] {
+                    render(position, context);
+                }
+            });
+        });
     }
 
     fn render(&mut self, position: usize) {
         let (render, context) = (self.render, self.context);
-        let again = move || render(position, &context.renewed());
-        if let Err(error) = thread::Builder::new().spawn_scoped(self.scope, again) {
-            log::debug!("Unable to start rendering on a thread of its own: {error}");
-            again();
-        }
+        self.spawn(move || render(position, &context.renewed()));
     }
 
     fn wait(
@@ -447,11 +459,12 @@ impl Slot {
     ) -> Option<Span> {
         // Only a module rendering lands.
         self.since()?;
+        let took = Span::from(took);
         let measured = if self.shown == segments {
-            Estimate::Unchanged
+            Estimate::Unchanged(took)
         } else {
             self.shown = segments;
-            Estimate::Changed(Span::from(took))
+            Estimate::Changed(took)
         };
         if let State::Rendering(_) = self.state {
             self.estimate = Some(Estimate::after(self.estimate, measured));
@@ -459,7 +472,7 @@ impl Slot {
         self.state = State::Rendered(self.period.and_then(|period| clock.next(now, period)));
         match measured {
             Estimate::Changed(took) => Some(took),
-            Estimate::Unchanged => None,
+            Estimate::Unchanged(_) => None,
         }
     }
 }
@@ -545,7 +558,7 @@ impl<'context> Session<'context> {
     }
 
     fn run(&mut self, renderer: &mut impl Renderer, output: &mut impl Sink) -> io::Result<()> {
-        renderer.start(self.slots.len());
+        renderer.start(self.alone());
         let mut now = self.clock.start;
         loop {
             let due = self
@@ -592,6 +605,18 @@ impl<'context> Session<'context> {
                 }
             }
         }
+    }
+
+    /// Which modules render on threads of their own: those the previous
+    /// prompt took at least the fallback to render. On the pool, as many as
+    /// it has threads would keep every other module waiting.
+    fn alone(&self) -> Vec<bool> {
+        let fallback = Span::from(self.context.root_config.asynchronous.bus.fallback());
+        let slow = |estimate: Estimate| estimate.took() >= fallback;
+        self.slots
+            .iter()
+            .map(|slot| slot.estimate.is_some_and(slow))
+            .collect()
     }
 
     /// When the bus leaves, if anything is aboard.
@@ -665,6 +690,7 @@ mod tests {
     use std::cell::{Cell, RefCell};
     use std::convert::identity;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn milliseconds(milliseconds: u64) -> Duration {
         Duration::from_millis(milliseconds)
@@ -715,16 +741,19 @@ mod tests {
         horizon: Instant,
         /// When each render lands, and what it shows after how long.
         rendering: Vec<(Instant, usize, &'a str, Duration)>,
+        /// Which modules started on threads of their own.
+        alone: Vec<bool>,
         /// How many times running the stream has waited for nothing.
         idle: usize,
         reached_horizon: bool,
     }
 
     impl Renderer for Simulation<'_> {
-        fn start(&mut self, modules: usize) {
-            for position in 0..modules {
+        fn start(&mut self, alone: Vec<bool>) {
+            for position in 0..alone.len() {
                 self.render(position);
             }
+            self.alone = alone;
         }
 
         fn render(&mut self, position: usize) {
@@ -815,6 +844,8 @@ mod tests {
         events: Vec<Event>,
         /// The modules of the plan, by position.
         modules: Vec<String>,
+        /// Those that started on threads of their own.
+        alone: Vec<String>,
         report: String,
         /// Whether the stream ended before the horizon.
         ended: bool,
@@ -866,6 +897,7 @@ mod tests {
             renders,
             horizon: start + milliseconds(settings.horizon),
             rendering: Vec::new(),
+            alone: Vec::new(),
             idle: 0,
             reached_horizon: false,
         };
@@ -882,6 +914,13 @@ mod tests {
         Simulated {
             events: world.events.take(),
             modules: plan.modules.iter().cloned().collect(),
+            alone: plan
+                .modules
+                .iter()
+                .zip(&simulation.alone)
+                .filter(|&(_, &alone)| alone)
+                .map(|(module, _)| module.clone())
+                .collect(),
             report: session.report(),
             ended: !simulation.reached_horizon,
         }
@@ -1023,7 +1062,7 @@ mod tests {
     fn estimate() -> impl Strategy<Value = Option<Estimate>> {
         prop_oneof![
             Just(None),
-            Just(Some(Estimate::Unchanged)),
+            (0_u64..400).prop_map(|took| Some(Estimate::Unchanged(Span::from(milliseconds(took))))),
             (0_u64..400).prop_map(|took| Some(Estimate::Changed(Span::from(milliseconds(took))))),
         ]
     }
@@ -1290,7 +1329,7 @@ mod tests {
                 let module = index(position);
                 let (took, text) = first[module].unwrap_or_default();
                 let measured = if text.is_empty() {
-                    Estimate::Unchanged
+                    Estimate::Unchanged(Span::from(took))
                 } else {
                     Estimate::Changed(Span::from(took))
                 };
@@ -1404,10 +1443,11 @@ mod tests {
             fallback in 10_u64..100,
         ) {
             let modules = distinct(modules.into_iter().map(|(took, shows)| {
+                let span = Span::from(milliseconds(took));
                 let previous = if shows {
-                    Estimate::Changed(Span::from(milliseconds(took)))
+                    Estimate::Changed(span)
                 } else {
-                    Estimate::Unchanged
+                    Estimate::Unchanged(span)
                 };
                 (Some(previous), took, shows)
             }));
@@ -1539,6 +1579,59 @@ mod tests {
 
         assert_eq!(vec![(1, "a")], simulated.mains());
         assert!(!simulated.ended, "both run again each second");
+    }
+
+    #[test]
+    fn modules_the_previous_prompt_found_slow_render_alone() {
+        let module = |previous| Module {
+            previous,
+            period: None,
+            right: false,
+            renders: vec![(1, "a")],
+        };
+        let took = |took| Span::from(milliseconds(took));
+        let simulated = Scenario::plain(
+            vec![
+                module(None),
+                module(Some(Estimate::Changed(took(49)))),
+                module(Some(Estimate::Changed(took(50)))),
+                module(Some(Estimate::Unchanged(took(50)))),
+            ],
+            50,
+        )
+        .simulate(None);
+
+        assert_eq!(["custom.2", "custom.3"], simulated.alone.as_slice());
+    }
+
+    #[test]
+    fn however_many_modules_render_alone_none_waits_for_another() {
+        // More than the pool has threads, and one on the pool.
+        let alone = crate::num_threads() + 1;
+        let (arrived, met) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let render = |_: usize, _: &Context| {
+            arrived.fetch_add(1, Ordering::SeqCst);
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while arrived.load(Ordering::SeqCst) <= alone && Instant::now() < deadline {
+                thread::yield_now();
+            }
+            if arrived.load(Ordering::SeqCst) > alone {
+                met.fetch_add(1, Ordering::SeqCst);
+            }
+        };
+        let context = default_context();
+        let (_, receiver) = mpsc::channel();
+        thread::scope(|scope| {
+            let mut threads = Threads {
+                scope,
+                context: &context,
+                render: &render,
+                receiver,
+            };
+            threads.start([vec![true; alone], vec![false]].concat());
+        });
+
+        assert_eq!(alone + 1, met.into_inner(), "all render at once");
     }
 
     /// The prompts drawn as `bytes`, in order.
