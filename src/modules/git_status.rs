@@ -571,10 +571,8 @@ fn get_repo_status(
                 .join(gix_repo.git_dir())
                 .join("index");
         if status.outcome_mut().is_none() {
-            // The daemon only refreshes the ordinary index, and optional writes still belong to the caller.
             if timed_out()
                 && start_fsmonitor
-                && let Some(endpoint) = daemon_endpoint.as_deref()
                 && ordinary_index
                 && git_config
                     .plumbing()
@@ -583,17 +581,9 @@ fn get_repo_status(
                         gix::config::section::is_trusted,
                     )
                     .is_ok_and(|value| value.unwrap_or(true))
+                && let Err(err) = spawn_fsmonitor_refresh(&gix_repo, config.fsmonitor_journal_max_age)
             {
-                let result =
-                    match daemon::request_status_refresh(endpoint, FSMONITOR_REFRESH_TIMEOUT) {
-                        Err(_) if !use_fsmonitor => {
-                            spawn_fsmonitor_startup(&gix_repo, config.fsmonitor_journal_max_age)
-                        }
-                        result => result.map(|_| ()),
-                    };
-                if let Err(err) = result {
-                    log::debug!("Could not queue a filesystem monitor status refresh: {err}");
-                }
+                log::debug!("Could not start a filesystem monitor status refresh: {err}");
             }
             repo_status = RepoStatus {
                 ahead: repo_status.ahead,
@@ -610,8 +600,15 @@ fn get_repo_status(
                     daemon::request_status_refresh(endpoint, FSMONITOR_REFRESH_TIMEOUT)
                         .unwrap_or(false)
                 });
-            if !queued && let Some(Err(err)) = outcome.write_changes() {
-                log::debug!("Failed to save Git status index updates: {err}");
+            if !queued {
+                let result = if start_fsmonitor && ordinary_index {
+                    spawn_fsmonitor_refresh(&gix_repo, config.fsmonitor_journal_max_age)
+                } else {
+                    outcome.write_changes().unwrap_or(Ok(()))
+                };
+                if let Err(err) = result {
+                    log::debug!("Failed to save Git status index updates: {err}");
+                }
             }
         }
     }
@@ -691,7 +688,7 @@ fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
     Some((counts.ahead, counts.behind))
 }
 
-fn spawn_fsmonitor_startup(repo: &gix::Repository, journal_max_age: u64) -> gix::Result<()> {
+fn spawn_fsmonitor_refresh(repo: &gix::Repository, journal_max_age: u64) -> gix::Result<()> {
     use gix::error::ResultExt;
     use std::process::{Command, Stdio};
 

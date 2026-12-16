@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{io, thread};
 
 use gix::error::{OptionExt, ResultExt, bail, message};
@@ -13,12 +13,19 @@ pub(super) fn refresh(journal_max_age: u64) -> gix::Result<()> {
         return Ok(());
     };
     let context = repo.fsmonitor_server_context()?;
+    start_or_refresh(&repo, context, journal_max_age)
+}
+
+fn start_or_refresh(
+    repo: &gix::Repository,
+    context: server::Context,
+    journal_max_age: u64,
+) -> gix::Result<()> {
     let endpoint = context.endpoint.clone();
     if !ipc::is_running(&endpoint)? {
         let options = repo.fsmonitor_daemon_options()?;
         let git_dir = repo.current_dir().join(repo.git_dir());
-        drop(repo);
-        daemon::execute(
+        let result = daemon::execute(
             context,
             &git_dir,
             daemon::Command::Start {
@@ -34,10 +41,24 @@ pub(super) fn refresh(journal_max_age: u64) -> gix::Result<()> {
                     journal_max_age.to_string().into(),
                 ])
             },
-        )?;
+        );
+        if let Err(err) = result
+            && !ipc::is_running(&endpoint)?
+        {
+            return Err(err);
+        }
     }
-    daemon::request_status_refresh(&endpoint, Duration::from_secs(1))?;
-    Ok(())
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match daemon::request_status_refresh(&endpoint, remaining) {
+            Ok(true) => return Ok(()),
+            // Git's daemon supplies checkpoints without handling Starship's refresh request.
+            Ok(false) => return refresh_index(repo),
+            Err(err) if Instant::now() >= deadline => return Err(err),
+            Err(_) => thread::sleep(Duration::from_millis(10)),
+        }
+    }
 }
 
 pub(super) fn serve(
@@ -64,7 +85,9 @@ pub(super) fn serve(
             match thread::Builder::new()
                 .name("starship git status refresh".into())
                 .spawn_scoped(scope, || {
-                    if let Err(err) = refresh_index(&worktree) {
+                    let result = open_refresh_repo(&worktree)
+                        .and_then(|repo| repo.as_ref().map_or(Ok(()), refresh_index));
+                    if let Err(err) = result {
                         eprintln!("Filesystem monitor status refresh failed: {err}");
                     }
                 }) {
@@ -118,10 +141,10 @@ fn open_refresh_repo(worktree: &Path) -> gix::Result<Option<gix::Repository>> {
     .then_some(repo))
 }
 
-fn refresh_index(worktree: &Path) -> gix::Result<()> {
-    let Some(repo) = open_refresh_repo(worktree)? else {
-        return Ok(());
-    };
+fn refresh_index(repo: &gix::Repository) -> gix::Result<()> {
+    let worktree = repo
+        .workdir()
+        .ok_or_raise(|| message("a worktree is required to refresh status"))?;
     // A child lets us bound refreshes even when a worktree filter blocks.
     let mut command = Command::try_from(
         gix::command::prepare(std::env::current_exe().or_error()?)
@@ -129,7 +152,8 @@ fn refresh_index(worktree: &Path) -> gix::Result<()> {
             .arg("fsmonitor-update-index"),
     )?;
     let result = command
-        .current_dir(worktree)
+        .current_dir(repo.current_dir().join(worktree))
+        .env("GIT_COMMON_DIR", repo.current_dir().join(repo.common_dir()))
         .env("GIT_OPTIONAL_LOCKS", "1")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_ALLOW_PROTOCOL", "")
