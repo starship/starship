@@ -464,7 +464,14 @@ fn get_repo_status(
             repo_status.behind = Some(behind);
         }
 
-        for change in status.by_ref().filter_map(Result::ok) {
+        for change in status.by_ref() {
+            let change = match change {
+                Ok(change) => change,
+                Err(err) => {
+                    log::debug!("Git status did not complete: {err}");
+                    break;
+                }
+            };
             use gix::status;
             match &change {
                 status::Item::TreeIndex(change) => {
@@ -563,10 +570,11 @@ fn get_repo_status(
                 .current_dir()
                 .join(gix_repo.git_dir())
                 .join("index");
-        if status.outcome_mut().is_none() && timed_out() {
+        if status.outcome_mut().is_none() {
             // The daemon only refreshes the ordinary index, and optional writes still belong to the caller.
-            if let Some(endpoint) = daemon_endpoint.as_deref()
+            if timed_out()
                 && start_fsmonitor
+                && let Some(endpoint) = daemon_endpoint.as_deref()
                 && ordinary_index
                 && git_config
                     .plumbing()
