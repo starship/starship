@@ -162,9 +162,12 @@ pub(super) fn update_index() -> gix::Result<()> {
     );
     let mut config = repo.config_snapshot_mut();
     config.append_config(
-        ["core.fsmonitor=true"]
-            .into_iter()
-            .chain(enable_untracked.then_some("core.untrackedCache=true")),
+        [
+            "gitoxide.fsmonitor.allowExternalCommands=false",
+            "core.fsmonitor=true",
+        ]
+        .into_iter()
+        .chain(enable_untracked.then_some("core.untrackedCache=true")),
         gix::config::Source::Api,
     )?;
     config.commit()?;

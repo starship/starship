@@ -379,12 +379,7 @@ fn get_repo_status(
             gix::config::section::is_trusted,
         );
         let trusted = repo.trust == gix::sec::Trust::Full;
-        // The daemon reexecutes the Starship CLI, which is unavailable in the unit test harness.
-        let start_fsmonitor = trusted
-            && !cfg!(test)
-            && config.start_fsmonitor
-            && matches!(fsmonitor, Ok(None | Some(true)));
-        let daemon_endpoint = if start_fsmonitor {
+        let daemon_endpoint = if trusted && matches!(fsmonitor, Ok(None | Some(true))) {
             gix_repo
                 .fsmonitor_server_context()
                 .ok()
@@ -392,30 +387,25 @@ fn get_repo_status(
         } else {
             None
         };
-        let daemon_running = daemon_endpoint
+        // The daemon reexecutes the Starship CLI, which is unavailable in the unit test harness.
+        let start_fsmonitor = daemon_endpoint.is_some() && config.start_fsmonitor && !cfg!(test);
+        let use_fsmonitor = daemon_endpoint
             .as_deref()
             .is_some_and(|endpoint| ipc::is_running(endpoint).unwrap_or(false));
-        let use_fsmonitor =
-            daemon_running || (!start_fsmonitor && trusted && matches!(fsmonitor, Ok(Some(true))));
         let max_scan_ms = if use_fsmonitor { 500 } else { 40 };
         let deadline =
             started + Duration::from_millis(context.root_config.command_timeout.min(max_scan_ms));
         let timed_out = move || Instant::now() >= deadline;
-        // Keep configured fsmonitor hooks from running in the prompt.
-        let fsmonitor_override = match (trusted, fsmonitor) {
-            (false, _) | (_, Err(_)) => Some("core.fsmonitor=false"),
-            (true, Ok(None)) if use_fsmonitor => Some("core.fsmonitor=true"),
-            // Let a timeout trigger startup when Git's native daemon is configured but absent.
-            (true, Ok(Some(true))) if !use_fsmonitor => Some("core.fsmonitor=false"),
-            _ => None,
-        };
-        if let Some(setting) = fsmonitor_override {
-            let mut git_config = gix_repo.config_snapshot_mut();
-            git_config
-                .append_config([setting], gix::config::Source::Api)
-                .ok()?;
-            git_config.commit().ok()?;
-        }
+        let mut git_config = gix_repo.config_snapshot_mut();
+        git_config
+            .append_config(
+                ["gitoxide.fsmonitor.allowExternalCommands=false"]
+                    .into_iter()
+                    .chain((!trusted || fsmonitor.is_err()).then_some("core.fsmonitor=false")),
+                gix::config::Source::Api,
+            )
+            .ok()?;
+        git_config.commit().ok()?;
         let git_config = gix_repo.config_snapshot();
         // We don't show details in submodules.
         let check_dirty = true;
@@ -576,6 +566,7 @@ fn get_repo_status(
         if status.outcome_mut().is_none() && timed_out() {
             // The daemon only refreshes the ordinary index, and optional writes still belong to the caller.
             if let Some(endpoint) = daemon_endpoint.as_deref()
+                && start_fsmonitor
                 && ordinary_index
                 && git_config
                     .plumbing()
@@ -587,7 +578,7 @@ fn get_repo_status(
             {
                 let result =
                     match daemon::request_status_refresh(endpoint, FSMONITOR_REFRESH_TIMEOUT) {
-                        Err(_) if !daemon_running => {
+                        Err(_) if !use_fsmonitor => {
                             spawn_fsmonitor_startup(&gix_repo, config.fsmonitor_journal_max_age)
                         }
                         result => result.map(|_| ()),
@@ -607,7 +598,6 @@ fn get_repo_status(
         {
             // Rewriting the index can take longer than computing status on large worktrees.
             let queued = ordinary_index
-                && daemon_running
                 && daemon_endpoint.as_deref().is_some_and(|endpoint| {
                     daemon::request_status_refresh(endpoint, FSMONITOR_REFRESH_TIMEOUT)
                         .unwrap_or(false)
