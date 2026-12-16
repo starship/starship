@@ -213,10 +213,16 @@ fn run<T>(
     );
     let (sender, receiver) = mpsc::channel();
     let render = |position: usize, context: &Context<'_>| {
+        let start = Instant::now();
         let segments = print::render(&plan.modules[position], context)
             .map_or_else(Vec::new, |module| module.segments);
+        let took = start.elapsed();
         // Sent to a stream that may have ended without it.
-        let _ = sender.send(Rendered { position, segments });
+        let _ = sender.send(Rendered {
+            position,
+            segments,
+            took,
+        });
     };
     let mut session = Session::new(context, &plan, estimates, redraws, Clock::now(), timings);
     thread::scope(|scope| {
@@ -252,10 +258,12 @@ fn encode(prompts: &Prompts) -> String {
         .collect()
 }
 
-/// What a module showed once it rendered.
+/// What a module showed once it rendered, and how long it took from when its
+/// thread started it, rather than from when it was due to start.
 struct Rendered {
     position: usize,
     segments: Vec<Segment>,
+    took: Duration,
 }
 
 /// What renders modules for a stream: threads, or a simulation of them.
@@ -427,15 +435,23 @@ impl Slot {
             .map(|due| now + due.saturating_sub(wall).min(LOOK_AT_THE_WALL))
     }
 
-    /// Shows `segments` and returns how long they took if they change what it
-    /// shows. Only its first render measures what it does for the next prompt.
-    fn land(&mut self, segments: Vec<Segment>, now: Instant, clock: &Clock) -> Option<Span> {
-        let since = self.since()?;
+    /// Shows `segments`, which took `took` to render, and returns how long
+    /// they took if they change what it shows. Only its first render measures
+    /// what it does for the next prompt.
+    fn land(
+        &mut self,
+        segments: Vec<Segment>,
+        took: Duration,
+        now: Instant,
+        clock: &Clock,
+    ) -> Option<Span> {
+        // Only a module rendering lands.
+        self.since()?;
         let measured = if self.shown == segments {
             Estimate::Unchanged
         } else {
             self.shown = segments;
-            Estimate::Changed(Span::from(now - since))
+            Estimate::Changed(Span::from(took))
         };
         if let State::Rendering(_) = self.state {
             self.estimate = Some(Estimate::after(self.estimate, measured));
@@ -565,8 +581,13 @@ impl<'context> Session<'context> {
                 return Ok(());
             };
             now = then;
-            for Rendered { position, segments } in rendered {
-                if let Some(took) = self.slots[position].land(segments, now, &self.clock) {
+            for Rendered {
+                position,
+                segments,
+                took,
+            } in rendered
+            {
+                if let Some(took) = self.slots[position].land(segments, took, now, &self.clock) {
                     self.bus.board(now, took);
                 }
             }
@@ -692,7 +713,8 @@ mod tests {
         world: &'a World,
         renders: Vec<std::iter::Cycle<std::slice::Iter<'a, (u64, &'a str)>>>,
         horizon: Instant,
-        rendering: Vec<(Instant, usize, &'a str)>,
+        /// When each render lands, and what it shows after how long.
+        rendering: Vec<(Instant, usize, &'a str, Duration)>,
         /// How many times running the stream has waited for nothing.
         idle: usize,
         reached_horizon: bool,
@@ -708,8 +730,9 @@ mod tests {
         fn render(&mut self, position: usize) {
             let &(took, text) = self.renders[position].next().expect("a render");
             self.world.log(Event::Started(self.world.since(), position));
-            let lands = self.world.now.get() + milliseconds(took);
-            self.rendering.push((lands, position, text));
+            let took = milliseconds(took);
+            self.rendering
+                .push((self.world.now.get() + took, position, text, took));
         }
 
         fn wait(
@@ -742,7 +765,7 @@ mod tests {
             self.world.now.set(now);
             let rendered = landed
                 .into_iter()
-                .map(|(_, position, text)| {
+                .map(|(_, position, text, took)| {
                     self.world
                         .log(Event::Landed(self.world.since(), position, text.to_owned()));
                     let segments = if text.is_empty() {
@@ -750,7 +773,11 @@ mod tests {
                     } else {
                         Segment::from_text(None, text)
                     };
-                    Rendered { position, segments }
+                    Rendered {
+                        position,
+                        segments,
+                        took,
+                    }
                 })
                 .collect::<Vec<_>>();
             Some((now, rendered.into_iter()))
@@ -1469,6 +1496,31 @@ mod tests {
             (Duration::from_secs(1)..Duration::from_secs(2)).contains(&behind),
             "{behind:?} behind"
         );
+    }
+
+    #[test]
+    fn a_render_is_timed_from_when_its_thread_starts_it() {
+        let start = Instant::now();
+        let clock = Clock {
+            start,
+            wall: Wall::Simulated(Duration::ZERO),
+        };
+        let mut slot = Slot {
+            shown: Vec::new(),
+            period: None,
+            estimate: None,
+            state: State::Rendering(start),
+        };
+        let took = slot.land(
+            Segment::from_text(None, "a"),
+            milliseconds(5),
+            start + milliseconds(100),
+            &clock,
+        );
+
+        let five = Span::from(milliseconds(5));
+        assert_eq!(Some(five), took, "not the hundred it waited to start");
+        assert_eq!(Some(Estimate::Changed(five)), slot.estimate);
     }
 
     /// Too rare to generate: modules that refresh together and swap what they
