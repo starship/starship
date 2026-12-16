@@ -14,10 +14,18 @@ use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::thread;
 
-/// Runs `job` for each position below `count`, returning once all have: each
+/// Runs `job` for each position below `count` on the pool, built with
+/// `threads` threads if no map has built it, returning once all have: each
 /// hands on what it makes as it does, rather than waiting for the rest.
-pub fn for_each(count: usize, job: impl Fn(usize) + Sync) {
-    map(count, job);
+pub fn for_each(threads: usize, count: usize, job: impl Fn(usize) + Sync) {
+    match Lent::take(threads) {
+        Some(mut pool) => {
+            map_on(&mut pool, count, |_: &mut Option<()>, position| {
+                job(position)
+            });
+        }
+        None => (0..count).for_each(job),
+    }
 }
 
 /// `f` of each position below `count`, in order.
@@ -36,7 +44,7 @@ pub fn map_init<S, U: Send>(
     // A pool of one thread maps no faster than this one does.
     if count > 1
         && crate::num_threads() != 1
-        && let Some(mut pool) = Lent::take()
+        && let Some(mut pool) = Lent::take(crate::num_threads())
     {
         return map_on(&mut pool, count, map);
     }
@@ -110,9 +118,9 @@ const _: () = {
 struct Lent(ManuallyDrop<Box<ThreadPool>>);
 
 impl Lent {
-    /// Takes the pool out of its slot, built the first time, unless another
-    /// map has it.
-    fn take() -> Option<Self> {
+    /// Takes the pool out of its slot, built with `threads` threads the first
+    /// time, unless another map has it.
+    fn take(threads: usize) -> Option<Self> {
         let pool = POOL.swap(LENT, Ordering::Acquire);
         let pool = if pool == LENT {
             return None;
@@ -120,7 +128,7 @@ impl Lent {
             Box::new(
                 ThreadPoolBuilder {
                     // Zero threads, as elsewhere in Starship, are one per core.
-                    num_threads: ThreadCount::try_from(crate::num_threads())
+                    num_threads: ThreadCount::try_from(threads)
                         .unwrap_or(ThreadCount::AvailableParallelism),
                     range_strategy: RangeStrategy::WorkStealing,
                     cpu_pinning: CpuPinningPolicy::No,
@@ -211,8 +219,9 @@ mod tests {
 
     #[test]
     fn a_map_while_another_has_the_pool_maps_on_its_own_thread() {
-        let held = std::iter::repeat_with(Lent::take).find_map(|pool| pool);
-        assert!(Lent::take().is_none(), "the pool is lent once at a time");
+        let take = || Lent::take(crate::num_threads());
+        let held = std::iter::repeat_with(take).find_map(|pool| pool);
+        assert!(take().is_none(), "the pool is lent once at a time");
         let threads = map_init(2, || (), |(), _| thread::current().id());
         assert_eq!([thread::current().id(); 2], threads.as_slice());
         drop(held);

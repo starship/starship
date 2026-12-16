@@ -269,8 +269,8 @@ struct Rendered {
 /// What renders modules for a stream: threads, or a simulation of them.
 trait Renderer {
     /// Starts rendering every module, each that `alone` marks on a thread of
-    /// its own.
-    fn start(&mut self, alone: Vec<bool>);
+    /// its own, and the rest on a pool of `threads` threads, if that is known.
+    fn start(&mut self, alone: Vec<bool>, threads: Option<usize>);
 
     /// Starts rendering the module at `position` again.
     fn render(&mut self, position: usize);
@@ -306,13 +306,16 @@ impl<'environment, F> Renderer for Threads<'_, 'environment, F>
 where
     F: Fn(usize, &Context<'environment>) + Sync,
 {
-    fn start(&mut self, alone: Vec<bool>) {
+    fn start(&mut self, alone: Vec<bool>, threads: Option<usize>) {
         let (render, context) = (self.render, self.context);
         for position in (0..alone.len()).filter(|&position| alone[position]) {
             self.spawn(move || render(position, context));
         }
+        let threads = crate::num_configured_starship_threads()
+            .or(threads)
+            .unwrap_or_else(crate::num_threads);
         self.spawn(move || {
-            parallel::for_each(alone.len(), |position| {
+            parallel::for_each(threads, alone.len(), |position| {
                 if !alone[position] {
                     render(position, context);
                 }
@@ -558,7 +561,9 @@ impl<'context> Session<'context> {
     }
 
     fn run(&mut self, renderer: &mut impl Renderer, output: &mut impl Sink) -> io::Result<()> {
-        renderer.start(self.alone());
+        let alone = self.alone();
+        let threads = self.threads(&alone);
+        renderer.start(alone, threads);
         let mut now = self.clock.start;
         loop {
             let due = self
@@ -617,6 +622,17 @@ impl<'context> Session<'context> {
             .iter()
             .map(|slot| slot.estimate.is_some_and(slow))
             .collect()
+    }
+
+    /// How many threads the pool needs, if the previous prompt measured every
+    /// module on it: one for each that took any time at all, which the rest,
+    /// taking none to speak of, share.
+    fn threads(&self, alone: &[bool]) -> Option<usize> {
+        let pooled = self.slots.iter().zip(alone).filter(|&(_, &alone)| !alone);
+        let threads = pooled
+            .map(|(slot, _)| Some(usize::from(!slot.estimate?.took().get().is_zero())))
+            .sum::<Option<usize>>()?;
+        Some(threads.max(1))
     }
 
     /// When the bus leaves, if anything is aboard.
@@ -743,17 +759,20 @@ mod tests {
         rendering: Vec<(Instant, usize, &'a str, Duration)>,
         /// Which modules started on threads of their own.
         alone: Vec<bool>,
+        /// How many threads the rest started on, if that was known.
+        threads: Option<usize>,
         /// How many times running the stream has waited for nothing.
         idle: usize,
         reached_horizon: bool,
     }
 
     impl Renderer for Simulation<'_> {
-        fn start(&mut self, alone: Vec<bool>) {
+        fn start(&mut self, alone: Vec<bool>, threads: Option<usize>) {
             for position in 0..alone.len() {
                 self.render(position);
             }
             self.alone = alone;
+            self.threads = threads;
         }
 
         fn render(&mut self, position: usize) {
@@ -846,6 +865,8 @@ mod tests {
         modules: Vec<String>,
         /// Those that started on threads of their own.
         alone: Vec<String>,
+        /// How many threads the rest started on, if that was known.
+        threads: Option<usize>,
         report: String,
         /// Whether the stream ended before the horizon.
         ended: bool,
@@ -898,6 +919,7 @@ mod tests {
             horizon: start + milliseconds(settings.horizon),
             rendering: Vec::new(),
             alone: Vec::new(),
+            threads: None,
             idle: 0,
             reached_horizon: false,
         };
@@ -921,6 +943,7 @@ mod tests {
                 .filter(|&(_, &alone)| alone)
                 .map(|(module, _)| module.clone())
                 .collect(),
+            threads: simulation.threads,
             report: session.report(),
             ended: !simulation.reached_horizon,
         }
@@ -1605,6 +1628,42 @@ mod tests {
     }
 
     #[test]
+    fn the_pool_has_a_thread_for_each_module_on_it_that_took_time() {
+        let threads = |previous: &[Option<Estimate>]| {
+            let module = |&previous| Module {
+                previous,
+                period: None,
+                right: false,
+                renders: vec![(1, "a")],
+            };
+            let modules = previous.iter().map(module).collect();
+            Scenario::plain(modules, 50).simulate(None).threads
+        };
+        let took = |took| Span::from(milliseconds(took));
+
+        assert_eq!(
+            Some(2),
+            threads(&[
+                Some(Estimate::Changed(took(0))),
+                Some(Estimate::Changed(took(1))),
+                Some(Estimate::Unchanged(took(49))),
+                Some(Estimate::Changed(took(50))),
+            ]),
+            "but for one that renders alone"
+        );
+        assert_eq!(
+            Some(1),
+            threads(&[Some(Estimate::Unchanged(took(0)))]),
+            "a pool has a thread"
+        );
+        assert_eq!(
+            None,
+            threads(&[Some(Estimate::Changed(took(1))), None]),
+            "one never measured could take any time"
+        );
+    }
+
+    #[test]
     fn however_many_modules_render_alone_none_waits_for_another() {
         // More than the pool has threads, and one on the pool.
         let alone = crate::num_threads() + 1;
@@ -1628,7 +1687,7 @@ mod tests {
                 render: &render,
                 receiver,
             };
-            threads.start([vec![true; alone], vec![false]].concat());
+            threads.start([vec![true; alone], vec![false]].concat(), Some(1));
         });
 
         assert_eq!(alone + 1, met.into_inner(), "all render at once");
