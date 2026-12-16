@@ -197,7 +197,7 @@ impl<'a, const PROMPTS: usize> Plan<'a, PROMPTS> {
 
     /// The prompts, showing the segments `shown` at the positions of their
     /// modules.
-    fn prompts<'s>(&self, shown: impl Fn(usize) -> &'s [Segment] + Sync) -> [String; PROMPTS] {
+    fn prompts<'s>(&self, shown: impl Fn(usize) -> &'s [Segment]) -> [String; PROMPTS] {
         self.formats
             .each_ref()
             .map(|format| format.prompt(&shown, self.context))
@@ -256,11 +256,7 @@ impl<'a> PromptFormat<'a> {
         }
     }
 
-    fn prompt<'s>(
-        &self,
-        shown: impl Fn(usize) -> &'s [Segment] + Sync,
-        context: &Context,
-    ) -> String {
+    fn prompt<'s>(&self, shown: impl Fn(usize) -> &'s [Segment], context: &Context) -> String {
         let segments = self
             .formatter
             .clone()

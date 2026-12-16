@@ -61,6 +61,33 @@ fn map_on<S, U: Send>(
         .collect()
 }
 
+/// `f` of each position below `count`, in order, at once: each but the first
+/// on a thread of its own rather than the pool's, for lookups that wait more
+/// than they compute, which so overlap however busy the pool is.
+pub fn overlap<U: Send>(count: usize, f: impl Fn(usize) -> U + Sync) -> Vec<U> {
+    thread::scope(|scope| {
+        let f = &f;
+        let rest: Vec<_> = (1..count)
+            .map(|position| {
+                let spawned = thread::Builder::new().spawn_scoped(scope, move || f(position));
+                (position, spawned)
+            })
+            .collect();
+        let first = (count > 0).then(|| f(0));
+        first
+            .into_iter()
+            .chain(rest.into_iter().map(|(position, spawned)| {
+                match spawned {
+                    Ok(thread) => thread
+                        .join()
+                        .unwrap_or_else(|panic| panic::resume_unwind(panic)),
+                    Err(_) => f(position),
+                }
+            }))
+            .collect()
+    })
+}
+
 /// The pool between maps: none before the first, then the one it built.
 static POOL: AtomicPtr<ThreadPool> = AtomicPtr::new(ptr::null_mut());
 
@@ -203,5 +230,15 @@ mod tests {
 
         let mapped = map_on(&mut pool, 3, |_: &mut Option<()>, position| position);
         assert_eq!([0, 1, 2], mapped.as_slice(), "the pool keeps its threads");
+    }
+
+    #[test]
+    fn overlaps_every_position_at_once_in_order() {
+        let arrived = AtomicUsize::new(0);
+        assert_eq!([true; 3], overlap(3, |_| met(&arrived, 3)).as_slice());
+        assert_eq!([0, 2, 4], overlap(3, |position| position * 2).as_slice());
+
+        let panicked = panic::catch_unwind(|| overlap(2, |position| assert_ne!(1, position)));
+        assert!(panicked.is_err(), "a panic unwinds where overlapped from");
     }
 }
