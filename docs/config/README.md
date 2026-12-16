@@ -2068,7 +2068,7 @@ the current git repository.
 
 [git_metrics]
 added_style = 'bold blue'
-format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+format = '([+$added]($added_style)/[-$deleted]($deleted_style) )'
 mode = "all"
 ```
 
