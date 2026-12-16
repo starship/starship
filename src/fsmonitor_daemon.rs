@@ -204,6 +204,8 @@ pub(super) fn update_index() -> gix::Result<()> {
 pub(super) fn report_error(result: gix::Result<()>) {
     if let Err(err) = result {
         eprintln!("Filesystem monitor failed: {err}");
+        // A failed index commit can keep the lock alive inside its error.
+        drop(err);
         std::process::exit(1);
     }
 }
