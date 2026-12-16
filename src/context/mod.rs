@@ -32,7 +32,7 @@ pub use crate::utils::statusline::{
 mod git_repo;
 mod jj_repo;
 
-pub use git_repo::{GitRemote, GitRepo};
+pub use git_repo::{GitRemote, GitRepo, index_for_status};
 pub use jj_repo::JJRepo;
 #[cfg(test)]
 pub use jj_repo::mock_jj_cmd;

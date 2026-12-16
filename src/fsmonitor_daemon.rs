@@ -169,16 +169,32 @@ pub(super) fn update_index() -> gix::Result<()> {
     )?;
     config.commit()?;
 
-    let mut status = repo
+    let index = starship::context::index_for_status(repo.clone())?;
+    let tree_id = if index.tree().is_none() && !index.is_sparse() {
+        repo.head_tree_id().ok().map(gix::Id::detach)
+    } else {
+        None
+    };
+    let status = repo
         .status(gix::progress::Discard)?
+        .index(index.into())
         .index_worktree_submodules(None)
-        .dirwalk_options(|options| options.allow_untyped_untracked(true))
-        .into_index_worktree_iter(None)?;
-    for entry in status.by_ref() {
-        entry?;
-    }
-    status
-        .into_outcome()
+        .dirwalk_options(|options| options.allow_untyped_untracked(true));
+    // Populate a missing cache-tree once. Ordinary refreshes only compare the worktree.
+    let outcome = if let Some(tree_id) = tree_id {
+        let mut iter = status
+            .head_tree(tree_id)
+            .skip_tree_index_if_unchanged(true)
+            .tree_index_track_renames(gix::status::tree_index::TrackRenames::Disabled)
+            .into_iter(None)?;
+        iter.try_for_each(|item| item.map(drop))?;
+        iter.into_outcome()
+    } else {
+        let mut iter = status.into_index_worktree_iter(None)?;
+        iter.try_for_each(|item| item.map(drop))?;
+        iter.into_outcome()
+    };
+    outcome
         .ok_or_raise(|| message("Gitoxide status did not complete"))?
         .write_changes()
         .transpose()?;

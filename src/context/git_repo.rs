@@ -58,13 +58,8 @@ impl GitRepo {
             .is_some_and(|kind| kind == "reftable")
     }
 
-    /// Load the shared prompt index using Gitoxide's status checksum policy.
     pub(crate) fn index_for_status(&self) -> gix::Result<gix::worktree::Index> {
-        let mut repo = self.open();
-        let mut config = repo.config_snapshot_mut();
-        // Limit the override to this read. Status writeback uses the original configuration.
-        config.append_config(["index.skipHash=true"], gix::config::Source::Api)?;
-        config.commit()?.index_or_empty()
+        index_for_status(self.open())
     }
 
     /// Select the Git executable for status and metrics only in fully trusted repositories.
@@ -146,4 +141,12 @@ impl GitRepo {
             Duration::from_millis(context.root_config.command_timeout),
         )
     }
+}
+
+/// Load the shared index using Gitoxide's status checksum policy.
+pub fn index_for_status(mut repo: Repository) -> gix::Result<gix::worktree::Index> {
+    let mut config = repo.config_snapshot_mut();
+    // Limit the override to this read. Status writeback uses the original configuration.
+    config.append_config(["index.skipHash=true"], gix::config::Source::Api)?;
+    config.commit()?.index_or_empty()
 }
