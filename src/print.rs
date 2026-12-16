@@ -179,7 +179,8 @@ pub fn get_prompt(context: &Context) -> String {
                         .collect::<Vec<Segment>>()
                 })
                 .collect::<Vec<_>>()))
-        } else if context.is_module_disabled_in_config(module) {
+        } else if module != "env_var" && context.is_module_disabled_in_config(module) {
+            // A disabled [env_var] hides only its own module, which hides itself
             None
         } else {
             // Get segments from module
@@ -842,6 +843,29 @@ mod test {
         context.env.insert("c", "c".to_string());
 
         let expected = String::from("\nabc");
+        let actual = get_prompt(&context);
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn env_expands_when_disabled() {
+        let mut context = default_context().set_config(toml::toml! {
+                format="$env_var"
+                [env_var]
+                disabled=true
+                format="$env_value"
+                variable = "a"
+                [env_var.b]
+                format="$env_value"
+                [env_var.c]
+                disabled=true
+                format="$env_value"
+        });
+        context.env.insert("a", "a".to_string());
+        context.env.insert("b", "b".to_string());
+        context.env.insert("c", "c".to_string());
+
+        let expected = String::from("\nb");
         let actual = get_prompt(&context);
         assert_eq!(expected, actual);
     }
