@@ -1,7 +1,7 @@
 use clap::{ValueEnum, builder::PossibleValue};
-use rayon::prelude::*;
+use indexmap::IndexSet;
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Write as FmtWrite};
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -13,10 +13,10 @@ use unicode_width::UnicodeWidthStr;
 use crate::configs::PROMPT_ORDER;
 use crate::context::{Context, Properties, Shell, Target};
 use crate::formatter::{StringFormatter, VariableHolder};
-use crate::module::ALL_MODULES;
-use crate::module::Module;
+use crate::module::{ALL_MODULES, Module};
 use crate::modules;
 use crate::painted::Painted;
+use crate::parallel;
 use crate::segment::Segment;
 use crate::shadow;
 use crate::utils::wrap_colorseq_for_shell;
@@ -147,56 +147,139 @@ pub fn prompt_with_claude_code(args: Properties, target: Target) {
 }
 
 pub fn get_prompt(context: &Context) -> String {
-    let config = &context.root_config;
-    let mut buf = String::new();
-
     match context.get_env("TERM") {
         Some(term) if term == "dumb" => {
             log::error!("Under a 'dumb' terminal (TERM=dumb).");
-            buf.push_str("Starship disabled due to TERM=dumb > ");
-            return buf;
+            return "Starship disabled due to TERM=dumb > ".to_owned();
         }
         _ => {}
     }
 
+    let plan = Plan::new(context, [context.target.clone()]);
+    let rendered = plan.render();
+    let [prompt] = plan.prompts(|position| {
+        rendered[position]
+            .as_ref()
+            .map_or(&[], |module| &module.segments)
+    });
+    prompt
+}
+
+/// The modules of prompts that render together, each planned once however
+/// often the prompts show it.
+struct Plan<'a, const PROMPTS: usize> {
+    context: &'a Context<'a>,
+    /// Every module the prompts show: those of each prompt in turn.
+    modules: IndexSet<String>,
+    /// The format of each prompt, in the order planned.
+    formats: [PromptFormat<'a>; PROMPTS],
+}
+
+impl<'a, const PROMPTS: usize> Plan<'a, PROMPTS> {
+    fn new(context: &'a Context, targets: [Target; PROMPTS]) -> Self {
+        let mut modules = IndexSet::new();
+        let formats = targets.map(|target| PromptFormat::new(context, target, &mut modules));
+        Self {
+            context,
+            modules,
+            formats,
+        }
+    }
+
+    /// Renders every module of the plan at once on the thread pool, each at
+    /// its position.
+    fn render(&self) -> Vec<Option<Module<'a>>> {
+        parallel::map(self.modules.len(), |position| {
+            render(&self.modules[position], self.context)
+        })
+    }
+
+    /// The prompts, showing the segments `shown` at the positions of their
+    /// modules.
+    fn prompts<'s>(&self, shown: impl Fn(usize) -> &'s [Segment] + Sync) -> [String; PROMPTS] {
+        self.formats
+            .each_ref()
+            .map(|format| format.prompt(&shown, self.context))
+    }
+}
+
+/// What `module` shows, rendered.
+fn render<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
+    modules::handle(module, context)
+}
+
+/// A prompt's format, each of its variables resolved to the positions of the
+/// modules it shows.
+struct PromptFormat<'a> {
+    target: Target,
+    formatter: StringFormatter<'a>,
+    variables: BTreeMap<String, Vec<usize>>,
+}
+
+impl<'a> PromptFormat<'a> {
+    fn new(context: &'a Context, target: Target, modules: &mut IndexSet<String>) -> Self {
+        let (formatter, module_list) = load_formatter_and_modules(context, &target);
+        let variables = formatter
+            .get_variables()
+            .into_iter()
+            .map(|variable| {
+                // A disabled table hides what its variable names, but for that
+                // of env_var, which is a module of its own as well.
+                let disabled =
+                    variable != "env_var" && context.is_module_disabled_in_config(&variable);
+                let named = if disabled {
+                    Vec::new()
+                } else {
+                    modules_named(&variable, context, &module_list)
+                };
+                let positions = named
+                    .into_iter()
+                    .map(|module| modules.insert_full(module).0)
+                    .collect();
+                (variable, positions)
+            })
+            .collect();
+        Self {
+            target,
+            formatter,
+            variables,
+        }
+    }
+
+    fn prompt<'s>(
+        &self,
+        shown: impl Fn(usize) -> &'s [Segment] + Sync,
+        context: &Context,
+    ) -> String {
+        let segments = self
+            .formatter
+            .clone()
+            .map_variables_to_segments(|variable| {
+                let positions = self.variables.get(variable)?;
+                Some(Ok(positions
+                    .iter()
+                    .flat_map(|&position| shown(position))
+                    .cloned()
+                    .collect()))
+            })
+            .parse(None, Some(context))
+            .expect("Unexpected error returned in root format variables");
+        let painted = Painted::new(&segments, Some(context.width));
+        shell_prompt(&painted, context, &self.target)
+    }
+}
+
+/// The text a shell's prompt variable holds for the painted `target` prompt.
+fn shell_prompt(painted: &Painted, context: &Context, target: &Target) -> String {
+    let mut buf = String::new();
+
     // A workaround for a fish bug (see #739,#279). Applying it to all shells
     // breaks things (see #808,#824,#834). Should only be printed in fish.
-    if Shell::Fish == context.shell && context.target == Target::Main {
+    if Shell::Fish == context.shell && *target == Target::Main {
         buf.push_str("\x1b[J"); // An ASCII control code to clear screen
     }
 
-    let (formatter, modules) = load_formatter_and_modules(context);
-
-    let formatter = formatter.map_variables_to_segments(|module| {
-        // Make $all display all modules not explicitly referenced
-        if module == "all" {
-            Some(Ok(all_modules_uniq(&modules)
-                .par_iter()
-                .flat_map(|module| {
-                    handle_module(module, context, &modules)
-                        .into_iter()
-                        .flat_map(|module| module.segments)
-                        .collect::<Vec<Segment>>()
-                })
-                .collect::<Vec<_>>()))
-        } else if module != "env_var" && context.is_module_disabled_in_config(module) {
-            // A disabled [env_var] hides only its own module, which hides itself
-            None
-        } else {
-            // Get segments from module
-            Some(Ok(handle_module(module, context, &modules)
-                .into_iter()
-                .flat_map(|module| module.segments)
-                .collect::<Vec<Segment>>()))
-        }
-    });
-
-    let segments = formatter
-        .parse(None, Some(context))
-        .expect("Unexpected error returned in root format variables");
-    let painted = Painted::new(&segments, Some(context.width));
-
-    if config.add_newline && context.target != Target::Continuation {
+    if context.root_config.add_newline && *target != Target::Continuation {
         // continuation prompts normally do not include newlines, but they can
         writeln!(buf).unwrap();
     }
@@ -206,7 +289,7 @@ pub fn get_prompt(context: &Context) -> String {
         wrap_colorseq_for_shell(painted.escaped_for(context.shell), context.shell);
     write!(buf, "{shell_wrapped_output}").unwrap();
 
-    if context.target == Target::Right {
+    if *target == Target::Right {
         // right prompts generally do not allow newlines
         buf = buf.replace('\n', "");
     }
@@ -372,77 +455,59 @@ pub fn explain(args: Properties) {
 }
 
 fn compute_modules<'a>(context: &'a Context) -> Vec<Module<'a>> {
-    let mut prompt_order: Vec<Module<'a>> = Vec::new();
-
-    let (_formatter, modules) = load_formatter_and_modules(context);
-
-    for module in &modules {
-        // Manually add all modules if `$all` is encountered
-        if module == "all" {
-            for module in all_modules_uniq(&modules) {
-                let modules = handle_module(&module, context, &modules);
-                prompt_order.extend(modules);
-            }
-        } else {
-            let modules = handle_module(module, context, &modules);
-            prompt_order.extend(modules);
-        }
-    }
-
-    prompt_order
+    Plan::new(context, [Target::Main, Target::Right])
+        .render()
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
-fn handle_module<'a>(
-    module: &str,
-    context: &'a Context,
-    module_list: &BTreeSet<String>,
-) -> Vec<Module<'a>> {
-    let mut modules: Vec<Module> = Vec::new();
-
-    if ALL_MODULES.contains(&module) {
+/// The modules a format variable shows, in order, less those disabled: its
+/// own, or every module `$all`, `$custom` or `$env_var` stands for.
+fn modules_named(variable: &str, context: &Context, module_list: &BTreeSet<String>) -> Vec<String> {
+    if variable == "all" {
+        // Make $all display all modules not explicitly referenced
+        PROMPT_ORDER
+            .iter()
+            .filter(|module| !module_list.contains(**module))
+            .flat_map(|module| modules_named(module, context, module_list))
+            .collect()
+    } else if ALL_MODULES.contains(&variable) {
         // Write out a module if it isn't disabled
-        if !context.is_module_disabled_in_config(module) {
-            modules.extend(modules::handle(module, context));
+        if context.is_module_disabled_in_config(variable) {
+            Vec::new()
+        } else {
+            vec![variable.to_owned()]
         }
-    } else if module.starts_with("custom.") || module.starts_with("env_var.") {
+    } else if variable.starts_with("custom.") || variable.starts_with("env_var.") {
         // custom.<name> and env_var.<name> are special cases and handle disabled modules themselves
-        modules.extend(modules::handle(module, context));
-    } else if matches!(module, "custom" | "env_var") {
-        // env var is a spacial case and may contain a top-level module definition
-        if module == "env_var" {
-            modules.extend(modules::handle(module, context));
-        }
+        vec![variable.to_owned()]
+    } else if matches!(variable, "custom" | "env_var") {
+        // env var is a special case and may contain a top-level module definition
+        let base = (variable == "env_var" && !context.is_module_disabled_in_config(variable))
+            .then(|| variable.to_owned());
 
         // Write out all custom modules, except for those that are explicitly set
-        modules.extend(
-            context
-                .config
-                .get_config(&[module])
-                .and_then(|config| config.as_table().map(toml::map::Map::iter))
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .par_iter()
-                .filter_map(|(child, config)| {
-                    // Some env var keys may be part of a top-level module definition
-                    if module == "env_var" && !config.is_table() {
-                        None
-                    } else if should_add_implicit_module(module, child, config, module_list) {
-                        Some(modules::handle(&format!("{module}.{child}"), context))
-                    } else {
-                        None
-                    }
-                })
-                .flatten()
-                .collect::<Vec<Module>>(),
-        );
+        let children = context
+            .config
+            .get_config(&[variable])
+            .and_then(toml::Value::as_table)
+            .into_iter()
+            .flatten()
+            .filter(|(child, config)| {
+                // Some env var keys may be part of a top-level module definition
+                !(variable == "env_var" && !config.is_table())
+                    && should_add_implicit_module(variable, child, config, module_list)
+            })
+            .map(|(child, _)| format!("{variable}.{child}"));
+
+        base.into_iter().chain(children).collect()
     } else {
         log::debug!(
-            "Expected top level format to contain value from {ALL_MODULES:?}. Instead received {module}",
+            "Expected top level format to contain value from {ALL_MODULES:?}. Instead received {variable}",
         );
+        Vec::new()
     }
-
-    modules
 }
 
 fn should_add_implicit_module(
@@ -477,24 +542,15 @@ pub fn format_duration(duration: &Duration) -> String {
     }
 }
 
-/// Return the modules from $all that are not already in the list
-fn all_modules_uniq(module_list: &BTreeSet<String>) -> Vec<String> {
-    let mut prompt_order: Vec<String> = Vec::new();
-    for module in PROMPT_ORDER {
-        if !module_list.contains(*module) {
-            prompt_order.push(String::from(*module));
-        }
-    }
-
-    prompt_order
-}
-
-/// Load the correct formatter for the context (ie left prompt or right prompt)
+/// Load the correct formatter for the target (ie left prompt or right prompt)
 /// and the list of all modules used in a format string
-fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>, BTreeSet<String>) {
+fn load_formatter_and_modules<'a>(
+    context: &'a Context,
+    target: &Target,
+) -> (StringFormatter<'a>, BTreeSet<String>) {
     let config = &context.root_config;
 
-    if context.target == Target::Continuation {
+    if *target == Target::Continuation {
         let cf = &config.continuation_prompt;
         let formatter = StringFormatter::new(cf);
         return match formatter {
@@ -509,9 +565,9 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
         };
     }
 
-    let (left_format_str, right_format_str): (&str, &str) = match context.target {
+    let (left_format_str, right_format_str): (&str, &str) = match target {
         Target::Main | Target::Right => (&config.format, &config.right_format),
-        Target::Profile(ref name) => {
+        Target::Profile(name) => {
             if let Some(lf) = config
                 .user_profiles
                 .get(name)
@@ -530,7 +586,7 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
     let rf = StringFormatter::new(right_format_str);
 
     if let Err(ref e) = lf {
-        let name = if let Target::Profile(ref profile_name) = context.target {
+        let name = if let Target::Profile(profile_name) = target {
             format!("profile.{profile_name}")
         } else {
             "format".to_string()
@@ -548,7 +604,7 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
         .flat_map(VariableHolder::get_variables)
         .collect();
 
-    let main_formatter = match context.target {
+    let main_formatter = match target {
         Target::Main | Target::Profile(_) => lf,
         Target::Right => rf,
         Target::Continuation => unreachable!("Continuation prompt should have been handled above"),
@@ -848,6 +904,25 @@ mod test {
     }
 
     #[test]
+    fn a_disabled_custom_table_hides_its_modules_under_custom() {
+        let directory = tempfile::tempdir().unwrap();
+        let shown = |disabled: bool| {
+            let mut context = default_context().set_config(toml::toml! {
+                format = "$custom"
+                [custom]
+                disabled = disabled
+                [custom.a]
+                when = true
+                format = "a"
+            });
+            context.current_dir = directory.path().to_path_buf();
+            get_prompt(&context)
+        };
+
+        assert_eq!(["\na", "\n"], [shown(false), shown(true)]);
+    }
+
+    #[test]
     fn env_expands_when_disabled() {
         let mut context = default_context().set_config(toml::toml! {
                 format="$env_var"
@@ -966,5 +1041,94 @@ mod test {
         let expected = "user profile";
         let actual = get_prompt(&context);
         assert_eq!(expected, actual);
+    }
+
+    fn planned_modules(configuration: toml::Table) -> Vec<String> {
+        let context = default_context().set_config(configuration);
+        Plan::new(&context, [Target::Main, Target::Right])
+            .modules
+            .into_iter()
+            .collect()
+    }
+
+    #[test]
+    fn shared_modules_have_one_plan_position() {
+        let modules = planned_modules(toml::toml! {
+            format = "$character$status$character"
+            right_format = "$status$jobs"
+        });
+
+        assert_eq!(["character", "status", "jobs"], modules.as_slice());
+    }
+
+    #[test]
+    fn shared_modules_show_wherever_placed() {
+        let context = default_context().set_config(toml::toml! {
+            add_newline = false
+            format = "$character$character"
+            right_format = "$character"
+            [character]
+            format = ">"
+        });
+
+        let plan = Plan::new(&context, [Target::Main, Target::Right]);
+        let rendered = plan.render();
+        let prompts = plan.prompts(|position| {
+            rendered[position]
+                .as_ref()
+                .map_or(&[], |module| &module.segments)
+        });
+        assert_eq!([">>", ">"], prompts);
+    }
+
+    #[test]
+    fn computed_modules_are_those_of_both_prompts_once() {
+        let mut context = default_context().set_config(toml::toml! {
+            format = "$character${env_var.A}"
+            right_format = "${env_var.A}${env_var.B}"
+            [character]
+            format = ">"
+            [env_var.A]
+            format = "$env_value"
+            [env_var.B]
+            format = "$env_value"
+        });
+        context.env.insert("A", "a".to_string());
+        context.env.insert("B", "b".to_string());
+
+        let modules: Vec<_> = compute_modules(&context)
+            .iter()
+            .map(|module| (module.get_name().clone(), module.to_string()))
+            .collect();
+        let expected = [("character", ">"), ("env_var.A", "a"), ("env_var.B", "b")]
+            .map(|(name, shown)| (name.to_string(), shown.to_string()));
+        assert_eq!(expected.as_slice(), modules);
+    }
+
+    #[test]
+    fn disabled_modules_are_absent_from_the_plan() {
+        let modules = planned_modules(toml::toml! {
+            format = "$character$status"
+            [character]
+            disabled = true
+        });
+
+        assert_eq!(["status"], modules.as_slice());
+    }
+
+    #[test]
+    fn all_expands_to_every_module_neither_prompt_names() {
+        let modules = planned_modules(toml::toml! {
+            format = "$all"
+            right_format = "$directory"
+        });
+
+        let expected: Vec<_> = PROMPT_ORDER
+            .iter()
+            .copied()
+            .filter(|module| !matches!(*module, "directory" | "custom"))
+            .chain(["directory"])
+            .collect();
+        assert_eq!(expected, modules);
     }
 }

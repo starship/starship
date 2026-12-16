@@ -54,6 +54,7 @@ impl From<String> for StringFormatterError {
     }
 }
 
+#[derive(Clone)]
 pub struct StringFormatter<'a> {
     format: Vec<FormatElement<'a>>,
     variables: VariableMapType<'a>,

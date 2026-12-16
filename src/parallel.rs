@@ -14,6 +14,11 @@ use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::thread;
 
+/// `f` of each position below `count`, in order.
+pub fn map<U: Send>(count: usize, f: impl Fn(usize) -> U + Sync) -> Vec<U> {
+    map_init(count, || (), |(), position| f(position))
+}
+
 /// `f` of each position below `count`, in order, each given the state of the
 /// thread it maps on, which `init` makes once the thread has a position.
 pub fn map_init<S, U: Send>(
