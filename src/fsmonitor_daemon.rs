@@ -6,68 +6,13 @@ use std::{io, thread};
 
 use gix::error::{OptionExt, ResultExt, bail, message};
 use gix::fsmonitor::{daemon, server, server::ipc};
-use gix::submodule::config::Ignore;
 use process_control::{ChildExt, Control};
 
-pub(super) fn refresh(journal_max_age: u64, submodules: bool) -> gix::Result<()> {
+pub(super) fn refresh(journal_max_age: u64) -> gix::Result<()> {
     let Some(repo) = open_refresh_repo(Path::new("."))? else {
         return Ok(());
     };
     let context = repo.fsmonitor_server_context()?;
-    refresh_repository(&repo, context, journal_max_age, submodules)
-}
-
-fn refresh_repository(
-    repo: &gix::Repository,
-    context: server::Context,
-    journal_max_age: u64,
-    submodules: bool,
-) -> gix::Result<()> {
-    let worktree = context.worktree.clone();
-    let result = start_or_refresh(repo, context, journal_max_age);
-    if submodules && let Some(modules) = repo.submodules()? {
-        let config = repo.config_snapshot();
-        let key = &gix::config::tree::Diff::IGNORE_SUBMODULES;
-        let global_ignore = config
-            .plumbing()
-            .string_filter(key, gix::config::section::is_trusted)
-            .and_then(|value| key.try_into_ignore(value).ok());
-        for module in modules {
-            let refresh = || -> gix::Result<()> {
-                let ignore = match global_ignore {
-                    Some(ignore) => ignore,
-                    None => module.ignore()?.unwrap_or_default(),
-                };
-                if !matches!(ignore, Ignore::All | Ignore::Dirty)
-                    && module.index_id()?.is_some()
-                    && module.state()?.worktree_checkout
-                    && let Some(nested) = module.open()?
-                    && refresh_allowed(&nested)
-                {
-                    let context = nested.fsmonitor_server_context()?;
-                    // Restrict recursion to real descendants of the current checkout.
-                    if context.worktree != worktree && context.worktree.starts_with(&worktree) {
-                        refresh_repository(&nested, context, journal_max_age, true)?;
-                    }
-                }
-                Ok(())
-            };
-            if let Err(err) = refresh() {
-                eprintln!(
-                    "Filesystem monitor refresh for submodule {} failed: {err}",
-                    module.name()
-                );
-            }
-        }
-    }
-    result
-}
-
-fn start_or_refresh(
-    repo: &gix::Repository,
-    context: server::Context,
-    journal_max_age: u64,
-) -> gix::Result<()> {
     let endpoint = context.endpoint.clone();
     if !ipc::is_running(&endpoint)? {
         let options = repo.fsmonitor_daemon_options()?;
@@ -101,7 +46,7 @@ fn start_or_refresh(
         match daemon::request_status_refresh(&endpoint, remaining) {
             Ok(true) => return Ok(()),
             // Git's daemon supplies checkpoints without handling Starship's refresh request.
-            Ok(false) => return refresh_index(repo),
+            Ok(false) => return refresh_index(&repo),
             Err(err) if Instant::now() >= deadline => return Err(err),
             Err(_) => thread::sleep(Duration::from_millis(10)),
         }
@@ -171,10 +116,6 @@ pub(super) fn query(version: u8, token: &OsStr) -> gix::Result<()> {
 fn open_refresh_repo(worktree: &Path) -> gix::Result<Option<gix::Repository>> {
     let repo =
         gix::ThreadSafeRepository::discover_with_environment_overrides(worktree)?.to_thread_local();
-    Ok(refresh_allowed(&repo).then_some(repo))
-}
-
-fn refresh_allowed(repo: &gix::Repository) -> bool {
     let config = repo.config_snapshot();
     let config = config.plumbing();
     let fsmonitor = config.boolean_filter(
@@ -185,10 +126,11 @@ fn refresh_allowed(repo: &gix::Repository) -> bool {
         gix::config::tree::gitoxide::Core::OPTIONAL_LOCKS,
         gix::config::section::is_trusted,
     );
-    repo.git_dir_trust() == gix::sec::Trust::Full
+    Ok((repo.git_dir_trust() == gix::sec::Trust::Full
         && matches!(fsmonitor, Ok(None | Some(true)))
         && repo.index_path() == repo.current_dir().join(repo.git_dir()).join("index")
-        && optional_locks.is_ok_and(|value| value.unwrap_or(true))
+        && optional_locks.is_ok_and(|value| value.unwrap_or(true)))
+    .then_some(repo))
 }
 
 fn refresh_index(repo: &gix::Repository) -> gix::Result<()> {

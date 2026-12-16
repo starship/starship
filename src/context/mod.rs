@@ -354,11 +354,11 @@ impl<'a> Context<'a> {
                                     config,
                                     ..gix::open::Permissions::default_for_level(trust)
                                 })
-                                // Reuse running submodule monitors without starting external commands.
+                                // Scan submodule worktrees without querying or starting monitors.
                                 .configure_related_repository(|_, options| {
-                                    Ok(std::ops::ControlFlow::Continue(options.config_overrides([
-                                        "gitoxide.fsmonitor.allowExternalCommands=false",
-                                    ])))
+                                    Ok(std::ops::ControlFlow::Continue(
+                                        options.config_overrides(["core.fsmonitor=false"]),
+                                    ))
                                 })
                         },
                     ) {
