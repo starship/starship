@@ -2497,6 +2497,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "paralight"
+version = "0.0.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1fd86670643194c05bc03b5bab6f2b2e6125f56dca1d7e84533478755c569b5"
+dependencies = [
+ "crossbeam-utils",
+ "nix 0.32.0",
+ "scopeguard",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3334,6 +3346,7 @@ dependencies = [
  "nu-ansi-term",
  "open",
  "os_info",
+ "paralight",
  "parking_lot 0.13.0",
  "path-slash",
  "pest",

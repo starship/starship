@@ -3,7 +3,6 @@ use std::num::Saturating;
 use gix::bstr::{BStr, ByteSlice};
 use gix::diff::blob::ResourceKind;
 use gix::diff::blob::pipeline::WorktreeRoots;
-use rayon::prelude::{IntoParallelRefIterator, ParallelIterator};
 use regex::Regex;
 
 use super::Context;
@@ -97,66 +96,94 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 )
                 .ok()?,
         );
-        let diff = status
-            .changes
-            .par_iter()
-            .map_init(
-                || {
-                    (
-                        repo.open(),
-                        tree_index_cache.clone(),
-                        index_worktree_cache.clone(),
-                    )
-                },
-                |(repo, tree_index_cache, index_worktree_cache), change| {
-                    use gix::status;
-                    let mut diff = Diff::default();
-                    match change {
-                        status::Item::TreeIndex(_) if config.mode == GitMetricsMode::Unstaged => {}
-                        status::Item::TreeIndex(change) => {
-                            use gix::diff::index::Change;
-                            match change {
-                                Change::Addition {
-                                    entry_mode,
+        let diff = crate::parallel::map_init(
+            status.changes.len(),
+            || {
+                (
+                    repo.open(),
+                    tree_index_cache.clone(),
+                    index_worktree_cache.clone(),
+                )
+            },
+            |(repo, tree_index_cache, index_worktree_cache), position| {
+                use gix::status;
+                let mut diff = Diff::default();
+                match &status.changes[position] {
+                    status::Item::TreeIndex(_) if config.mode == GitMetricsMode::Unstaged => {}
+                    status::Item::TreeIndex(change) => {
+                        use gix::diff::index::Change;
+                        match change {
+                            Change::Addition {
+                                entry_mode,
+                                location,
+                                id,
+                                ..
+                            } => {
+                                diff.added += count_lines(
                                     location,
-                                    id,
-                                    ..
-                                } => {
+                                    Some(id.as_ref().into()),
+                                    *entry_mode,
+                                    tree_index_cache,
+                                    repo,
+                                );
+                            }
+                            Change::Deletion {
+                                entry_mode,
+                                location,
+                                id,
+                                ..
+                            } => {
+                                diff.deleted += count_lines(
+                                    location,
+                                    Some(id.as_ref().into()),
+                                    *entry_mode,
+                                    tree_index_cache,
+                                    repo,
+                                );
+                            }
+                            Change::Modification {
+                                location,
+                                previous_entry_mode,
+                                previous_id,
+                                entry_mode,
+                                id,
+                                ..
+                            } => {
+                                let location = location.as_ref();
+                                diff.add(diff_two_opt(
+                                    location,
+                                    Some(previous_id.as_ref().to_owned()),
+                                    *previous_entry_mode,
+                                    location,
+                                    Some(id.as_ref().to_owned()),
+                                    *entry_mode,
+                                    tree_index_cache,
+                                    repo,
+                                ));
+                            }
+                            Change::Rewrite {
+                                source_location,
+                                source_entry_mode,
+                                source_id,
+                                location,
+                                entry_mode,
+                                id,
+                                copy,
+                                ..
+                            } => {
+                                if *copy {
                                     diff.added += count_lines(
-                                        location,
+                                        location.as_ref(),
                                         Some(id.as_ref().into()),
                                         *entry_mode,
                                         tree_index_cache,
                                         repo,
                                     );
-                                }
-                                Change::Deletion {
-                                    entry_mode,
-                                    location,
-                                    id,
-                                    ..
-                                } => {
-                                    diff.deleted += count_lines(
-                                        location,
-                                        Some(id.as_ref().into()),
-                                        *entry_mode,
-                                        tree_index_cache,
-                                        repo,
-                                    );
-                                }
-                                Change::Modification {
-                                    location,
-                                    previous_entry_mode,
-                                    previous_id,
-                                    entry_mode,
-                                    id,
-                                    ..
-                                } => {
-                                    let location = location.as_ref();
+                                } else {
                                     diff.add(diff_two_opt(
-                                        location,
-                                        Some(previous_id.as_ref().to_owned()),
-                                        *previous_entry_mode,
+                                        source_location.as_ref(),
+                                        Some(source_id.as_ref().to_owned()),
+                                        *source_entry_mode,
                                         location,
                                         Some(id.as_ref().to_owned()),
                                         *entry_mode,
@@ -164,107 +191,78 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                                         repo,
                                     ));
                                 }
-                                Change::Rewrite {
-                                    source_location,
-                                    source_entry_mode,
-                                    source_id,
-                                    location,
-                                    entry_mode,
-                                    id,
-                                    copy,
-                                    ..
-                                } => {
-                                    if *copy {
-                                        diff.added += count_lines(
-                                            location.as_ref(),
-                                            Some(id.as_ref().into()),
-                                            *entry_mode,
-                                            tree_index_cache,
-                                            repo,
-                                        );
-                                    } else {
-                                        diff.add(diff_two_opt(
-                                            source_location.as_ref(),
-                                            Some(source_id.as_ref().to_owned()),
-                                            *source_entry_mode,
-                                            location,
-                                            Some(id.as_ref().to_owned()),
-                                            *entry_mode,
-                                            tree_index_cache,
-                                            repo,
-                                        ));
-                                    }
-                                }
-                            }
-                        }
-                        status::Item::IndexWorktree(change) => {
-                            use gix::status::index_worktree::Item;
-                            use gix::status::plumbing::index_as_worktree::{Change, EntryStatus};
-                            match change {
-                                Item::Modification {
-                                    rela_path,
-                                    entry,
-                                    status: EntryStatus::Change(Change::Removed),
-                                    ..
-                                } => {
-                                    diff.deleted += count_lines(
-                                        rela_path.as_bstr(),
-                                        Some(entry.id),
-                                        entry.mode,
-                                        tree_index_cache,
-                                        repo,
-                                    );
-                                }
-                                Item::Modification {
-                                    rela_path,
-                                    entry,
-                                    status:
-                                        EntryStatus::Change(Change::Modification {
-                                            content_change: Some(()),
-                                            ..
-                                        }),
-                                    ..
-                                } => {
-                                    let location = rela_path.as_bstr();
-                                    diff.add(diff_two_opt(
-                                        location,
-                                        Some(entry.id),
-                                        entry.mode,
-                                        location,
-                                        None,
-                                        entry.mode,
-                                        index_worktree_cache,
-                                        repo,
-                                    ));
-                                }
-                                Item::Modification {
-                                    rela_path,
-                                    entry,
-                                    status: EntryStatus::IntentToAdd,
-                                    ..
-                                } => {
-                                    diff.added += count_lines(
-                                        rela_path.as_bstr(),
-                                        None,
-                                        entry.mode,
-                                        index_worktree_cache,
-                                        repo,
-                                    );
-                                }
-                                Item::Rewrite { .. } => {
-                                    unreachable!("not activated")
-                                }
-                                _ => {}
                             }
                         }
                     }
-                    diff
-                },
-            )
-            .reduce(Diff::default, |a, b| Diff {
-                added: a.added + b.added,
-                deleted: a.deleted + b.deleted,
-            });
+                    status::Item::IndexWorktree(change) => {
+                        use gix::status::index_worktree::Item;
+                        use gix::status::plumbing::index_as_worktree::{Change, EntryStatus};
+                        match change {
+                            Item::Modification {
+                                rela_path,
+                                entry,
+                                status: EntryStatus::Change(Change::Removed),
+                                ..
+                            } => {
+                                diff.deleted += count_lines(
+                                    rela_path.as_bstr(),
+                                    Some(entry.id),
+                                    entry.mode,
+                                    tree_index_cache,
+                                    repo,
+                                );
+                            }
+                            Item::Modification {
+                                rela_path,
+                                entry,
+                                status:
+                                    EntryStatus::Change(Change::Modification {
+                                        content_change: Some(()),
+                                        ..
+                                    }),
+                                ..
+                            } => {
+                                let location = rela_path.as_bstr();
+                                diff.add(diff_two_opt(
+                                    location,
+                                    Some(entry.id),
+                                    entry.mode,
+                                    location,
+                                    None,
+                                    entry.mode,
+                                    index_worktree_cache,
+                                    repo,
+                                ));
+                            }
+                            Item::Modification {
+                                rela_path,
+                                entry,
+                                status: EntryStatus::IntentToAdd,
+                                ..
+                            } => {
+                                diff.added += count_lines(
+                                    rela_path.as_bstr(),
+                                    None,
+                                    entry.mode,
+                                    index_worktree_cache,
+                                    repo,
+                                );
+                            }
+                            Item::Rewrite { .. } => {
+                                unreachable!("not activated")
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                diff
+            },
+        )
+        .into_iter()
+        .fold(Diff::default(), |a, b| Diff {
+            added: a.added + b.added,
+            deleted: a.deleted + b.deleted,
+        });
 
         GitDiff {
             added: diff.added.to_string(),
