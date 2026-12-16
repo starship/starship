@@ -2112,7 +2112,7 @@ current directory.
 Gitoxide status has a 40 ms budget without a filesystem monitor and a 500 ms budget when using one.
 A lower `command_timeout` takes precedence. If status times out on a supported local worktree with
 `core.fsmonitor` unset or `true`, Starship can start its monitor and refresh the index in the
-background for a later prompt.
+background for a later prompt, including initialized submodules checked by `git_status`.
 Setting `start_fsmonitor = false` still lets status reuse running monitors.
 The monitor exits after 20 minutes without a client connection.
 Changes to the journal age take effect the next time Starship starts the monitor.

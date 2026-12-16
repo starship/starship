@@ -94,7 +94,11 @@ enum Commands {
         ready_file: Option<PathBuf>,
     },
     #[clap(hide = true)]
-    FsmonitorRefresh { journal_max_age: u64 },
+    FsmonitorRefresh {
+        journal_max_age: u64,
+        #[arg(long)]
+        submodules: bool,
+    },
     #[clap(hide = true)]
     FsmonitorUpdateIndex,
     #[clap(hide = true)]
@@ -248,8 +252,11 @@ fn main() {
                 ready_file.as_deref(),
             ));
         }
-        Commands::FsmonitorRefresh { journal_max_age } => {
-            fsmonitor_daemon::report_error(fsmonitor_daemon::refresh(journal_max_age));
+        Commands::FsmonitorRefresh {
+            journal_max_age,
+            submodules,
+        } => {
+            fsmonitor_daemon::report_error(fsmonitor_daemon::refresh(journal_max_age, submodules));
         }
         Commands::FsmonitorUpdateIndex => {
             fsmonitor_daemon::report_error(fsmonitor_daemon::update_index());

@@ -571,6 +571,7 @@ fn get_repo_status(
                 .join(gix_repo.git_dir())
                 .join("index");
         if status.outcome_mut().is_none() {
+            // The status timeout may come from an initialized submodule without a usable checkpoint.
             if timed_out()
                 && start_fsmonitor
                 && ordinary_index
@@ -581,7 +582,11 @@ fn get_repo_status(
                         gix::config::section::is_trusted,
                     )
                     .is_ok_and(|value| value.unwrap_or(true))
-                && let Err(err) = spawn_fsmonitor_refresh(&gix_repo, config.fsmonitor_journal_max_age)
+                && let Err(err) = spawn_fsmonitor_refresh(
+                    &gix_repo,
+                    config.fsmonitor_journal_max_age,
+                    !config.ignore_submodules,
+                )
             {
                 log::debug!("Could not start a filesystem monitor status refresh: {err}");
             }
@@ -602,7 +607,7 @@ fn get_repo_status(
                 });
             if !queued {
                 let result = if start_fsmonitor && ordinary_index {
-                    spawn_fsmonitor_refresh(&gix_repo, config.fsmonitor_journal_max_age)
+                    spawn_fsmonitor_refresh(&gix_repo, config.fsmonitor_journal_max_age, false)
                 } else {
                     outcome.write_changes().unwrap_or(Ok(()))
                 };
@@ -688,7 +693,11 @@ fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
     Some((counts.ahead, counts.behind))
 }
 
-fn spawn_fsmonitor_refresh(repo: &gix::Repository, journal_max_age: u64) -> gix::Result<()> {
+fn spawn_fsmonitor_refresh(
+    repo: &gix::Repository,
+    journal_max_age: u64,
+    submodules: bool,
+) -> gix::Result<()> {
     use gix::error::ResultExt;
     use std::process::{Command, Stdio};
 
@@ -696,7 +705,8 @@ fn spawn_fsmonitor_refresh(repo: &gix::Repository, journal_max_age: u64) -> gix:
     let mut command = Command::try_from(
         gix::command::prepare(std::env::current_exe().or_error()?)
             .with_context(repo.command_context()?)
-            .args(["fsmonitor-refresh", &journal_max_age.to_string()]),
+            .args(["fsmonitor-refresh", &journal_max_age.to_string()])
+            .args(submodules.then_some("--submodules")),
     )?;
     command
         .current_dir(repo.current_dir())
