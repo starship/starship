@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Write as FmtWrite};
 use std::io::{self, Write};
+use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::time::Duration;
 use terminal_size::terminal_size;
@@ -203,9 +204,18 @@ impl<'a, const PROMPTS: usize> Plan<'a, PROMPTS> {
     }
 }
 
-/// What `module` shows, rendered.
+/// What `module` shows, rendered: nothing if it panics, which takes no other
+/// module down with it.
 fn render<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
-    modules::handle(module, context)
+    isolated(module, || modules::handle(module, context))
+}
+
+/// What `render` makes of `module`, or nothing if it panics.
+fn isolated<T>(module: &str, render: impl FnOnce() -> Option<T>) -> Option<T> {
+    panic::catch_unwind(AssertUnwindSafe(render)).unwrap_or_else(|_| {
+        log::error!("The {module} module panicked while rendering");
+        None
+    })
 }
 
 /// A prompt's format, each of its variables resolved to the positions of the
@@ -1079,6 +1089,12 @@ mod test {
                 .map_or(&[], |module| &module.segments)
         });
         assert_eq!([">>", ">"], prompts);
+    }
+
+    #[test]
+    fn a_module_that_panics_shows_nothing() {
+        assert_eq!(Some("shown"), isolated("shown", || Some("shown")));
+        assert_eq!(None::<&str>, isolated("panics", || panic!("rendering")));
     }
 
     #[test]
