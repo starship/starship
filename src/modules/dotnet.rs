@@ -50,7 +50,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 "symbol" => Some(Ok(config.symbol)),
                 _ => None,
             })
-            .map(|variable| match variable {
+            .par_map(|variable| match variable {
                 "version" => {
                     let version = if enable_heuristic {
                         let repo_root = context
