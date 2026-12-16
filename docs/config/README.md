@@ -3267,7 +3267,7 @@ style = 'bold dimmed green'
 
 The `meson` module shows the current Meson developer environment status.
 
-The Meson project name is shown when `$MESON_DEVENV` is `1` and `$MESON_PROJECT_NAME` is non-empty.
+The Meson project name is shown when `$MESON_DEVENV` is `1` and `$MESON_PROJECT_NAME` is non-empty after trimming whitespace.
 
 ### Options
 
