@@ -3,7 +3,7 @@ use super::{Context, Module, ModuleConfig};
 use crate::configs::git_status::GitStatusConfig;
 use crate::formatter::StringFormatter;
 use crate::segment::Segment;
-use crate::{context, num_configured_starship_threads, num_rayon_threads};
+use crate::{context, num_configured_starship_threads, num_threads};
 use gix::bstr::ByteSlice;
 use gix::status::Submodule;
 use regex::Regex;
@@ -408,7 +408,7 @@ fn get_repo_status(
                 opts.thread_limit = if cfg!(target_os = "macos") {
                     num_configured_starship_threads()
                 } else {
-                    Some(num_rayon_threads())
+                    Some(num_threads())
                 };
                 if config.untracked.is_empty() {
                     opts.dirwalk_options.take();

@@ -29,7 +29,7 @@ pub fn map_init<S, U: Send>(
     let map = |state: &mut Option<S>, position| f(state.get_or_insert_with(&init), position);
     // A pool of one thread maps no faster than this one does.
     if count > 1
-        && crate::num_rayon_threads() != 1
+        && crate::num_threads() != 1
         && let Some(mut pool) = Lent::take()
     {
         return map_on(&mut pool, count, map);
@@ -114,7 +114,7 @@ impl Lent {
             Box::new(
                 ThreadPoolBuilder {
                     // Zero threads, as elsewhere in Starship, are one per core.
-                    num_threads: ThreadCount::try_from(crate::num_rayon_threads())
+                    num_threads: ThreadCount::try_from(crate::num_threads())
                         .unwrap_or(ThreadCount::AvailableParallelism),
                     range_strategy: RangeStrategy::WorkStealing,
                     cpu_pinning: CpuPinningPolicy::No,
@@ -190,7 +190,7 @@ mod tests {
                 (0..count).map(|position| position * 2).collect::<Vec<_>>(),
                 mapped
             );
-            assert!(made.into_inner() <= count.min(crate::num_rayon_threads().max(1)));
+            assert!(made.into_inner() <= count.min(crate::num_threads().max(1)));
         }
     }
 
