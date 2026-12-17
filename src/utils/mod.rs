@@ -12,7 +12,7 @@ use std::fmt::Debug;
 use std::fs;
 use std::io::{Error, ErrorKind, Read, Result, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::context::Context;
@@ -218,6 +218,22 @@ pub fn get_command_string_output(command: CommandOutput) -> String {
     } else {
         command.stdout
     }
+}
+
+/// Spawns `command`. Apple's platforms make a pipe close-on-exec only once it
+/// is made, so a child spawned meanwhile on another thread inherits it, and
+/// holds it open until it exits: a shell reading its script from the pipe
+/// waits that long to run it. On those platforms, commands spawn one at a
+/// time, as Rust spawns them on Windows for the same race.
+pub fn spawn(command: &mut Command) -> Result<Child> {
+    #[cfg(target_vendor = "apple")]
+    static SPAWNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    #[cfg(target_vendor = "apple")]
+    let _spawning = SPAWNING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    #[allow(clippy::disallowed_methods)]
+    command.spawn()
 }
 
 /// Attempt to resolve `binary_name` from and creates a new `Command` pointing at it
@@ -759,7 +775,7 @@ fn internal_exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
 
 pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOutput> {
     let start = Instant::now();
-    let process = match cmd.spawn() {
+    let process = match spawn(cmd) {
         Ok(process) => process,
         Err(error) => {
             log::info!("Unable to run {:?}, {:?}", cmd.get_program(), error);
@@ -1079,6 +1095,60 @@ mod tests {
         let expected = None;
 
         assert_eq!(result, expected);
+    }
+
+    /// Shells reading their script to its end, spawned at once with children
+    /// that outlive them, as custom modules are.
+    #[test]
+    #[cfg(not(windows))]
+    fn children_spawned_at_once_hold_none_of_each_others_pipes() {
+        let shell = || {
+            let mut shell = create_command("sh").unwrap();
+            shell.stdin(Stdio::piped());
+            shell
+        };
+        for _ in 0..8 {
+            let start = std::sync::Barrier::new(16);
+            let (sleepers, slowest) = std::thread::scope(|scope| {
+                let sleepers: Vec<_> = (0..8)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            let mut sleeper = shell();
+                            sleeper.args(["-c", "sleep 5"]);
+                            start.wait();
+                            spawn(&mut sleeper).unwrap()
+                        })
+                    })
+                    .collect();
+                let readers: Vec<_> = (0..8)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            let mut reader = shell();
+                            start.wait();
+                            let began = Instant::now();
+                            let mut reader = spawn(&mut reader).unwrap();
+                            // Closed once written, which ends the script.
+                            reader.stdin.take().unwrap().write_all(b"true").unwrap();
+                            reader.wait().unwrap();
+                            began.elapsed()
+                        })
+                    })
+                    .collect();
+                let sleepers: Vec<Child> =
+                    sleepers.into_iter().map(|s| s.join().unwrap()).collect();
+                let slowest = readers.into_iter().map(|r| r.join().unwrap()).max();
+                (sleepers, slowest.unwrap())
+            });
+            for mut sleeper in sleepers {
+                sleeper.kill().unwrap();
+                sleeper.wait().unwrap();
+            }
+
+            assert!(
+                slowest < Duration::from_secs(2),
+                "a shell waited {slowest:?} for the end of its script"
+            );
+        }
     }
 
     #[test]
