@@ -9,11 +9,13 @@ use gix::fsmonitor::{daemon, server::ipc};
 use gix::status::Submodule;
 use regex::Regex;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 const ALL_STATUS_FORMAT: &str =
     "$conflicted$stashed$deleted$renamed$modified$typechanged$staged$untracked";
+const FSMONITOR_START_DELAY: Duration = Duration::from_millis(100);
 const FSMONITOR_REFRESH_TIMEOUT: Duration = Duration::from_millis(5);
 
 /// Creates a module with the Git branch in the current directory
@@ -392,10 +394,9 @@ fn get_repo_status(
         let use_fsmonitor = daemon_endpoint
             .as_deref()
             .is_some_and(|endpoint| ipc::is_running(endpoint).unwrap_or(false));
-        let max_scan_ms = if use_fsmonitor { 500 } else { 40 };
+        let max_scan_ms = if use_fsmonitor { 250 } else { 500 };
         let deadline =
             started + Duration::from_millis(context.root_config.command_timeout.min(max_scan_ms));
-        let timed_out = move || Instant::now() >= deadline;
         let mut git_config = gix_repo.config_snapshot_mut();
         git_config
             .append_config(
@@ -407,6 +408,25 @@ fn get_repo_status(
             .ok()?;
         git_config.commit().ok()?;
         let git_config = gix_repo.config_snapshot();
+        let ordinary_index = gix_repo.index_path()
+            == gix_repo
+                .current_dir()
+                .join(gix_repo.git_dir())
+                .join("index");
+        let can_refresh = start_fsmonitor
+            && ordinary_index
+            && git_config
+                .plumbing()
+                .boolean_filter(
+                    gix::config::tree::gitoxide::Core::OPTIONAL_LOCKS,
+                    gix::config::section::is_trusted,
+                )
+                .is_ok_and(|value| value.unwrap_or(true));
+        let monitor_start = started + FSMONITOR_START_DELAY;
+        let repo_to_monitor =
+            (!use_fsmonitor && can_refresh && monitor_start < deadline).then(|| repo.repo.clone());
+        let refresh_requested = AtomicBool::new(false);
+        let journal_max_age = config.fsmonitor_journal_max_age;
         // We don't show details in submodules.
         let check_dirty = true;
         let status = gix_repo
@@ -453,7 +473,20 @@ fn get_repo_status(
                         .unwrap_or_default(),
                 ))
             })
-            .should_interrupt(timed_out);
+            .should_interrupt(move || {
+                let now = Instant::now();
+                // Status workers and the iterator share this check. Start at most one refresh.
+                if let Some(repo) = &repo_to_monitor
+                    && now >= monitor_start
+                    && !refresh_requested.load(Ordering::Relaxed)
+                    && !refresh_requested.swap(true, Ordering::Relaxed)
+                    && let Err(err) =
+                        spawn_fsmonitor_refresh(&repo.to_thread_local(), journal_max_age)
+                {
+                    log::debug!("Could not start a filesystem monitor status refresh: {err}");
+                }
+                now >= deadline
+            });
 
         // This will start the status machinery, collecting status items in the background.
         // Thus, we can do some work in this thread without blocking, before starting to count status items.
@@ -565,24 +598,11 @@ fn get_repo_status(
             // Keep it for potential reuse by `git_metrics`
             repo_status.changes.push(change);
         }
-        let ordinary_index = gix_repo.index_path()
-            == gix_repo
-                .current_dir()
-                .join(gix_repo.git_dir())
-                .join("index");
         if status.outcome_mut().is_none() {
-            if timed_out()
-                && start_fsmonitor
-                && ordinary_index
-                && git_config
-                    .plumbing()
-                    .boolean_filter(
-                        gix::config::tree::gitoxide::Core::OPTIONAL_LOCKS,
-                        gix::config::section::is_trusted,
-                    )
-                    .is_ok_and(|value| value.unwrap_or(true))
-                && let Err(err) =
-                    spawn_fsmonitor_refresh(&gix_repo, config.fsmonitor_journal_max_age)
+            if use_fsmonitor
+                && can_refresh
+                && Instant::now() >= deadline
+                && let Err(err) = spawn_fsmonitor_refresh(&gix_repo, journal_max_age)
             {
                 log::debug!("Could not start a filesystem monitor status refresh: {err}");
             }
@@ -603,7 +623,7 @@ fn get_repo_status(
                 });
             if !queued {
                 let result = if start_fsmonitor && ordinary_index {
-                    spawn_fsmonitor_refresh(&gix_repo, config.fsmonitor_journal_max_age)
+                    spawn_fsmonitor_refresh(&gix_repo, journal_max_age)
                 } else {
                     outcome.write_changes().unwrap_or(Ok(()))
                 };
