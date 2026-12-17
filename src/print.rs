@@ -153,20 +153,9 @@ pub(crate) fn is_dumb_terminal(context: &Context) -> bool {
     context.get_env("TERM").as_deref() == Some("dumb")
 }
 
+/// The prompt of `context`'s target, once every module has rendered.
 pub fn get_prompt(context: &Context) -> String {
-    if is_dumb_terminal(context) {
-        log::error!("Under a 'dumb' terminal (TERM=dumb).");
-        return DUMB_TERMINAL_PROMPT.to_owned();
-    }
-
-    let plan = Plan::new(context, [context.target.clone()]);
-    let rendered = plan.render();
-    let [prompt] = plan.prompts(|position| {
-        rendered[position]
-            .as_ref()
-            .map_or(&[], |module| &module.segments)
-    });
-    prompt
+    crate::stream::once(context)
 }
 
 /// The modules of prompts that render together, each planned once however

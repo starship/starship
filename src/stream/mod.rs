@@ -35,6 +35,9 @@ pub use snapshot::detach;
 /// The main prompt and the right one.
 type Prompts = [String; 2];
 
+/// The prompts a stream draws.
+const MAIN_AND_RIGHT: [Target; 2] = [Target::Main, Target::Right];
+
 /// Streams both prompts to standard output, redrawing them at most `redraws`
 /// times after the first paint if that is limited.
 pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
@@ -55,10 +58,20 @@ pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
     let context = Context::new(properties, Target::Main);
     run(
         &context,
+        MAIN_AND_RIGHT,
         redraws,
         &mut Reporting::new(io::stdout().lock()),
         end,
     )
+}
+
+/// The prompt of `context`'s target, drawn once every module has rendered: a
+/// stream of that one prompt, which plans its threads from the last as any
+/// stream does.
+pub fn once(context: &Context) -> String {
+    let mut drawn = Drawn(None);
+    run(context, [context.target.clone()], Some(0), &mut drawn, drop);
+    drawn.0.map_or_else(String::new, |[prompt]| prompt)
 }
 
 /// Streams both prompts to fish, which it signals as `shell`; see [`snapshot`].
@@ -68,6 +81,7 @@ pub fn publish(properties: Properties, shell: i32) -> ! {
     match snapshot::Snapshot::for_fish(nix::unistd::Pid::from_raw(shell)) {
         Ok(snapshot) => run(
             &context,
+            MAIN_AND_RIGHT,
             None,
             &mut Reporting::new(snapshot),
             |streamed| match streamed {
@@ -217,18 +231,19 @@ fn end_with_reader() {
 
 /// Streams the prompts of `context` to `output`, then hands how that went to
 /// `end` while renders may still run: a stream exits, a test waits.
-fn run<T>(
+fn run<T, const PROMPTS: usize>(
     context: &Context,
+    targets: [Target; PROMPTS],
     redraws: Option<usize>,
-    output: &mut impl Sink,
+    output: &mut impl Sink<PROMPTS>,
     end: impl FnOnce(io::Result<()>) -> T,
 ) -> T {
     if print::is_dumb_terminal(context) {
         log::error!("Under a 'dumb' terminal (TERM=dumb).");
-        return end(output.draw(&[DUMB_TERMINAL_PROMPT, DUMB_TERMINAL_PROMPT].map(str::to_owned)));
+        return end(output.draw(&targets.map(|_| DUMB_TERMINAL_PROMPT.to_owned())));
     }
 
-    let plan = Plan::new(context, [Target::Main, Target::Right]);
+    let plan = Plan::new(context, targets);
     let timings = Timings::open(context);
     let estimates = timings::read(
         timings.as_ref().map_or("", Timings::previous),
@@ -260,9 +275,19 @@ fn run<T>(
 }
 
 /// Where a stream draws its prompts.
-trait Sink {
+trait Sink<const PROMPTS: usize = 2> {
     /// Draws `prompts` in place of those drawn before.
-    fn draw(&mut self, prompts: &Prompts) -> io::Result<()>;
+    fn draw(&mut self, prompts: &[String; PROMPTS]) -> io::Result<()>;
+}
+
+/// The prompts last drawn, once any have been.
+struct Drawn<const PROMPTS: usize>(Option<[String; PROMPTS]>);
+
+impl<const PROMPTS: usize> Sink<PROMPTS> for Drawn<PROMPTS> {
+    fn draw(&mut self, prompts: &[String; PROMPTS]) -> io::Result<()> {
+        self.0 = Some(prompts.clone());
+        Ok(())
+    }
 }
 
 impl<W: Write> Sink for W {
@@ -526,9 +551,9 @@ impl Draws {
     }
 }
 
-struct Session<'context> {
+struct Session<'context, const PROMPTS: usize> {
     context: &'context Context<'context>,
-    plan: &'context Plan<'context, 2>,
+    plan: &'context Plan<'context, PROMPTS>,
     clock: Clock,
     /// Whether the bus plans from what each module did for the previous
     /// prompt, or waits for every module as for one never measured.
@@ -536,16 +561,16 @@ struct Session<'context> {
     slots: Vec<Slot>,
     bus: Bus,
     /// The prompts last drawn, once any have been.
-    drawn: Option<Prompts>,
+    drawn: Option<[String; PROMPTS]>,
     draws: Draws,
     /// Where to keep what the modules did for the next prompt, until kept.
     timings: Option<Timings>,
 }
 
-impl<'context> Session<'context> {
+impl<'context, const PROMPTS: usize> Session<'context, PROMPTS> {
     fn new(
         context: &'context Context<'context>,
-        plan: &'context Plan<'context, 2>,
+        plan: &'context Plan<'context, PROMPTS>,
         estimates: Vec<Option<Estimate>>,
         redraws: Option<usize>,
         clock: Clock,
@@ -583,7 +608,11 @@ impl<'context> Session<'context> {
         }
     }
 
-    fn run(&mut self, renderer: &mut impl Renderer, output: &mut impl Sink) -> io::Result<()> {
+    fn run(
+        &mut self,
+        renderer: &mut impl Renderer,
+        output: &mut impl Sink<PROMPTS>,
+    ) -> io::Result<()> {
         let alone = self.alone();
         let threads = self.threads(&alone);
         renderer.start(alone, threads);
@@ -676,7 +705,7 @@ impl<'context> Session<'context> {
         self.bus.departure(now, rendering)
     }
 
-    fn draw(&mut self, output: &mut impl Sink) -> io::Result<()> {
+    fn draw(&mut self, output: &mut impl Sink<PROMPTS>) -> io::Result<()> {
         self.bus.leave();
         let prompts = self.plan.prompts(|position| &self.slots[position].shown);
         // Modules can change without changing what they compose.
@@ -1784,12 +1813,31 @@ mod tests {
             .collect()
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_prompt_drawn_once_waits_for_every_module() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut context = context(toml::toml! {
+            add_newline = false
+            format = "${custom.slow}"
+            command_timeout = 10_000
+            [custom.slow]
+            command = "sleep 0.2; printf slow"
+            when = true
+            shell = ["/bin/sh"]
+            format = "$output"
+        });
+        context.current_dir = directory.path().to_path_buf();
+
+        assert_eq!("slow", once(&context), "a stream would draw it later");
+    }
+
     #[test]
     fn a_dumb_terminal_gets_the_standard_fallback() {
         let mut context = context(toml::toml! { format = "$time" });
         context.env.insert("TERM", "dumb".to_owned());
         let mut output = Vec::new();
-        run(&context, None, &mut output, identity).unwrap();
+        run(&context, MAIN_AND_RIGHT, None, &mut output, identity).unwrap();
 
         assert_eq!(DUMB_TERMINAL_PROMPT, print::get_prompt(&context));
         assert_eq!(
@@ -1830,7 +1878,7 @@ mod tests {
             deadline: Instant::now() + milliseconds(300),
         };
 
-        let error = run(&context, None, &mut output, identity).unwrap_err();
+        let error = run(&context, MAIN_AND_RIGHT, None, &mut output, identity).unwrap_err();
         assert_eq!(io::ErrorKind::BrokenPipe, error.kind());
         let mains: Vec<_> = read_prompts(&output.written)
             .into_iter()
@@ -1891,7 +1939,7 @@ mod tests {
             deadline: Instant::now() + Duration::from_secs(3),
         };
 
-        let error = run(&context, None, &mut shell, identity).unwrap_err();
+        let error = run(&context, MAIN_AND_RIGHT, None, &mut shell, identity).unwrap_err();
         assert_eq!(io::ErrorKind::BrokenPipe, error.kind());
         let prompts = read_prompts(&shell.written);
         assert!(!prompts[0][0].contains("found"), "{:?}", prompts[0]);
@@ -1927,7 +1975,7 @@ mod tests {
         let start = Instant::now();
         let mut output = Vec::new();
 
-        let ended = run(&context, Some(0), &mut output, |streamed| {
+        let ended = run(&context, MAIN_AND_RIGHT, Some(0), &mut output, |streamed| {
             streamed.unwrap();
             start.elapsed()
         });
@@ -1985,7 +2033,14 @@ mod tests {
                     context
                 };
                 let mut output = Vec::new();
-                run(&context_for(Target::Main), None, &mut output, identity).unwrap();
+                run(
+                    &context_for(Target::Main),
+                    MAIN_AND_RIGHT,
+                    None,
+                    &mut output,
+                    identity,
+                )
+                .unwrap();
 
                 let mut drawn = read_prompts(&output);
                 assert_eq!(

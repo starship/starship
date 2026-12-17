@@ -19,7 +19,7 @@ use std::time::{Duration, SystemTime};
 use indexmap::IndexSet;
 
 use super::bus::{Estimate, Span};
-use crate::context::Context;
+use crate::context::{Context, Target};
 
 /// The reports of a shell session, as a stream of it found them.
 pub struct Timings {
@@ -33,14 +33,22 @@ pub struct Timings {
 }
 
 impl Timings {
-    /// The reports of the session `context` belongs to, if it belongs to one.
+    /// The reports of the session `context` belongs to, if it belongs to one,
+    /// for its target: a stream reports as its main prompt does.
     pub fn open(context: &Context) -> Option<Self> {
         let key = context
             .get_env("STARSHIP_SESSION_KEY")
             .filter(|key| !key.is_empty())?;
+        let target = match context.target {
+            Target::Main => "",
+            Target::Right => ".right",
+            Target::Continuation => ".continuation",
+            // Named by whoever asks for it, and seldom every prompt.
+            Target::Profile(_) => return None,
+        };
         Some(Self::at(
             crate::logger::get_log_dir(),
-            &key,
+            &format!("{key}{target}"),
             SystemTime::now(),
         ))
     }
@@ -286,6 +294,12 @@ mod tests {
         let timings = Timings::open(&context).unwrap();
         assert_eq!(crate::logger::get_log_dir(), timings.directory);
         assert_eq!("session_key.", timings.session);
+
+        context.target = Target::Right;
+        let right = Timings::open(&context).unwrap();
+        assert_eq!("session_key.right.", right.session, "apart from the main");
+        context.target = Target::Profile("transient".to_owned());
+        assert!(Timings::open(&context).is_none());
     }
 
     #[test]
