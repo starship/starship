@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.29.0](https://github.com/starship/starship/compare/v1.28.0...v1.29.0) - 2026-12-19
+
+### Added
+
+- *(env_var)* add unsafe_no_escape to avoid escaping env values ([#7958](https://github.com/starship/starship/pull/7958))
+- *(git_metrics)* add setting for `unstaged` and `all` modes ([#7019](https://github.com/starship/starship/pull/7019))
+
+### Fixed
+
+- *(security)* isolate erlang/elixir probes and harden nimble parsing ([#7991](https://github.com/starship/starship/pull/7991))
+- *(status)* treat $symbol as content in conditional groups ([#7960](https://github.com/starship/starship/pull/7960))
+- *(windows)* clear HANDLE_FLAG_INHERIT on starship stdio handles ([#7973](https://github.com/starship/starship/pull/7973))
+- *(hostname)* treat $ssh_symbol as content in conditional groups ([#7982](https://github.com/starship/starship/pull/7982))
+- replace yaml-rust2 with serde-saphyr ([#7945](https://github.com/starship/starship/pull/7945))
+
+### Other
+
+- consolidate registration of modules ([#7938](https://github.com/starship/starship/pull/7938))
+- *(deps)* update rust crate serde to 1.0.230
+- *(deps)* update rust crate indexmap to 2.15.0
+- *(windows)* Improve exe lookup and resolve scoop shim paths ([#7586](https://github.com/starship/starship/pull/7586))
+- *(deps)* lock file maintenance ([#7971](https://github.com/starship/starship/pull/7971))
+- *(deps)* update rust crate rand to 0.10.5 ([#7967](https://github.com/starship/starship/pull/7967))
+- *(deps)* update rust crate unicode-segmentation to 1.14.0 ([#7965](https://github.com/starship/starship/pull/7965))
+- *(deps)* update rust crate jiff to 1.1.1
+- *(deps)* update rust crate jsonc-parser to 0.34.2 ([#7943](https://github.com/starship/starship/pull/7943))
+- unignore lockfile in git ([#7946](https://github.com/starship/starship/pull/7946))
+- *(deps)* update rust crate which to 8.0.7 ([#7944](https://github.com/starship/starship/pull/7944))
+- *(deps)* update rust crate anstream to 1.0.1
+
 ## [1.28.0](https://github.com/starship/starship/compare/v1.27.0...v1.28.0) (2026-12-06)
 
 
