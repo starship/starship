@@ -1977,14 +1977,15 @@ cherry_pick = '[🍒 PICKING](bold red)'
 
 ### Параметри
 
-| Параметр             | Стандартно                                                   | Опис                                                         |
-| -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| `added_style`        | `'bold green'`                                               | Стиль для показу кількості доданих рядків.   |
-| `deleted_style`      | `'bold red'`                                                 | Стиль для показу кількості видалених рядків. |
-| `only_nonzero_diffs` | `true`                                                       | Показувати стан лише для змінених елементів. |
-| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Формат модуля.                               |
-| `disabled`           | `true`                                                       | Вимикає модуль `git_metrics`.                |
-| `ignore_submodules`  | `false`                                                      | Ігнорувати зміни в субмодулях                                |
+| Параметр             | Стандартно                                                   | Опис                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | Стиль для показу кількості доданих рядків.                                                                                                    |
+| `deleted_style`      | `'bold red'`                                                 | Стиль для показу кількості видалених рядків.                                                                                                  |
+| `only_nonzero_diffs` | `true`                                                       | Показувати стан лише для змінених елементів.                                                                                                  |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Формат модуля.                                                                                                                                |
+| `disabled`           | `true`                                                       | Вимикає модуль `git_metrics`.                                                                                                                 |
+| `ignore_submodules`  | `false`                                                      | Ігнорувати зміни в субмодулях                                                                                                                                 |
+| `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Змінні
 
@@ -2005,6 +2006,7 @@ cherry_pick = '[🍒 PICKING](bold red)'
 [git_metrics]
 added_style = 'bold blue'
 format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+mode = "all"
 ```
 
 ## Git Status
