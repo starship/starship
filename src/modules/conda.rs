@@ -27,7 +27,10 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    let truncated = truncate(&Path::new(&conda_env).to_slash_lossy(), config.truncation_length);
+    let truncated = truncate(
+        &Path::new(&conda_env).to_slash_lossy(),
+        config.truncation_length,
+    );
     let conda_env = truncated
         .map(|t| PathBuf::from_slash(t).to_string_lossy().into_owned())
         .unwrap_or(conda_env);
