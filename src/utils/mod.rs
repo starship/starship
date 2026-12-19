@@ -12,11 +12,10 @@ use std::fmt::Debug;
 use std::fs;
 use std::io::{Error, ErrorKind, Read, Result, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::context::Context;
-use crate::context::Shell;
 
 pub use self::path::PathExt;
 #[cfg(windows)]
@@ -218,6 +217,22 @@ pub fn get_command_string_output(command: CommandOutput) -> String {
     } else {
         command.stdout
     }
+}
+
+/// Spawns `command`. Apple's platforms make a pipe close-on-exec only once it
+/// is made, so a child spawned meanwhile on another thread inherits it, and
+/// holds it open until it exits: a shell reading its script from the pipe
+/// waits that long to run it. On those platforms, commands spawn one at a
+/// time, as Rust spawns them on Windows for the same race.
+pub fn spawn(command: &mut Command) -> Result<Child> {
+    #[cfg(target_vendor = "apple")]
+    static SPAWNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    #[cfg(target_vendor = "apple")]
+    let _spawning = SPAWNING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    #[allow(clippy::disallowed_methods)]
+    command.spawn()
 }
 
 /// Attempt to resolve `binary_name` from and creates a new `Command` pointing at it
@@ -708,45 +723,6 @@ CMake suite maintained and supported by Kitware (kitware.com/cmake).\n",
     Some(out)
 }
 
-/// Wraps ANSI color escape sequences in the shell-appropriate wrappers.
-/// Many shells cannot deal with raw unprintable characters and miscompute the cursor position,
-/// leading to strange visual bugs like duplicated/missing chars. This function wraps every
-/// control sequence, as a terminal parses it, in shell-specific escapes to avoid these problems.
-pub fn wrap_colorseq_for_shell(ansi: String, shell: Shell) -> String {
-    let (beg, end) = match shell {
-        // \[ and \]
-        Shell::Bash => ("\u{5c}\u{5b}", "\u{5c}\u{5d}"),
-        // %{ and %}
-        Shell::Tcsh | Shell::Zsh => ("\u{25}\u{7b}", "\u{25}\u{7d}"),
-        _ => return ansi,
-    };
-
-    let printables = anstream::adapter::strip_str(&ansi)
-        .map(|printable| (printable.as_ptr().addr() - ansi.as_ptr().addr(), printable));
-    let mut wrapped = String::with_capacity(ansi.len());
-    let mut drawn = 0;
-    // Each printable run after the controls before it, and the controls left.
-    for (mut start, mut printable) in printables.chain([(ansi.len(), "")]) {
-        // Bash escaping wrote a terminator's backslash as four; all belong to it.
-        if shell == Shell::Bash
-            && ansi[drawn..start].ends_with("\x1b\\")
-            && let Some(rest) = printable.strip_prefix(r"\\\")
-        {
-            start += printable.len() - rest.len();
-            printable = rest;
-        }
-        let controls = &ansi[drawn..start];
-        if !controls.is_empty() {
-            wrapped.push_str(beg);
-            wrapped.push_str(controls);
-            wrapped.push_str(end);
-        }
-        wrapped.push_str(printable);
-        drawn = start + printable.len();
-    }
-    wrapped
-}
-
 fn internal_exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
     cmd: T,
     args: &[U],
@@ -759,7 +735,7 @@ fn internal_exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
 
 pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOutput> {
     let start = Instant::now();
-    let process = match cmd.spawn() {
+    let process = match spawn(cmd) {
         Ok(process) => process,
         Err(error) => {
             log::info!("Unable to run {:?}, {:?}", cmd.get_program(), error);
@@ -1081,71 +1057,58 @@ mod tests {
         assert_eq!(result, expected);
     }
 
+    /// Shells reading their script to its end, spawned at once with children
+    /// that outlive them, as custom modules are.
     #[test]
-    fn test_color_sequence_wrappers() {
-        for (ansi, zsh, bash) in [
-            (
-                "\x1b[31mred\x1b[0m",
-                "%{\x1b[31m%}red%{\x1b[0m%}",
-                "\\[\x1b[31m\\]red\\[\x1b[0m\\]",
-            ),
-            // A hyperlink, terminated either way, draws only its text.
-            (
-                "\x1b]8;;https://x\x1b\\aaa\x1b]8;;\x07|",
-                "%{\x1b]8;;https://x\x1b\\%}aaa%{\x1b]8;;\x07%}|",
-                "\\[\x1b]8;;https://x\x1b\\\\]aaa\\[\x1b]8;;\x07\\]|",
-            ),
-            ("\x1b[J", "%{\x1b[J%}", "\\[\x1b[J\\]"),
-            // Bash escaped the backslash of a terminator, and all belong to it.
-            (
-                "\x1b]8;;x\x1b\\\\\\\\a",
-                "%{\x1b]8;;x\x1b\\%}\\\\\\a",
-                "\\[\x1b]8;;x\x1b\\\\\\\\\\]a",
-            ),
-            ("a\x07b", "a%{\x07%}b", "a\\[\x07\\]b"),
-            ("one\ntwo", "one\ntwo", "one\ntwo"),
-            ("herpaderp", "herpaderp", "herpaderp"),
-            ("", "", ""),
-        ] {
-            assert_eq!(zsh, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Zsh));
-            assert_eq!(zsh, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Tcsh));
-            assert_eq!(bash, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Bash));
-            assert_eq!(ansi, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Fish));
-        }
-    }
-
-    #[test]
-    fn bash_draws_a_prompt_as_the_terminal_is_given_it() {
-        use crate::config::parse_style_string;
-        use crate::painted::Painted;
-        use crate::segment::Segment;
-
-        let mut segments =
-            Segment::from_text(None, "\x1b]8;;https://x\x1b\\a\\b$c`d\x1b]8;;\x1b\\ ");
-        segments.extend(Segment::untrusted(
-            parse_style_string("red", None),
-            "\x1b]8;;https://x\x1b\\v\\1$x\x1b]8;;\x07\x1b[1m%",
-        ));
-        segments.extend(Segment::from_text(None, r"\a$b"));
-        let painted = Painted::new(&segments, None);
-        let prompt = wrap_colorseq_for_shell(painted.escaped_for(Shell::Bash), Shell::Bash);
-
-        // An interactive bash marks where each control begins and ends.
-        // Expanding a prompt with `@P` needs bash 4.4.
-        let script = r#"[ -n "$BASH_VERSION" ] && printf '%s' "${1@P}""#;
-        let arguments = ["--norc", "--noprofile", "-i", "-c", script, "bash", &prompt];
-        let Some(output) = exec_cmd("bash", &arguments, Duration::from_secs(10)) else {
-            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
-            return;
+    #[cfg(not(windows))]
+    fn children_spawned_at_once_hold_none_of_each_others_pipes() {
+        let shell = || {
+            let mut shell = create_command("sh").unwrap();
+            shell.stdin(Stdio::piped());
+            shell
         };
-        let drawn = painted.to_string();
-        assert_eq!(drawn, output.stdout.replace(['\x01', '\x02'], ""));
-        let unmarked: String = output
-            .stdout
-            .split('\x01')
-            .map(|part| part.split_once('\x02').map_or(part, |(_, after)| after))
-            .collect();
-        assert_eq!(anstream::adapter::strip_str(&drawn).to_string(), unmarked);
+        for _ in 0..8 {
+            let start = std::sync::Barrier::new(16);
+            let (sleepers, slowest) = std::thread::scope(|scope| {
+                let sleepers: Vec<_> = (0..8)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            let mut sleeper = shell();
+                            sleeper.args(["-c", "sleep 5"]);
+                            start.wait();
+                            spawn(&mut sleeper).unwrap()
+                        })
+                    })
+                    .collect();
+                let readers: Vec<_> = (0..8)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            let mut reader = shell();
+                            start.wait();
+                            let began = Instant::now();
+                            let mut reader = spawn(&mut reader).unwrap();
+                            // Closed once written, which ends the script.
+                            reader.stdin.take().unwrap().write_all(b"true").unwrap();
+                            reader.wait().unwrap();
+                            began.elapsed()
+                        })
+                    })
+                    .collect();
+                let sleepers: Vec<Child> =
+                    sleepers.into_iter().map(|s| s.join().unwrap()).collect();
+                let slowest = readers.into_iter().map(|r| r.join().unwrap()).max();
+                (sleepers, slowest.unwrap())
+            });
+            for mut sleeper in sleepers {
+                sleeper.kill().unwrap();
+                sleeper.wait().unwrap();
+            }
+
+            assert!(
+                slowest < Duration::from_secs(2),
+                "a shell waited {slowest:?} for the end of its script"
+            );
+        }
     }
 
     #[test]

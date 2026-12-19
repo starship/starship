@@ -41,7 +41,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 "style" => Some(Ok(config.style)),
                 _ => None,
             })
-            .map(|variable| match variable {
+            .par_map(|variable| match variable {
                 "version" => format_ruby_version(
                     &context.exec_cmd("ruby", &["-v"])?.stdout,
                     config.version_format,

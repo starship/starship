@@ -1,6 +1,10 @@
 disallowed-methods = [
   # std::process::Command::new may inadvertly run executables from the current working directory
   { path = "std::process::Command::new", reason = "Use crate::utils::create_command instead" },
+  # On Apple platforms, children spawned at once can inherit each other's pipes.
+  # `output` and `status` spawn too, but outside tests only once at a time, or
+  # where pipes are made close-on-exec at once: Windows and WSL.
+  { path = "std::process::Command::spawn", reason = "Use crate::utils::spawn instead" },
   # Setting environment variables can cause issues with non-rust code
   { path = "std::env::set_var", reason = "Setting environment variables can cause issues with non-rust code" },
   # use `dunce` to avoid UNC/verbatim paths, where possible

@@ -10,9 +10,19 @@ use process_control::{ChildExt, Control, Output};
 use super::{Context, Module, ModuleConfig};
 
 use crate::{
-    config::Either, configs::custom::CustomConfig, formatter::StringFormatter,
-    utils::create_command,
+    config::Either,
+    configs::custom::CustomConfig,
+    formatter::StringFormatter,
+    utils::{self, create_command},
 };
+
+/// How often the custom module `name` runs again while a prompt is shown, if
+/// it is enabled and configured to.
+pub fn period(name: &str, context: &Context) -> Option<Duration> {
+    let configuration = CustomConfig::load(get_config(name, context)?);
+    (!configuration.disabled && configuration.refresh > 0)
+        .then(|| Duration::from_millis(configuration.refresh))
+}
 
 /// Creates a custom module with some configuration
 ///
@@ -190,7 +200,7 @@ fn shell_command(cmd: &str, config: &CustomConfig, context: &Context) -> Option<
         command.arg(cmd);
     }
 
-    let mut child = match command.spawn() {
+    let mut child = match utils::spawn(&mut command) {
         Ok(child) => child,
         Err(error) => {
             log::debug!(
