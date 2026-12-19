@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.28.1](https://github.com/starship/starship/compare/v1.28.0...v1.28.1) - 2026-12-19
+
+**Security**: This release contains fixes for GHSA-m9f3-8c77-j6v5 and GHSA-2jjw-h2m9-gg6v.
+
+### Fixed
+
+- *(security)* isolate erlang/elixir probes and harden nimble parsing
+- *(status)* treat $symbol as content in conditional groups ([#7960](https://github.com/starship/starship/pull/7960))
+- *(windows)* clear HANDLE_FLAG_INHERIT on starship stdio handles ([#7973](https://github.com/starship/starship/pull/7973))
+- *(hostname)* treat $ssh_symbol as content in conditional groups ([#7982](https://github.com/starship/starship/pull/7982))
+- replace yaml-rust2 with serde-saphyr ([#7945](https://github.com/starship/starship/pull/7945))
+
+### Other
+
+- *(deps)* lock file maintenance ([#7989](https://github.com/starship/starship/pull/7989))
+- *(deps)* update rust crate serde to 1.0.230
+- *(deps)* update rust crate indexmap to 2.15.0
+- *(deps)* lock file maintenance (v1-main) ([#7979](https://github.com/starship/starship/pull/7979))
+- *(deps)* update rust crate which to 8.0.7 ([#7956](https://github.com/starship/starship/pull/7956))
+- *(deps)* update rust crate rand to 0.10.5 (v1-main) ([#7968](https://github.com/starship/starship/pull/7968))
+- *(deps)* update rust crate unicode-segmentation to 1.14.0 (v1-main) ([#7966](https://github.com/starship/starship/pull/7966))
+- *(deps)* update rust crate jiff to 1.1.1
+- *(deps)* update rust crate serde_json to 1.0.157
+- *(deps)* update rust crate jsonc-parser to 0.34.2 ([#7953](https://github.com/starship/starship/pull/7953))
+- *(deps)* update rust crate anstream to 1.0.1 ([#7952](https://github.com/starship/starship/pull/7952))
+
 ## [1.28.0](https://github.com/starship/starship/compare/v1.27.0...v1.28.0) (2026-12-06)
 
 
