@@ -771,7 +771,6 @@ impl RepoStatus {
 
 #[cfg(target_os = "linux")]
 fn git_status_wsl(context: &Context, conf: &GitStatusConfig) -> Option<String> {
-    use crate::utils::create_command;
     use nix::sys::utsname::uname;
     use std::env;
     use std::ffi::OsString;
@@ -793,7 +792,8 @@ fn git_status_wsl(context: &Context, conf: &GitStatusConfig) -> Option<String> {
     log::trace!("Using WSL mode");
 
     // Get Windows path
-    let wslpath = create_command("wslpath")
+    let wslpath = context
+        .create_command("wslpath")
         .map(|mut c| {
             c.arg("-w").arg(&context.current_dir);
             c
@@ -840,7 +840,8 @@ fn git_status_wsl(context: &Context, conf: &GitStatusConfig) -> Option<String> {
         |e| e + ":STARSHIP_CONFIG/wp:STARSHIP_SHELL/w",
     );
 
-    let exe = create_command(starship_exe)
+    let exe = context
+        .create_command(starship_exe)
         .map(|mut c| {
             c.env(
                 "STARSHIP_CONFIG",

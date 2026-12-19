@@ -220,31 +220,40 @@ pub fn get_command_string_output(command: CommandOutput) -> String {
     }
 }
 
-/// Attempt to resolve `binary_name` from and creates a new `Command` pointing at it
-/// This allows executing cmd files on Windows and prevents running executable from cwd on Windows
-/// This function also initializes std{err,out,in} to protect against processes changing the console mode
-pub fn create_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
+/// Attempt to resolve `binary_name` from PATH and extract its full path
+pub fn resolve_binary<T: AsRef<OsStr>>(binary_name: T) -> Result<PathBuf> {
     let binary_name = binary_name.as_ref();
-    log::trace!("Creating Command for binary {binary_name:?}");
+    log::trace!("Resolving binary {binary_name:?}");
 
-    let full_path = match which(binary_name) {
+    match which(binary_name) {
         Ok(full_path) => {
             log::trace!("Using {full_path:?} as {binary_name:?}");
-            full_path
+            Ok(full_path)
         }
         Err(error) => {
             log::trace!("Unable to find {binary_name:?} in PATH, {error:?}");
-            return Err(Error::new(ErrorKind::NotFound, error));
+            Err(Error::new(ErrorKind::NotFound, error))
         }
-    };
+    }
+}
 
+/// Create a `Command` from a resolved binary path with standard I/O handles configured
+/// to protect against processes changing the console mode.
+pub fn command_from_path<P: AsRef<OsStr>>(full_path: P) -> Command {
     #[allow(clippy::disallowed_methods)]
     let mut cmd = Command::new(full_path);
     cmd.stderr(Stdio::piped())
         .stdout(Stdio::piped())
         .stdin(Stdio::null());
+    cmd
+}
 
-    Ok(cmd)
+/// Attempt to resolve `binary_name` from and creates a new `Command` pointing at it
+/// This allows executing cmd files on Windows and prevents running executable from cwd on Windows
+/// This function also initializes std{err,out,in} to protect against processes changing the console mode
+pub fn create_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
+    let full_path = resolve_binary(binary_name)?;
+    Ok(command_from_path(full_path))
 }
 
 #[derive(Debug, Clone)]
