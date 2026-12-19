@@ -43,10 +43,15 @@ prompt_starship_precmd() {
         # (but it still surfaces a potential error, normally status 2, as status 1).
         __starship_get_time && STARSHIP_DURATION=$(( STARSHIP_CAPTURED_TIME - STARSHIP_START_TIME ))
         unset STARSHIP_START_TIME
+    # Keep the status for submitted lines that failed before preexec ran, such
+    # as history expansion errors.
+    elif (( ${+STARSHIP_COMMAND_SUBMITTED} )); then
+        unset STARSHIP_DURATION
     # Drop status and duration otherwise
     else
         unset STARSHIP_DURATION STARSHIP_CMD_STATUS STARSHIP_PIPE_STATUS
     fi
+    unset STARSHIP_COMMAND_SUBMITTED
 
     # Use length of jobstates array as number of jobs. Expansion fails inside
     # quotes so we set it here and then use the value later on.
@@ -63,6 +68,29 @@ prompt_starship_preexec() {
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd prompt_starship_precmd
 add-zsh-hook preexec prompt_starship_preexec
+
+# Remember non-empty command lines before zsh attempts history expansion.
+# `preexec` does not run when that expansion fails.
+starship_zle-line-finish() {
+    [[ -n ${BUFFER//[[:space:]]/} ]] && STARSHIP_COMMAND_SUBMITTED=1
+}
+
+## Check for an existing line-finish widget.
+if [[ -v widgets[zle-line-finish] ]]; then
+    # zle-line-finish is a special widget so it'll be "user:fnName" or nothing.
+    __starship_preserved_zle_line_finish=${widgets[zle-line-finish]#user:}
+fi
+
+if [[ -z ${__starship_preserved_zle_line_finish:-} ]]; then
+    zle -N zle-line-finish starship_zle-line-finish;
+else
+    # Define a wrapper fn to call the original widget fn and then Starship's.
+    starship_zle-line-finish-wrapped() {
+        $__starship_preserved_zle_line_finish "$@";
+        starship_zle-line-finish "$@";
+    }
+    zle -N zle-line-finish starship_zle-line-finish-wrapped;
+fi
 
 # Set up a function to redraw the prompt if the user switches vi modes
 starship_zle-keymap-select() {
