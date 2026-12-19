@@ -82,6 +82,9 @@ $null = New-Module starship {
                     [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
                 }
             } finally {
+                # Reset the flag even if InvokePrompt throws or returns early so the next
+                # prompt does not render as transient (and emit CSI 0J) unexpectedly.
+                $script:TransientPrompt = $false
                 if ($script:DoesUseLists) {
                     # If PSReadline is set to display suggestion list, this workaround is needed to clear the buffer below
                     # before accepting the current commandline. The max amount of items in the list is 10, so 12 lines
@@ -148,11 +151,16 @@ $null = New-Module starship {
         # Invoke Starship
         $promptText = if ($script:TransientPrompt) {
             $script:TransientPrompt = $false
-            if (Test-Path function:Invoke-Starship-TransientFunction) {
-                Invoke-Starship-TransientFunction
+            $transientText = if (Test-Path function:Invoke-Starship-TransientFunction) {
+                (Invoke-Starship-TransientFunction) -join "`n"
             } else {
                 "$([char]0x1B)[1;32m❯$([char]0x1B)[0m "
             }
+            # Clear from the top of the previous prompt downward before PSReadLine writes
+            # the transient prompt and redraws the input buffer. When a multi-row prompt
+            # shrinks to a shorter transient prompt, PSReadLine moves the input region up
+            # without clearing leftover continuation rows below it.
+            "$([char]0x1B)[0J$transientText"
         } else {
             Invoke-Native -Executable ::STARSHIP:: -Arguments $arguments
         }
