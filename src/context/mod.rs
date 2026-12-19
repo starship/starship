@@ -334,6 +334,8 @@ impl<'a> Context<'a> {
     pub fn get_git_repo(&self) -> Result<&GitRepo, &gix::Error> {
         self.git_repo
             .get_or_init(|| -> Result<GitRepo, gix::Error> {
+                let installation_config = git_repo::installation_config(self);
+
                 // Load all the configuration as it affects aspects of the
                 // `git_status` and `git_metrics` modules.
                 let config = gix::open::permissions::Config {
@@ -349,10 +351,14 @@ impl<'a> Context<'a> {
                             ..Default::default()
                         },
                         |options, trust| {
-                            options.permissions(gix::open::Permissions {
+                            let options = options.permissions(gix::open::Permissions {
                                 config,
                                 ..gix::open::Permissions::default_for_level(trust)
-                            })
+                            });
+                            match &installation_config {
+                                Some(path) => options.git_installation_config_path(path.clone()),
+                                None => options,
+                            }
                         },
                     ) {
                         Ok(repo) => repo,
