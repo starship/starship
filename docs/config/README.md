@@ -3660,7 +3660,14 @@ This setting replaces the default list, so keep the Deno exclusions if you still
 
 ```toml
 [nodejs]
-detect_files = ['package.json', '.node-version', '.nvmrc', '!deno.json', '!deno.jsonc', '!deno.lock']
+detect_files = [
+  'package.json',
+  '.node-version',
+  '.nvmrc',
+  '!deno.json',
+  '!deno.jsonc',
+  '!deno.lock',
+]
 ```
 
 ## OCaml
