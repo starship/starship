@@ -2,6 +2,8 @@
 
 ## [1.28.1](https://github.com/starship/starship/compare/v1.28.0...v1.28.1) - 2026-12-19
 
+**Security**: This release contains fixes for GHSA-m9f3-8c77-j6v5 and GHSA-2jjw-h2m9-gg6v.
+
 ### Fixed
 
 - *(security)* isolate erlang/elixir probes and harden nimble parsing
