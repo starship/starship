@@ -24,6 +24,10 @@ pub struct JJChangeConfig<'a> {
     ///
     /// The actual length of the displayed value will be `max(prefix.len(), commit_hash_length)`
     pub commit_hash_length: u8,
+    /// Truncate the change description if it's longer than this length
+    pub description_truncation_length: u16,
+    /// Symbol used to signify description truncation was used
+    pub description_truncation_symbol: &'a str,
     /// Disable the module
     pub disabled: bool,
 }
@@ -37,6 +41,8 @@ impl Default for JJChangeConfig<'_> {
             change_offset_style: "bold",
             change_hash_length: 7,
             commit_hash_length: 7,
+            description_truncation_length: u16::MAX,
+            description_truncation_symbol: "…",
             disabled: false,
         }
     }

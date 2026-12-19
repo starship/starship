@@ -33,6 +33,9 @@ pub struct CurrentChange {
     /// [1]: https://docs.jj-vcs.dev/latest/glossary/#divergent-change
     pub change_offset: Option<u16>,
 
+    /// First line of the current change's description, if non-empty
+    pub description_first_line: Option<Box<str>>,
+
     /// Bookmarks to consider for the current change, if any
     pub bookmarks: Box<[Bookmark]>,
 
@@ -131,6 +134,7 @@ impl JJRepo {
                         join(
                             "\n",
                             concat("current.has_description = ", description.len() > 0),
+                            concat("current.description_first_line = ", json(description.first_line())),
                             concat("current.hidden = ", hidden),
                             concat("current.immutable = ", immutable),
                             concat("current.divergent = ", divergent),
@@ -178,6 +182,8 @@ impl JJRepo {
                 #[derive(Deserialize)]
                 struct RawCurrentChange<'o> {
                     has_description: bool,
+                    #[serde(default, borrow)]
+                    description_first_line: Cow<'o, str>,
                     hidden: bool,
                     immutable: bool,
                     divergent: bool,
@@ -220,6 +226,9 @@ impl JJRepo {
                         commit_shortest: current.commit_id_prefix_len,
 
                         change_offset: current.divergent.then_some(current.change_offset),
+
+                        description_first_line: (!current.description_first_line.is_empty())
+                            .then(|| Box::from(current.description_first_line)),
 
                         lines_added: current.lines_added,
                         lines_removed: current.lines_removed,
@@ -321,6 +330,7 @@ impl JJRepo {
 
     pub const CHANGE_DIVERGENT: &str = "/jj/change/divergent";
     pub const CHANGE_NOT_ASCII: &str = "/jj/change/not-ascii";
+    pub const CHANGE_WITH_DESCRIPTION: &str = "/jj/change/with-description";
 
     pub const METRIC_ADDED: &str = "/jj/metrics-added";
     pub const METRIC_DELETED: &str = "/jj/metrics-deleted";
@@ -389,6 +399,8 @@ pub fn mock_jj_cmd(s: &str) -> Option<crate::utils::CommandOutput> {
     const CURRENT_BOOKMARKS: usize = 13;
     #[allow(unused)]
     const PARENT_BOOKMARKS: usize = 15;
+    #[allow(unused)]
+    const DESCRIPTION_FIRST_LINE: usize = 16;
 
     /// Generate output for JJ while allowing easy replacement of lines to test various valid
     /// possibilities
@@ -417,6 +429,7 @@ pub fn mock_jj_cmd(s: &str) -> Option<crate::utils::CommandOutput> {
             // -- 15
             // r#"parents.bookmarks = ["par_local", "par_tracked*", "par_modified@upstream*", "par_untracked@origin"]"#,
             "",
+            "current.description_first_line = \"\"",
         ];
 
         for (index, replacement) in mods {
@@ -474,6 +487,13 @@ pub fn mock_jj_cmd(s: &str) -> Option<crate::utils::CommandOutput> {
             JJRepo::CHANGE_NOT_ASCII,
             || output([
                 (CHANGE, "current.change_id = \"Étxwmvtttmrkkoqkutlystlnozssmnk\""),
+            ]),
+        ),
+        (
+            JJRepo::CHANGE_WITH_DESCRIPTION,
+            || output([
+                (HAS_DESCRIPTION, "current.has_description = true"),
+                (DESCRIPTION_FIRST_LINE, r#"current.description_first_line = "feat: add \"jj\" description""#),
             ]),
         ),
         // Repos testing jj_metrics rendering
