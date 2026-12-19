@@ -7,3 +7,23 @@ git_release_draft = true
 git_release_type = "auto"
 pr_branch_prefix = "release-plz-main-"
 pr_name = "chore(main): release v{{ version }}"
+
+[changelog]
+header = "# Changelog\n"
+body = """
+## [{{ version }}]{% if release_link %}({{ release_link }}){% endif %} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in commits -%}
+* {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{% if commit.breaking %}**BREAKING:** {% endif %}{{ commit.message }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/starship/starship/commit/{{ commit.id }}))
+{% endfor %}{% endfor %}
+"""
+protect_breaking_commits = true
+commit_parsers = [
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Bug Fixes" },
+  { message = "^perf", group = "<!-- 2 -->Performance Improvements" },
+  { message = "^revert", group = "<!-- 3 -->Reverts" },
+  { message = ".*", group = "<!-- 4 -->Other", skip = true },
+]
