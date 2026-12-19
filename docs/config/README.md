@@ -1273,13 +1273,19 @@ a single character. For `fish_style_pwd_dir_length = 2`, it would be `/bu/th/ci/
 
 Let us consider the path `/path/to/home/git_repo/src/lib`
 
-| Variable         | Example               | Description                             |
-| ---------------- | --------------------- | --------------------------------------- |
-| before_root_path | `'/path/to/home/'`    | The path before git root directory path |
-| repo_root        | `'git_repo'`          | The git root directory name             |
-| path             | `'/src/lib'`          | The remaining path                      |
-| style            | `'black bold dimmed'` | Mirrors the value of option `style`     |
-| repo_root_style  | `'underline white'`   | Style for git root directory name       |
+| Variable           | Example               | Description                             |
+| ------------------ | --------------------- | --------------------------------------- |
+| before_root_path\* | `'/path/to/home/'`    | The path before git root directory path |
+| repo_root\*        | `'git_repo'`          | The git root directory name             |
+| path               | `'/src/lib'`          | The remaining path                      |
+| style              | `'black bold dimmed'` | Mirrors the value of option `style`     |
+| repo_root_style    | `'underline white'`   | Style for git root directory name       |
+
+\*: If the root of the git repo, as it appears in the path, is your home directory,
+`before_root_path` is empty and `repo_root` is the `home_symbol`. For example, `/Users/bob/dev`
+gives `''`, `'~'` and `'/dev'`. If the displayed path does not end with the path from the repo root
+(for example, your home directory is inside the repo, or a substitution changed that part),
+`before_root_path` and `repo_root` are empty and `path` is the full path.
 
 </details>
 
