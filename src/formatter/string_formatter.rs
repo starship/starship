@@ -1,5 +1,4 @@
 use pest::error::Error as PestError;
-use rayon::prelude::*;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -7,6 +6,7 @@ use std::fmt;
 
 use crate::config::{Style, parse_style_string};
 use crate::context::Context;
+use crate::parallel;
 use crate::segment::Segment;
 
 use super::model::*;
@@ -26,8 +26,8 @@ impl Default for VariableValue<'_> {
     }
 }
 
-type VariableMapType<'a> =
-    BTreeMap<String, Option<Result<VariableValue<'a>, StringFormatterError>>>;
+type VariableResult<'a> = Result<VariableValue<'a>, StringFormatterError>;
+type VariableMapType<'a> = BTreeMap<String, Option<VariableResult<'a>>>;
 type StyleVariableMapType<'a> =
     BTreeMap<String, Option<Result<Cow<'a, str>, StringFormatterError>>>;
 
@@ -54,6 +54,7 @@ impl From<String> for StringFormatterError {
     }
 }
 
+#[derive(Clone)]
 pub struct StringFormatter<'a> {
     format: Vec<FormatElement<'a>>,
     variables: VariableMapType<'a>,
@@ -116,14 +117,22 @@ impl<'a> StringFormatter<'a> {
     pub fn map<T, M>(mut self, mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
+        M: Fn(&str) -> Option<Result<T, StringFormatterError>>,
+    {
+        self.fill(|key| mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into()))));
+        self
+    }
+
+    /// Maps variable name to its value as `StringFormatter::map` does, but all
+    /// at once, each on a thread of its own: worth it for variables a module
+    /// looks up apart, each waiting on a command or a file of its own.
+    #[must_use]
+    pub fn par_map<T, M>(mut self, mapper: M) -> Self
+    where
+        T: Into<Cow<'a, str>>,
         M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into())));
-            });
+        self.par_fill(|key| mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into()))));
         self
     }
 
@@ -138,15 +147,11 @@ impl<'a> StringFormatter<'a> {
     pub fn map_no_escaping<T, M>(mut self, mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: Fn(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key)
-                    .map(|var| var.map(|var| VariableValue::NoEscapingPlain(var.into())));
-            });
+        self.fill(|key| {
+            mapper(key).map(|var| var.map(|var| VariableValue::NoEscapingPlain(var.into())))
+        });
         self
     }
 
@@ -159,7 +164,7 @@ impl<'a> StringFormatter<'a> {
     #[must_use]
     pub fn map_meta<M>(mut self, mapper: M) -> Self
     where
-        M: Fn(&str, &BTreeSet<String>) -> Option<&'a str> + Sync,
+        M: Fn(&str, &BTreeSet<String>) -> Option<&'a str>,
     {
         let variables = self.get_variables();
         let (variables, style_variables) = self
@@ -201,14 +206,21 @@ impl<'a> StringFormatter<'a> {
     #[must_use]
     pub fn map_variables_to_segments<M>(mut self, mapper: M) -> Self
     where
+        M: Fn(&str) -> Option<Result<Vec<Segment>, StringFormatterError>>,
+    {
+        self.fill(|key| mapper(key).map(|var| var.map(VariableValue::Styled)));
+        self
+    }
+
+    /// Maps variable name to an array of segments as
+    /// `StringFormatter::map_variables_to_segments` does, but all at once, as
+    /// `StringFormatter::par_map` does.
+    #[must_use]
+    pub fn par_map_variables_to_segments<M>(mut self, mapper: M) -> Self
+    where
         M: Fn(&str) -> Option<Result<Vec<Segment>, StringFormatterError>> + Sync,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key).map(|var| var.map(VariableValue::Styled));
-            });
+        self.par_fill(|key| mapper(key).map(|var| var.map(VariableValue::Styled)));
         self
     }
 
@@ -219,15 +231,37 @@ impl<'a> StringFormatter<'a> {
     pub fn map_style<T, M>(mut self, mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: Fn(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.style_variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
+        for (key, value) in &mut self.style_variables {
+            if value.is_none() {
                 *value = mapper(key).map(|var| var.map(Into::into));
-            });
+            }
+        }
         self
+    }
+
+    /// The variables no mapper has mapped yet, and where their values go.
+    fn unmapped(&mut self) -> impl Iterator<Item = (&String, &mut Option<VariableResult<'a>>)> {
+        self.variables
+            .iter_mut()
+            .filter(|(_, value)| value.is_none())
+    }
+
+    /// Maps the variables no mapper has mapped yet with `mapper`, in turn.
+    fn fill(&mut self, mapper: impl Fn(&str) -> Option<VariableResult<'a>>) {
+        for (key, value) in self.unmapped() {
+            *value = mapper(key);
+        }
+    }
+
+    /// Maps the variables no mapper has mapped yet with `mapper`, at once.
+    fn par_fill(&mut self, mapper: impl Fn(&str) -> Option<VariableResult<'a>> + Sync) {
+        let unmapped: Vec<_> = self.unmapped().collect();
+        let mapped = parallel::overlap(unmapped.len(), |position| mapper(unmapped[position].0));
+        for ((_, value), mapped) in unmapped.into_iter().zip(mapped) {
+            *value = mapped;
+        }
     }
 
     /// Parse the format string and consume self.
@@ -644,6 +678,66 @@ mod tests {
     }
 
     #[test]
+    fn test_map_in_turn() {
+        // A mapper that isn't `Sync` maps each variable in turn.
+        let mapped = std::cell::RefCell::new(Vec::new());
+        let formatter = StringFormatter::new("$b$a").unwrap().map(|var| {
+            mapped.borrow_mut().push(var.to_owned());
+            Some(Ok(var.to_uppercase()))
+        });
+        let result = formatter.parse(None, None).unwrap();
+        let mut result_iter = result.iter();
+        match_next!(result_iter, "B", None);
+        match_next!(result_iter, "A", None);
+        assert_eq!(["a", "b"], mapped.into_inner().as_slice());
+    }
+
+    #[test]
+    fn test_par_map() {
+        const FORMAT_STR: &str = "$a$b$c";
+
+        let formatter = StringFormatter::new(FORMAT_STR)
+            .unwrap()
+            .map(|var| match var {
+                "a" => Some(Ok("$a")),
+                _ => None,
+            })
+            .par_map(|var| match var {
+                "a" => Some(Ok("$A")),
+                "b" => Some(Ok("$b")),
+                "c" => Some(Ok("$c")),
+                _ => None,
+            });
+        let result = formatter.parse(None, None).unwrap();
+        let mut result_iter = result.iter();
+        match_next!(result_iter, "$a", None);
+        match_next!(result_iter, "$b", None);
+        match_next!(result_iter, "$c", None);
+    }
+
+    #[test]
+    fn test_par_map_variables_to_segments() {
+        const FORMAT_STR: &str = "[$a$b](red bold)";
+        let var_style = Some(Color::Red.bold());
+        let styled_style = Some(Color::Green.italic());
+
+        let formatter = StringFormatter::new(FORMAT_STR)
+            .unwrap()
+            .par_map_variables_to_segments(|variable| match variable {
+                "a" => Some(Ok(Segment::from_text(None, "styleless"))),
+                "b" => Some(Ok(Segment::from_text(
+                    styled_style.map(Into::into),
+                    "styled",
+                ))),
+                _ => None,
+            });
+        let result = formatter.parse(None, None).unwrap();
+        let mut result_iter = result.iter();
+        match_next!(result_iter, "styleless", var_style);
+        match_next!(result_iter, "styled", styled_style);
+    }
+
+    #[test]
     fn test_conditional() {
         const FORMAT_STR: &str = "($some) should render but ($none) shouldn't";
 
@@ -818,6 +912,23 @@ mod tests {
                 .parse(None, None)
         });
         assert!(segments.is_err());
+    }
+
+    #[test]
+    fn test_par_map_error() {
+        const FORMAT_STR: &str = "$never$some";
+        let never_error = StringFormatterError::Custom("NEVER".to_owned());
+
+        let segments = StringFormatter::new(FORMAT_STR).and_then(|formatter| {
+            formatter
+                .par_map(|var| match var {
+                    "some" => Some(Ok("some")),
+                    "never" => Some(Err(never_error.clone())),
+                    _ => None,
+                })
+                .parse(None, None)
+        });
+        assert_eq!(Err(never_error), segments);
     }
 
     #[test]

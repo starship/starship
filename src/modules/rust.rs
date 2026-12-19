@@ -11,7 +11,7 @@ use serde::Deserialize;
 use super::{Context, Module, ModuleConfig};
 use crate::configs::rust::RustConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
-use crate::utils::{create_command, read_file};
+use crate::utils::{self, create_command, read_file};
 
 /// Lazily shares toolchain selection and version detection within one module render.
 struct RustToolchainInfo {
@@ -404,8 +404,8 @@ fn rust_command(
         .args(args)
         .current_dir(&context.current_dir)
         .env("RUSTUP_TOOLCHAIN", toolchain)
-        .env("RUSTUP_AUTO_INSTALL", "0")
-        .spawn()?
+        .env("RUSTUP_AUTO_INSTALL", "0");
+    utils::spawn(&mut command)?
         .controlled_with_output()
         .time_limit(Duration::from_millis(context.root_config.command_timeout))
         .terminate_for_timeout()
