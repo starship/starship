@@ -7,7 +7,7 @@ on:
         description: 'Branch or tag to build docs from'
         required: false
         type: string
-        default: main
+        default: v1-main
     secrets:
       NETLIFY_SITE_ID:
         required: true
@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || 'main' }}
+          ref: ${{ inputs.ref || 'v1-main' }}
 
       - name: Setup | Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

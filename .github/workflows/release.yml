@@ -251,8 +251,8 @@ jobs:
   notarize_and_pkgbuild:
     runs-on: macos-latest
     continue-on-error: true
-    needs: [release_plz_release, github_build, merge_crowdin_pr]
-    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && needs.github_build.result == 'success' && (needs.merge_crowdin_pr.result == 'success' || needs.merge_crowdin_pr.result == 'skipped') }}
+    needs: [release_plz_release, github_build]
+    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && needs.github_build.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -276,8 +276,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Required to include the recently merged Crowdin PR on main
-          ref: ${{ github.ref_name }}
+          ref: ${{ needs.release_plz_release.outputs.tag_name }}
 
       - name: Notarize | Set up secrets
         env:
@@ -471,31 +470,15 @@ jobs:
           STARSHIP_VERSION: ${{ needs.release_plz_release.outputs.tag_name }}
           PUSH_TOKEN: ${{ secrets.CHOCO_TOKEN }}
 
-  merge_crowdin_pr:
-    name: Merge Crowdin PR
-    runs-on: ubuntu-latest
-    needs: release_plz_release
-    if: ${{ github.ref_name == 'main' && needs.release_plz_release.outputs.releases_created == 'true' }}
-    continue-on-error: true
-    steps:
-      - name: Setup | Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Merge | Merge Crowdin PR
-        run: gh pr merge l10n_main --squash --repo=starship/starship
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-
   publish_docs:
     name: Publish docs
-    needs: [release_plz_release, merge_crowdin_pr]
-    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && (needs.merge_crowdin_pr.result == 'success' || needs.merge_crowdin_pr.result == 'skipped') }}
+    needs: [release_plz_release, upload_artifacts]
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
     permissions:
       contents: read
     uses: $/.github/workflows/publish-docs.yml
     with:
-      ref: ${{ github.ref_name }}
+      ref: ${{ needs.release_plz_release.outputs.tag_name }}
     secrets:
       NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
