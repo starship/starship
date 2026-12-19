@@ -1431,7 +1431,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 | Tuỳ chọn            | Mặc định                                                    | Mô tả                                                                                                         |
 | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | Định dạng cho module elixir.                                                                  |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | Định dạng cho module elixir.                                                                  |
 | `version_format`    | `'v${raw}'`                                                 | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'💧 '`                                                     | Kí hiệu sử dụng trước phiên bản hiển thị của Elixir/Erlang.                                   |
 | `detect_extensions` | `[]`                                                        | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |

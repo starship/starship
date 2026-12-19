@@ -1451,7 +1451,7 @@ By default the module will be shown if any of the following conditions are met:
 
 | 選項                  | 預設                                                          | 說明                                                                                                            |
 | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | The format for the module elixir.                                                             |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | The format for the module elixir.                                                             |
 | `version_format`    | `'v${raw}'`                                                 | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `符號`                | `'💧 '`                                                     | 顯示在 Elixir/Erlang 版本之前的符號。                                                                                    |
 | `detect_extensions` | `[]`                                                        | 應觸發此模組的副檔名。                                                                                                   |

@@ -1404,7 +1404,7 @@ The `elixir` module shows the currently installed version of [Elixir](https://el
 
 | 选项                  | 默认值                                                         | 描述                                                                              |
 | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | The format for the module elixir.                               |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | The format for the module elixir.                               |
 | `version_format`    | `'v${raw}'`                                                 | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch`  |
 | `符号`                | `'💧 '`                                                     | The symbol used before displaying the version of Elixir/Erlang. |
 | `detect_extensions` | `[]`                                                        | 触发此组件的扩展名                                                                       |

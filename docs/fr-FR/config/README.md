@@ -1448,7 +1448,7 @@ Par défaut, le module sera affiché si l’une de ces conditions est remplie:
 
 | Option              | Défaut                                                      | Description                                                                                                        |
 | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | Format du module elixir.                                                                           |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | Format du module elixir.                                                                           |
 | `version_format`    | `'v${raw}'`                                                 | Le format de la version. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbole`           | `'💧 '`                                                     | Le symbole utilisé avant d'afficher la version d'Elixir/Erlang.                                    |
 | `detect_extensions` | `[]`                                                        | Les extensions qui déclenchent ce module.                                                          |

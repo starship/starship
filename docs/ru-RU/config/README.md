@@ -1395,7 +1395,7 @@ By default the module will be shown if any of the following conditions are met:
 
 | Параметр            | По умолчанию                                                | Описание                                                                                                      |
 | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | The format for the module elixir.                                                             |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | The format for the module elixir.                                                             |
 | `version_format`    | `'v${raw}'`                                                 | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'💧 '`                                                     | Символ, используемый перед отображением версии Elixir/Erlang.                                 |
 | `detect_extensions` | `[]`                                                        | Which extensions should trigger this module.                                                  |

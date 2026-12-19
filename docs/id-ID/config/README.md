@@ -1430,7 +1430,7 @@ Secara bawaan, modul akan aktif jika beberapa syarat berikut telah terpenuhi:
 
 | Opsi                | Bawaan                                                      | Deskripsi                                                                                                    |
 | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | Format dari modul elixir.                                                                    |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | Format dari modul elixir.                                                                    |
 | `version_format`    | `'v${raw}'`                                                 | Format dari versi. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'💧 '`                                                     | Simbol yang digunakan sebelum menampilkan versi Elixir/Erlang terkini.                       |
 | `detect_extensions` | `[]`                                                        | Ekstensi mana yang sebaiknya memicu modul ini.                                               |

@@ -1443,7 +1443,7 @@ Por defecto, el módulo se mostrará si se cumplen cualquiera de las siguientes 
 
 | Opción              | Predeterminado                                              | Descripción                                                                                                      |
 | ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | El formato para el módulo de elixir.                                                             |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | El formato para el módulo de elixir.                                                             |
 | `version_format`    | `'v${raw}'`                                                 | El formato de versión. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `simbol`            | `'💧 '`                                                     | El símbolo usado antes de mostrar la versión de Elixir/Erlang.                                   |
 | `detect_extensions` | `[]`                                                        | Qué extensiones deberían activar este módulo.                                                    |

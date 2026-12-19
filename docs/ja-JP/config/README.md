@@ -1445,7 +1445,7 @@ The `elixir` module shows the currently installed version of [Elixir](https://el
 
 | オプション               | デフォルト                                                       | 説明                                                                                      |
 | ------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | module elixirのフォーマットです。                                                                 |
+| `format`            | `'via [$symbol($version )]($style)'                     ` | module elixirのフォーマットです。                                                                 |
 | `version_format`    | `'v${raw}'`                                                 | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
 | `記号`                | `'💧 '`                                                     | Elixir/Erlangのバージョンを表示する前に使用される記号です。                                                    |
 | `detect_extensions` | `[]`                                                        | どの拡張子がこのモジュールをアクティブにするか                                                                 |
