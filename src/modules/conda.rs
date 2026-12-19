@@ -1,6 +1,9 @@
+use path_slash::{PathBufExt, PathExt};
+use std::path::{Path, PathBuf};
+
 use super::{Context, Module, ModuleConfig};
 
-use super::utils::directory::truncate_os_path;
+use super::utils::directory::truncate;
 use crate::configs::conda::CondaConfig;
 use crate::formatter::StringFormatter;
 
@@ -24,7 +27,10 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    let conda_env = truncate_os_path(&conda_env, config.truncation_length).unwrap_or(conda_env);
+    let truncated = truncate(&Path::new(&conda_env).to_slash_lossy(), config.truncation_length);
+    let conda_env = truncated
+        .map(|t| PathBuf::from_slash(t).to_string_lossy().into_owned())
+        .unwrap_or(conda_env);
 
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
@@ -170,5 +176,14 @@ mod tests {
         ));
 
         assert_eq!(expected_two, actual_two);
+
+        let actual_trailing = ModuleRenderer::new("conda")
+            .env(
+                "CONDA_DEFAULT_ENV",
+                r"C:\some\really\long\path\conda\my_env\",
+            )
+            .collect();
+
+        assert_eq!(expected, actual_trailing);
     }
 }
