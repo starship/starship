@@ -2034,14 +2034,15 @@ the current git repository.
 
 ### 選項
 
-| 選項                   | 預設                                                           | 說明                                                    |
-| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
-| `added_style`        | `'bold green'`                                               | The style for the added count.        |
-| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.      |
-| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items. |
-| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | 此模組的格式。                                               |
-| `disabled`           | `true`                                                       | Disables the `git_metrics` module.    |
-| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                          |
+| 選項                   | 預設                                                           | 說明                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | The style for the added count.                                                                                                                |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.                                                                                                              |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items.                                                                                                         |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | 此模組的格式。                                                                                                                                                       |
+| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                                            |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                                                                                                                                  |
+| `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### 變數
 
@@ -2062,6 +2063,7 @@ the current git repository.
 [git_metrics]
 added_style = 'bold blue'
 format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+mode = "all"
 ```
 
 ## Git 狀態

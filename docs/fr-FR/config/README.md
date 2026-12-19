@@ -2030,14 +2030,15 @@ the current git repository.
 
 ### Options
 
-| Option               | Défaut                                                       | Description                                                           |
-| -------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `added_style`        | `'bold green'`                                               | Le style pour le compte des ajouts.                   |
-| `deleted_style`      | `'bold red'`                                                 | Le style pour le compte des suppressions.             |
-| `only_nonzero_diffs` | `true`                                                       | Afficher le statut seulement pour les items modifiés. |
-| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Format du module.                                     |
-| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                    |
-| `ignore_submodules`  | `false`                                                      | Ignorer les changements des sous-modules                              |
+| Option               | Défaut                                                       | Description                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | Le style pour le compte des ajouts.                                                                                                           |
+| `deleted_style`      | `'bold red'`                                                 | Le style pour le compte des suppressions.                                                                                                     |
+| `only_nonzero_diffs` | `true`                                                       | Afficher le statut seulement pour les items modifiés.                                                                                         |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Format du module.                                                                                                                             |
+| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                                            |
+| `ignore_submodules`  | `false`                                                      | Ignorer les changements des sous-modules                                                                                                                      |
+| `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Variables
 
@@ -2058,6 +2059,7 @@ the current git repository.
 [git_metrics]
 added_style = 'bold blue'
 format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+mode = "all"
 ```
 
 ## Statut Git
