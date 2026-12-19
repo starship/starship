@@ -17,6 +17,7 @@ pub struct EnvVarConfig<'a> {
     pub format: &'a str,
     pub disabled: bool,
     pub description: &'a str,
+    pub unsafe_no_escape: bool,
 }
 
 impl Default for EnvVarConfig<'_> {
@@ -29,6 +30,7 @@ impl Default for EnvVarConfig<'_> {
             format: "with [$symbol$env_value]($style) ",
             disabled: false,
             description: "<env_var module>",
+            unsafe_no_escape: false,
         }
     }
 }

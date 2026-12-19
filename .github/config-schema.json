@@ -3403,6 +3403,10 @@
         "description": {
           "type": "string",
           "default": "<env_var module>"
+        },
+        "unsafe_no_escape": {
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false
