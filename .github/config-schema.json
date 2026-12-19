@@ -523,7 +523,7 @@
     "elixir": {
       "$ref": "#/$defs/ElixirConfig",
       "default": {
-        "format": "via [$symbol($version \\(OTP $otp_version\\) )]($style)",
+        "format": "via [$symbol($version )]($style)",
         "version_format": "v${raw}",
         "symbol": "💧 ",
         "style": "bold purple",
@@ -3270,7 +3270,7 @@
       "properties": {
         "format": {
           "type": "string",
-          "default": "via [$symbol($version \\(OTP $otp_version\\) )]($style)"
+          "default": "via [$symbol($version )]($style)"
         },
         "version_format": {
           "type": "string",

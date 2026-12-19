@@ -453,6 +453,17 @@ impl<'a> Context<'a> {
         cmd: T,
         args: &[U],
     ) -> Option<CommandOutput> {
+        self.exec_cmd_in_dir(cmd, args, &self.current_dir)
+    }
+
+    /// Execute a command in a specific working directory and return the output on stdout and stderr if successful
+    #[inline]
+    pub fn exec_cmd_in_dir<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug, P: AsRef<Path>>(
+        &self,
+        cmd: T,
+        args: &[U],
+        dir: P,
+    ) -> Option<CommandOutput> {
         log::trace!("Executing command {cmd:?} with args {args:?} from context");
         #[cfg(test)]
         {
@@ -469,11 +480,22 @@ impl<'a> Context<'a> {
         let mut cmd = create_command(cmd).ok()?;
         #[cfg(test)]
         cmd.envs(&self.env.env);
-        cmd.args(args).current_dir(&self.current_dir);
+        cmd.args(args).current_dir(dir);
         exec_timeout(
             &mut cmd,
             Duration::from_millis(self.root_config.command_timeout),
         )
+    }
+
+    /// Execute a command in a fresh, empty temporary directory so it cannot load untrusted files
+    /// from `current_dir`
+    pub fn exec_cmd_in_empty_dir<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
+        &self,
+        cmd: T,
+        args: &[U],
+    ) -> Option<CommandOutput> {
+        let dir = tempfile::tempdir().ok()?;
+        self.exec_cmd_in_dir(cmd, args, dir.path())
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
@@ -1473,5 +1495,36 @@ mod tests {
         let expected_path = Path::new(r"C:\");
 
         assert_eq!(&context.current_dir, expected_path);
+    }
+
+    #[test]
+    fn exec_cmd_in_empty_dir_does_not_use_current_dir() -> io::Result<()> {
+        let project_dir = tempfile::tempdir()?;
+        let context = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            project_dir.path().to_path_buf(),
+            project_dir.path().to_path_buf(),
+            Default::default(),
+        );
+
+        #[cfg(windows)]
+        let output = context
+            .exec_cmd_in_empty_dir("cmd", &["/C", "cd"])
+            .expect("cmd /C cd should succeed");
+        #[cfg(not(windows))]
+        let output = context
+            .exec_cmd_in_empty_dir("pwd", &[] as &[&str])
+            .expect("pwd should succeed");
+
+        let ran_dir = PathBuf::from(output.stdout.trim());
+        assert_ne!(
+            dunce::canonicalize(&ran_dir).unwrap_or_else(|_| ran_dir.clone()),
+            context.current_dir
+        );
+        assert!(!ran_dir.exists());
+
+        project_dir.close()
     }
 }
