@@ -99,4 +99,22 @@ setopt promptsubst
 
 PROMPT='$('::STARSHIP::' prompt --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT")'
 RPROMPT='$('::STARSHIP::' prompt --right --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT")'
-PROMPT2="$(::STARSHIP:: prompt --continuation)"
+
+# Keep the config path from initialization even if the first continuation follows a cd.
+if [[ ${parameters[STARSHIP_CONFIG]-} != *export* ]]; then
+    __starship_continuation_env=(-u STARSHIP_CONFIG)
+elif [[ -z $STARSHIP_CONFIG || $STARSHIP_CONFIG == /* ]]; then
+    __starship_continuation_env=("STARSHIP_CONFIG=$STARSHIP_CONFIG")
+else
+    __starship_continuation_env=("STARSHIP_CONFIG=$PWD/$STARSHIP_CONFIG")
+fi
+# Print nothing on failure so that the next line retries. The invisible %{%}
+# marks a successful empty prompt as cached.
+__starship_get_continuation() {
+    local output
+    output=$(env "${__starship_continuation_env[@]}" ::STARSHIP:: prompt --continuation) &&
+        print -rn -- "${output:-%{%\}}"
+}
+
+unset __starship_continuation
+PROMPT2='${__starship_continuation:=$(__starship_get_continuation)}'
