@@ -1,5 +1,6 @@
 pub mod env;
 pub mod escape;
+pub mod process;
 pub mod serde;
 pub mod statusline;
 
