@@ -1,6 +1,7 @@
 pub mod env;
 pub mod escape;
 pub mod path;
+pub mod process;
 pub mod serde;
 pub mod statusline;
 #[cfg(windows)]
@@ -766,12 +767,16 @@ pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOu
             return None;
         }
     };
-    match process
+    let mut guard = process::ChildProcessGuard::new(&process);
+    let result = process
         .controlled_with_output()
         .time_limit(time_limit)
         .terminate_for_timeout()
-        .wait()
-    {
+        .wait();
+    if matches!(result, Ok(Some(_))) {
+        guard.disarm();
+    }
+    match result {
         Ok(Some(output)) => {
             let stdout_string = match String::from_utf8(output.stdout) {
                 Ok(stdout) => stdout,
