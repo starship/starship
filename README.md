@@ -285,6 +285,22 @@ Add the following to the end of your PowerShell configuration (find it by runnin
 Invoke-Expression (&starship init powershell)
 ```
 
+On Windows, PowerShell may refuse to load your profile at all if its
+[execution policy](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies)
+does not allow scripts to run, for example with an error saying that running
+scripts is disabled on this system. Check the effective policy with
+`Get-ExecutionPolicy`. If it is `Restricted`, allow locally written scripts
+for your user account (this does not require administrator rights):
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+`RemoteSigned` still requires scripts downloaded from the internet to be
+signed by a trusted publisher. If your computer is managed by an
+organization, a Group Policy may override this setting; in that case, check
+with your administrator instead of trying to work around it.
+
 </details>
 
 <details>
