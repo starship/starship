@@ -88,4 +88,4 @@ This preset is a minimally modified version of [Gruvbox Rainbow](./gruvbox-rainb
 
 This preset is inspired by [Binaryify's OneDark-Pro](https://github.com/Binaryify/OneDark-Pro) color scheme for Visual Studio Code, [Tokyo Night](./tokyo-night.md) and [Pastel Powerline](./pastel-powerline.md).
 
-[![Screenshot of Gruvbox Rainbow preset](/presets/img/onedark-pro.png "Click to view OneDark-Pro preset")](./onedark-pro)
+[![Screenshot of OneDark-Pro preset](/presets/img/onedark-pro.png "Click to view OneDark-Pro preset")](./onedark-pro)
