@@ -2,6 +2,7 @@ pub mod env;
 pub mod escape;
 pub mod path;
 pub mod process;
+pub mod sandbox;
 pub mod serde;
 pub mod statusline;
 #[cfg(windows)]
@@ -246,6 +247,26 @@ pub fn create_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
         .stdin(Stdio::null());
 
     Ok(cmd)
+}
+
+/// Like [`create_command`], but also applies best-effort OS sandboxing (read-only filesystem
+/// except `/dev/null`, no network) to the spawned child process where supported.
+pub fn create_sandboxed_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
+    let binary_name = binary_name.as_ref();
+    log::trace!("Creating sandboxed Command for binary {binary_name:?}");
+
+    let full_path = match which(binary_name) {
+        Ok(full_path) => {
+            log::trace!("Using {full_path:?} as {binary_name:?}");
+            full_path
+        }
+        Err(error) => {
+            log::trace!("Unable to find {binary_name:?} in PATH, {error:?}");
+            return Err(Error::new(ErrorKind::NotFound, error));
+        }
+    };
+
+    Ok(sandbox::create_command(full_path))
 }
 
 #[derive(Debug, Clone)]
