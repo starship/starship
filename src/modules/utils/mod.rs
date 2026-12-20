@@ -8,6 +8,4 @@ pub mod directory_nix;
 
 pub mod format;
 
-pub mod path;
-
 pub mod truncate;

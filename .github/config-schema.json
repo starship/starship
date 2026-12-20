@@ -523,7 +523,7 @@
     "elixir": {
       "$ref": "#/$defs/ElixirConfig",
       "default": {
-        "format": "via [$symbol($version \\(OTP $otp_version\\) )]($style)",
+        "format": "via [$symbol($version )]($style)",
         "version_format": "v${raw}",
         "symbol": "💧 ",
         "style": "bold purple",
@@ -721,7 +721,8 @@
         "format": "([+$added]($added_style) )([-$deleted]($deleted_style) )",
         "disabled": true,
         "ignore_submodules": false,
-        "show_repo_size": false
+        "show_repo_size": false,
+        "mode": "all"
       }
     },
     "git_state": {
@@ -1710,6 +1711,21 @@
         "detect_folders": [
           ".metals"
         ]
+      }
+    },
+    "scaleway": {
+      "$ref": "#/$defs/ScalewayConfig",
+      "default": {
+        "format": "on [$symbol($profile )(\\($zone\\) )]($style)",
+        "symbol": "☁️  ",
+        "style": "purple",
+        "organization_aliases": {},
+        "project_aliases": {},
+        "region_aliases": {},
+        "zone_aliases": {},
+        "api_url_aliases": {},
+        "force_display": false,
+        "disabled": true
       }
     },
     "shell": {
@@ -3255,7 +3271,7 @@
       "properties": {
         "format": {
           "type": "string",
-          "default": "via [$symbol($version \\(OTP $otp_version\\) )]($style)"
+          "default": "via [$symbol($version )]($style)"
         },
         "version_format": {
           "type": "string",
@@ -3388,6 +3404,10 @@
         "description": {
           "type": "string",
           "default": "<env_var module>"
+        },
+        "unsafe_no_escape": {
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false
@@ -3829,9 +3849,20 @@
         "show_repo_size": {
           "type": "boolean",
           "default": false
+        },
+        "mode": {
+          "$ref": "#/$defs/GitMetricsMode",
+          "default": "all"
         }
       },
       "additionalProperties": false
+    },
+    "GitMetricsMode": {
+      "type": "string",
+      "enum": [
+        "unstaged",
+        "all"
+      ]
     },
     "GitStateConfig": {
       "type": "object",
@@ -6604,6 +6635,78 @@
           "default": [
             ".metals"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ScalewayConfig": {
+      "description": "The `scaleway` module shows the current Scaleway configuration: active\nprofile, organization, project, region, zone and API URL.\n\nThe module will display when a Scaleway configuration is set (any of\n`SCW_DEFAULT_ORGANIZATION_ID`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_REGION`,\n`SCW_DEFAULT_ZONE`, `SCW_PROFILE`, `SCW_API_URL`, or the equivalent keys in\na Scaleway config file) and credentials are available (`SCW_ACCESS_KEY` and\n`SCW_SECRET_KEY`, or `access_key`/`secret_key` in the config file), unless\n`force_display` is enabled. The config file is resolved following the\nscaleway SDK precedence: `$SCW_CONFIG_PATH`, `$XDG_CONFIG_HOME`, then\n`$HOME/.config`.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "The format for the module.",
+          "type": "string",
+          "default": "on [$symbol($profile )(\\($zone\\) )]($style)"
+        },
+        "symbol": {
+          "description": "The symbol used before displaying the Scaleway information.",
+          "type": "string",
+          "default": "☁️  "
+        },
+        "style": {
+          "description": "The style for the module.",
+          "type": "string",
+          "default": "purple"
+        },
+        "organization_aliases": {
+          "description": "Table of aliases for organization IDs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "project_aliases": {
+          "description": "Table of aliases for project IDs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "region_aliases": {
+          "description": "Table of aliases for regions.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "zone_aliases": {
+          "description": "Table of aliases for zones.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "api_url_aliases": {
+          "description": "Table of aliases for API URLs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "force_display": {
+          "description": "If true, displays info even if no credentials are detected.",
+          "type": "boolean",
+          "default": false
+        },
+        "disabled": {
+          "description": "Disables the `scaleway` module.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false

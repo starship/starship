@@ -15,6 +15,7 @@ pub struct GitMetricsConfig<'a> {
     pub disabled: bool,
     pub ignore_submodules: bool,
     pub show_repo_size: bool,
+    pub mode: GitMetricsMode,
 }
 
 impl Default for GitMetricsConfig<'_> {
@@ -27,6 +28,16 @@ impl Default for GitMetricsConfig<'_> {
             disabled: true,
             ignore_submodules: false,
             show_repo_size: false,
+            mode: GitMetricsMode::All,
         }
     }
+}
+
+#[derive(Debug, Default, Eq, PartialEq, Copy, Clone, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "config-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum GitMetricsMode {
+    Unstaged,
+    #[default]
+    All,
 }

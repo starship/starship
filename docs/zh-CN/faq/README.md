@@ -16,12 +16,12 @@
 
 ## 顶层配置 `format` 与 `<module>.disabled` 的功能是相同的吗？
 
-是的，他们都可以用来禁用提示符中的组件。 是的，他们都可以用来禁用提示符中的组件。 如果你只是想禁用组件，推荐使用 `<module>.disabled`，原因如下：
+是的，他们都可以用来禁用提示符中的组件。是的，他们都可以用来禁用提示符中的组件。 如果你只是想禁用组件，推荐使用 `<module>.disabled`，原因如下：
 
 - 在顶层配置 `format` 里忽略组件与禁用组件相比较，后者更加明确
 - 当 Starship 升级后，新组件将能够自动被加入提示符中
 
-## 文档中写 Starship 适用于任何 Shell。 文档中写 Starship 适用于任何 Shell。 为什么我常用的 Shell 不支持？
+## 文档中写 Starship 适用于任何 Shell。文档中写 Starship 适用于任何 Shell。 为什么我常用的 Shell 不支持？
 
 Starship 的构建方式决定了它应当能够增加对几乎所有 shell 的支持。 Starship 的构建方式决定了它应当能够增加对几乎所有 shell 的支持。 Starship 的二进制文件是无状态、不知道当前 shell 的，所以只要你的 shell 支持自定义提示符和 shell 扩展，就能使用 Starship。
 
@@ -58,7 +58,7 @@ curl -sS https://starship.rs/install.sh | sh -s -- --platform unknown-linux-musl
 
 ## 为什么我会遇到 `Executing command "..." timed out.` 警告？
 
-Starship 会执行数个不同的命令来获取应该显示的信息，例如某个程序的版本号、现在 Git 的工作树状态。 为保证 Starship 不会在执行某条命令时卡住，Starship 会终止执行时间过长的命令并且输出以上警告。这是正常现象。 This time limit is configurable using the [`command_timeout`key](../config/#prompt) so if you want you can increase the time limit. 您也可以按照下文的调试步骤查看并优化运行慢的命令。 Finally you can set the `STARSHIP_LOG` env var to
+Starship 会执行数个不同的命令来获取应该显示的信息，例如某个程序的版本号、现在 Git 的工作树状态。为保证 Starship 不会在执行某条命令时卡住，Starship 会终止执行时间过长的命令并且输出以上警告。这是正常现象。 This time limit is configurable using the [`command_timeout`key](../config/#prompt) so if you want you can increase the time limit. 您也可以按照下文的调试步骤查看并优化运行慢的命令。 Finally you can set the `STARSHIP_LOG` env var to
 `error` to hide these warnings.
 
 ## 我不理解某些符号，它们是什么意思？
@@ -93,10 +93,10 @@ starship bug-report
 
 ## 为什么我在提示符中看不到某个字符？
 
-最常见的原因是系统配置有问题。 最常见的原因是系统配置有问题。 有个别Linux发行版不自带对字体的支持。 请确保： 请确保：
+最常见的原因是系统配置有问题。最常见的原因是系统配置有问题。 有个别Linux发行版不自带对字体的支持。 请确保：请确保：
 
 - Your locale is set to a UTF-8 value, like `de_DE.UTF-8` or `ja_JP.UTF-8`. 您的字符集应设置为 UTF-8，例如 `de_DE.UTF-8` 或 `ja_JP.UTF-8`。 若 `LC_ALL` 不是 UTF-8， [你需要手动设置它](https://www.tecmint.com/set-system-locales-in-linux/)。
-- 安装了 emoji 字体。 安装了 emoji 字体。 大部分系统都会自带 emoji 字体，但有些系统（例如 Arch Linux）则没有。 字体一般可以用系统的包管理器安装，常见的字体有 [Noto emoji](https://www.google.com/get/noto/help/emoji/) 等。 You can usually install one through your system's
+- 安装了 emoji 字体。安装了 emoji 字体。 大部分系统都会自带 emoji 字体，但有些系统（例如 Arch Linux）则没有。 字体一般可以用系统的包管理器安装，常见的字体有 [Noto emoji](https://www.google.com/get/noto/help/emoji/) 等。 You can usually install one through your system's
   package manager--[noto emoji](https://www.google.com/get/noto/help/emoji/) is a popular choice.
 - 您正在使用 [Nerd Font](https://www.nerdfonts.com/)。
 
@@ -109,8 +109,7 @@ echo -e "\xee\x82\xa0"
 
 第一行应该显示出一个[蛇的 emoji](https://emojipedia.org/snake/)，第二行应该显示出 [powerline 的分支符号（e0a0）。](https://github.com/ryanoasis/powerline-extra-symbols#glyphs).
 
-若任一符号显示错误，则您的系统配置不正确。
-有些时候正确配置字体并不简单。 Discord 里的用户或许能提供帮助。 若任一符号显示错误，则您的系统配置不正确。 有些时候正确配置字体并不简单。 Discord 里的用户或许能提供帮助。 若两个字符显示正确，但您仍然不能在 Starship 中看到那个字符，请 [提交错误报告](https://github.com/starship/starship/issues/new/choose)！
+若任一符号显示错误，则您的系统配置不正确。有些时候正确配置字体并不简单。 Discord 里的用户或许能提供帮助。若任一符号显示错误，则您的系统配置不正确。 有些时候正确配置字体并不简单。 Discord 里的用户或许能提供帮助。 若两个字符显示正确，但您仍然不能在 Starship 中看到那个字符，请 [提交错误报告](https://github.com/starship/starship/issues/new/choose)！
 
 ## 如何卸载 Starship？
 
@@ -132,6 +131,6 @@ sh -c 'rm "$(command -v 'starship')"'
 
 Shell 安装脚本（`https://starship.rs/install`）只有在目标安装目录对当前用户不可写时，才会尝试使用 `sudo`。 默认安装目录是环境变量 `$BIN_DIR` 的值或 `/usr/loca/bin`（如果 `$BIN_DIR` 未设置）。 如果您将安装目录设置为当前用户可写的目录，则可以在不使用 `sudo` 的情况下安装 starship。 例如， `curl -sS https://starship.rs/install.sh | sh -s -- -b ~/.local/bin` 使用安装脚本的 `-b` 命令行选项将安装目录设置为 ~/.local/bin。 The default installation directory is the value of the `$BIN_DIR` environment variable or `/usr/local/bin` if `$BIN_DIR` is not set. If you instead set the installation directory to one that is writable by your user, you should be able to install starship without `sudo`. For example, `curl -sS https://starship.rs/install.sh | sh -s -- -b ~/.local/bin` uses the `-b` command line option of the install script to set the installation directory to `~/.local/bin`.
 
-对于非交互式安装 Starship，记得添加 `-y` 选项以跳过确认。 要获取所有选项，请查看安装脚本的源代码。 要获取所有选项，请查看安装脚本的源代码。
+对于非交互式安装 Starship，记得添加 `-y` 选项以跳过确认。 要获取所有选项，请查看安装脚本的源代码。要获取所有选项，请查看安装脚本的源代码。
 
 当使用包管理器时，请参阅您所用包管理器的文档，以了解如何在有或没有 `sudo` 的情况下进行安装。

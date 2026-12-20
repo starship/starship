@@ -346,6 +346,7 @@ $aws\
 $gcloud\
 $openstack\
 $azure\
+$scaleway\
 $direnv\
 $env_var\
 $mise\
@@ -378,12 +379,14 @@ format = '$all$directory$character'
 The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.
 The output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.
 
-The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.
+The module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice, as will the `AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` env var set by a credential server.
 If the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.
 
 When using [aws-vault](https://github.com/99designs/aws-vault) the profile
 is read from the `AWS_VAULT` env var and the credentials expiration date
 is read from the `AWS_CREDENTIAL_EXPIRATION` or `AWS_SESSION_EXPIRATION` env var.
+With `aws-vault exec --server` the profile is still read from `AWS_VAULT`,
+and the module is displayed while the credential server is in use.
 
 When using [awsu](https://github.com/kreuzwerker/awsu) the profile
 is read from the `AWSU_PROFILE` env var.
@@ -1204,7 +1207,7 @@ it would have been `nixpkgs/pkgs`.
 | `truncation_symbol`      | `''`                                                                                                                         | The symbol to prefix to truncated paths. eg: '…/'                                                          |
 | `before_repo_root_style` |                                                                                                                              | The style for the path segment above the root of the git repo. The default value is equivalent to `style`. |
 | `repo_root_style`        |                                                                                                                              | The style for the root of the git repo. The default value is equivalent to `style`.                        |
-| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` and `repo_root_style` is defined.                   |
+| `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                    |
 | `home_symbol`            | `'~'`                                                                                                                        | The symbol indicating home directory.                                                                      |
 | `use_os_path_sep`        | `true`                                                                                                                       | Use the OS specific path separator instead of always using `/` (e.g. `\` on Windows)                       |
 
@@ -1451,16 +1454,16 @@ By default the module will be shown if any of the following conditions are met:
 
 ### Options
 
-| Option              | Default                                                   | Description                                                               |
-| ------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | The format for the module elixir.                                         |
-| `version_format`    | `'v${raw}'`                                               | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'💧 '`                                                   | The symbol used before displaying the version of Elixir/Erlang.           |
-| `detect_extensions` | `[]`                                                      | Which extensions should trigger this module.                              |
-| `detect_files`      | `['mix.exs']`                                             | Which filenames should trigger this module.                               |
-| `detect_folders`    | `[]`                                                      | Which folders should trigger this module.                                 |
-| `style`             | `'bold purple'`                                           | The style for the module.                                                 |
-| `disabled`          | `false`                                                   | Disables the `elixir` module.                                             |
+| Option              | Default                              | Description                                                               |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'` | The format for the module elixir.                                         |
+| `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `symbol`            | `'💧 '`                              | The symbol used before displaying the version of Elixir/Erlang.           |
+| `detect_extensions` | `[]`                                 | Which extensions should trigger this module.                              |
+| `detect_files`      | `['mix.exs']`                        | Which filenames should trigger this module.                               |
+| `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                 |
+| `style`             | `'bold purple'`                      | The style for the module.                                                 |
+| `disabled`          | `false`                              | Disables the `elixir` module.                                             |
 
 ### Variables
 
@@ -1553,15 +1556,16 @@ The module will be shown only if any of the following conditions are met:
 
 ### Options
 
-| Option        | Default                               | Description                                                                  |
-| ------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
-| `symbol`      | `""`                                  | The symbol used before displaying the variable value.                        |
-| `variable`    |                                       | The environment variable to be displayed.                                    |
-| `default`     |                                       | The default value to be displayed when the selected variable is not defined. |
-| `format`      | `"with [$symbol$env_value]($style) "` | The format for the module.                                                   |
-| `description` | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`. |
-| `disabled`    | `false`                               | Disables the `env_var` module.                                               |
-| `style`       | `"black bold dimmed"`                 | The style for the module.                                                    |
+| Option             | Default                               | Description                                                                                 |
+| ------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `symbol`           | `""`                                  | The symbol used before displaying the variable value.                                       |
+| `variable`         |                                       | The environment variable to be displayed.                                                   |
+| `default`          |                                       | The default value to be displayed when the selected variable is not defined.                |
+| `format`           | `"with [$symbol$env_value]($style) "` | The format for the module.                                                                  |
+| `description`      | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`.                |
+| `disabled`         | `false`                               | Disables the `env_var` module.                                                              |
+| `style`            | `"black bold dimmed"`                 | The style for the module.                                                                   |
+| `unsafe_no_escape` | `false`                               | When set, the variable value is printed unescaped, so shell prompt codes in it take effect. |
 
 ### Variables
 
@@ -2037,15 +2041,16 @@ the current git repository.
 
 ### Options
 
-| Option               | Default                                                      | Description                                                      |
-| -------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `added_style`        | `'bold green'`                                               | The style for the added count.                                   |
-| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.                                 |
-| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items.                            |
-| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | The format for the module.                                       |
-| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                               |
-| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                                     |
-| `show_repo_size`     | `false`                                                      | Enable the `repo_size` variable with the on-disk size of `.git`. |
+| Option               | Default                                                      | Description                                                                                                                   |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | The style for the added count.                                                                                                |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.                                                                                              |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items.                                                                                         |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | The format for the module.                                                                                                    |
+| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                            |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                                                                                                  |
+| `show_repo_size`     | `false`                                                      | Enable the `repo_size` variable with the on-disk size of `.git`.                                                               |
+| `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Variables
 
@@ -2073,6 +2078,7 @@ filesystem API, logical file sizes are used.
 [git_metrics]
 added_style = 'bold blue'
 format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+mode = "all"
 ```
 
 ## Git Status
@@ -3946,7 +3952,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
   in the current directory
 - [**JSR**](https://jsr.io/) – The `jsr` package version is extracted from the `jsr.json`/`jsr.jsonc` or `deno.json`/`deno.jsonc` present in the current directory
 - [**Cargo**](https://doc.rust-lang.org/cargo/) – The `cargo` package version is extracted from the `Cargo.toml` present in the current directory
-- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory with the `nimble dump` command
+- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory
 - [**Poetry**](https://python-poetry.org/) – The `poetry` package version is extracted from the `pyproject.toml` present
   in the current directory
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory
@@ -4632,6 +4638,79 @@ By default the module will be shown if any of the following conditions are met:
 
 [scala]
 symbol = '🌟 '
+```
+
+## Scaleway
+
+The `scaleway` module shows the current Scaleway configuration: active profile,
+organization, project, [zone](https://www.scaleway.com/en/docs/console/account/reference-content/regions-and-zones/), region and API URL.
+It follows the [scaleway SDK](https://github.com/scaleway/scaleway-sdk-go) config file resolution
+(`$SCW_CONFIG_PATH` then `$XDG_CONFIG_HOME/scw/config.{yaml,yml}`, then `$HOME/.config/scw/config.{yaml,yml}`),
+merging the active profile's settings over the root ones.
+
+The module will display when a Scaleway configuration is set (any of the
+following) and credentials are available (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY` or
+`access_key`/`secret_key` in the config file), unless `force_display` is set to
+`true`:
+
+- `SCW_DEFAULT_ORGANIZATION_ID` environment variable
+- `SCW_DEFAULT_PROJECT_ID` environment variable
+- `SCW_DEFAULT_REGION` environment variable
+- `SCW_DEFAULT_ZONE` environment variable
+- `SCW_PROFILE` environment variable
+- `SCW_API_URL` environment variable
+- or a Scaleway config file containing any of these settings
+
+### Options
+
+| Option                 | Default                                         | Description                                                 |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------- |
+| `format`               | `"on [$symbol($profile )(\($zone\) )]($style)"` | The format for the module.                                  |
+| `symbol`               | `'☁️  '`                                        | The symbol used before displaying the Scaleway information. |
+| `style`                | `'purple'`                                      | The style for the module.                                   |
+| `organization_aliases` |                                                 | Table of aliases for organization IDs.                      |
+| `project_aliases`      |                                                 | Table of aliases for project IDs.                           |
+| `region_aliases`       |                                                 | Table of aliases for regions.                               |
+| `zone_aliases`         |                                                 | Table of aliases for zones.                                 |
+| `api_url_aliases`      |                                                 | Table of aliases for API URLs.                              |
+| `force_display`        | `false`                                         | If `true` displays info even if no credentials are set.     |
+| `disabled`             | `true`                                          | Disables the `scaleway` module.                             |
+
+### Variables
+
+| Variable     | Example                    | Description                                  |
+| ------------ | -------------------------- | -------------------------------------------- |
+| profile      | `production`               | The active Scaleway profile                  |
+| organization | `11111111-1111-1111-...`   | The organization ID, or its alias if defined |
+| project      | `11111111-1111-1111-...`   | The project ID, or its alias if defined      |
+| zone         | `fr-par-1`                 | The default zone, or its alias if defined    |
+| region       | `fr-par`                   | The default region, or its alias if defined  |
+| api_url      | `https://api.scaleway.com` | The API URL, or its alias if defined         |
+| symbol       |                            | Mirrors the value of option `symbol`         |
+| style\*      |                            | Mirrors the value of option `style`          |
+
+*: This variable can only be used as a part of a style string
+
+### Example
+
+```toml
+# ~/.config/starship.toml
+
+[scaleway]
+format = 'on [$symbol($profile )($project )(\[$zone\] )]($style) '
+style = 'violet bold'
+symbol = '☁️ '
+
+[scaleway.project_aliases]
+'11111111-1111-1111-1111-111111111111' = 'my-project'
+
+[scaleway.region_aliases]
+'fr-par' = '🇫🇷'
+'nl-ams' = '🇳🇱'
+
+[scaleway.zone_aliases]
+'fr-par-1' = '🗼'
+'nl-ams-1' = '🌷'
 ```
 
 ## Shell
@@ -5447,8 +5526,12 @@ These modules will be shown if any of the following conditions are met:
 > [!WARNING]
 > If `unsafe_no_escape` is enabled or prior to starship v1.20 command output is printed unescaped to the prompt.
 >
-> Whatever output the command generates is printed unmodified in the prompt. This means if the output
-> contains shell-specific interpretable sequences, they could be interpreted on display.
+> By default (`unsafe_no_escape = false`), Starship escapes shell-interpretable characters in command output and shows
+> its terminal control characters as text, such as `^[` for an escape, keeping only line breaks, tabs, SGR styling
+> sequences (`\e[...m`) and `http(s)` hyperlinks (`\e]8;;https://...\e\\`) as they are.
+>
+> When `unsafe_no_escape` is enabled, whatever output the command generates is printed unmodified in the prompt. This means if the output
+> contains shell-specific interpretable sequences or terminal control sequences, they could be interpreted on display.
 > Depending on the shell, this can mean that e.g. strings enclosed by backticks are executed by the shell.
 > Such sequences are usually shell specific, e.g. you can write a command module that writes bash sequences,
 > e.g. `\h`, but this module will not work in a fish or zsh shell.
@@ -5466,7 +5549,7 @@ These modules will be shown if any of the following conditions are met:
 | `require_repo`      | `false`                         | If `true`, the module will only be shown in paths containing a (git) repository. This option alone is not sufficient display condition in absence of other options.                                                                                                                           |
 | `shell`             |                                 | [See below](#custom-command-shell)                                                                                                                                                                                                                                                            |
 | `description`       | `'<custom config>'`             | The description of the module that is shown when running `starship explain`.                                                                                                                                                                                                                  |
-| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell.                                                                                                                                                                                                 |
+| `unsafe_no_escape`  | `false`                         | When set, command output is not escaped of characters that could be interpreted by the shell, and keeps its terminal control characters.                                                                                                                                                      |
 | `detect_files`      | `[]`                            | The files that will be searched in the working directory for a match.                                                                                                                                                                                                                         |
 | `detect_folders`    | `[]`                            | The directories that will be searched in the working directory for a match.                                                                                                                                                                                                                   |
 | `detect_extensions` | `[]`                            | The extensions that will be searched in the working directory for a match.                                                                                                                                                                                                                    |

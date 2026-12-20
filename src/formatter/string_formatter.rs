@@ -6,7 +6,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::config::{Style, parse_style_string};
-use crate::context::{Context, Shell};
+use crate::context::Context;
 use crate::segment::Segment;
 
 use super::model::*;
@@ -110,6 +110,8 @@ impl<'a> StringFormatter<'a> {
     ///
     /// - `Some(Ok(_))`: The value of this variable will be displayed in the format string.
     ///
+    /// A value may hold text from outside the configuration, so it is shown without the
+    /// terminal control characters it may contain: see `Segment::untrusted`.
     #[must_use]
     pub fn map<T, M>(mut self, mapper: M) -> Self
     where
@@ -127,7 +129,8 @@ impl<'a> StringFormatter<'a> {
 
     /// Maps variable name into a value which is wrapped to prevent escaping later
     ///
-    /// This should be used for variables that should not be escaped before inclusion in the prompt
+    /// This should be used for variables that should not be escaped before inclusion in the prompt.
+    /// Such a value reaches the shell and the terminal exactly as it is, control characters included.
     ///
     /// See `StringFormatter::map` for description on the parameters.
     ///
@@ -291,16 +294,7 @@ impl<'a> StringFormatter<'a> {
                 .into_iter()
                 .map(|el| {
                     match el {
-                        FormatElement::Text(text) => Ok(Segment::from_text(
-                            style,
-                            shell_prompt_escape(
-                                text,
-                                match context {
-                                    None => Shell::Unknown,
-                                    Some(c) => c.shell,
-                                },
-                            ),
-                        )),
+                        FormatElement::Text(text) => Ok(Segment::from_text(style, text)),
                         FormatElement::TextGroup(textgroup) => {
                             parse_textgroup(textgroup, variables, style_variables, context)
                         }
@@ -319,18 +313,11 @@ impl<'a> StringFormatter<'a> {
                                             segment
                                         })
                                         .collect()),
-                                    VariableValue::Plain(text) => Ok(Segment::from_text(
-                                        style,
-                                        shell_prompt_escape(
-                                            text,
-                                            match context {
-                                                None => Shell::Unknown,
-                                                Some(c) => c.shell,
-                                            },
-                                        ),
-                                    )),
+                                    VariableValue::Plain(text) => {
+                                        Ok(Segment::untrusted(style, text))
+                                    }
                                     VariableValue::NoEscapingPlain(text) => {
-                                        Ok(Segment::from_text(style, text))
+                                        Ok(Segment::verbatim(style, text))
                                     }
                                     VariableValue::Meta(format) => {
                                         let formatter = StringFormatter {
@@ -435,28 +422,6 @@ fn clone_without_meta<'a>(variables: &VariableMapType<'a>) -> VariableMapType<'a
             (key.clone(), value)
         })
         .collect()
-}
-
-/// Escape interpretable characters for the shell prompt
-pub fn shell_prompt_escape<T>(text: T, shell: Shell) -> String
-where
-    T: Into<String>,
-{
-    // Handle other interpretable characters
-    match shell {
-        // Bash might interpret backslashes, backticks and $
-        // see #658 for more details
-        Shell::Bash => text
-            .into()
-            .replace('\\', r"\\")
-            .replace('$', r"\$")
-            .replace('`', r"\`"),
-        Shell::Zsh => {
-            // % is an escape in zsh, see PROMPT in `man zshmisc`
-            text.into().replace('%', "%%")
-        }
-        _ => text.into(),
-    }
 }
 
 #[cfg(test)]
@@ -856,44 +821,38 @@ mod tests {
     }
 
     #[test]
-    fn test_bash_escape() {
-        let test = "$(echo a)";
+    fn only_a_mapped_value_shows_its_terminal_controls() {
+        use crate::context::Shell;
+        use crate::painted::Painted;
+
+        // A hyperlink written in the format is the user's own.
+        let format = "\x1b\\]8;;https://example.com\x1b\\\\$var\x1b\\]8;;\x1b\\\\";
+        let value = "dir\x1b]52;c;SGk=\x07\x1b[31m$x\x1b[0m";
+
+        let segments = StringFormatter::new(format)
+            .unwrap()
+            .map(|variable| (variable == "var").then_some(Ok(value)))
+            .parse(None, None)
+            .unwrap();
+        let shown: String = segments.iter().map(Segment::value).collect();
         assert_eq!(
-            shell_prompt_escape(test.to_owned(), Shell::Bash),
-            r"\$(echo a)"
+            "\x1b]8;;https://example.com\x1b\\dir^[]52;c;SGk=^G\x1b[31m$x\x1b[0m\x1b]8;;\x1b\\",
+            shown
         );
         assert_eq!(
-            shell_prompt_escape(test.to_owned(), Shell::PowerShell),
-            test
+            "\x1b]8;;https://example.com\x1b\\\\\\\\dir^[]52;c;SGk=^G\x1b[31m\\\\$x\x1b[0m\x1b[0m\x1b]8;;\x1b\\\\\\\\",
+            Painted::new(&segments, None).escaped_for(Shell::Bash)
         );
 
-        let test = r"\$(echo a)";
+        // `custom.unsafe_no_escape` hands its output over as it is.
+        let segments = StringFormatter::new("$var")
+            .unwrap()
+            .map_no_escaping(|variable| (variable == "var").then_some(Ok(value)))
+            .parse(None, None)
+            .unwrap();
         assert_eq!(
-            shell_prompt_escape(test.to_owned(), Shell::Bash),
-            r"\\\$(echo a)"
-        );
-        assert_eq!(
-            shell_prompt_escape(test.to_owned(), Shell::PowerShell),
-            test
-        );
-
-        let test = r"`echo a`";
-        assert_eq!(
-            shell_prompt_escape(test.to_owned(), Shell::Bash),
-            r"\`echo a\`"
-        );
-        assert_eq!(
-            shell_prompt_escape(test.to_owned(), Shell::PowerShell),
-            test
-        );
-    }
-    #[test]
-    fn test_zsh_escape() {
-        let test = "10%";
-        assert_eq!(shell_prompt_escape(test.to_owned(), Shell::Zsh), "10%%");
-        assert_eq!(
-            shell_prompt_escape(test.to_owned(), Shell::PowerShell),
-            test
+            value,
+            Painted::new(&segments, None).escaped_for(Shell::Bash)
         );
     }
 }

@@ -1,5 +1,9 @@
 {
     $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+    baseBranchPatterns: [
+        '$default',
+        'v1-main',
+    ],
     extends: [
         'config:best-practices',
         'security:openssf-scorecard',
@@ -15,8 +19,12 @@
         '📦 dependencies',
     ],
     minimumReleaseAge: '4 days',
-    // TODO: re-enable when hosted renovate gets updated
-    // minimumReleaseAgePackageManagerSync: true,
+    minimumReleaseAgePackageManagerSync: true,
+    cargo: {
+        constraints: {
+          rust: "1.100.0", // Required for minimumReleaseAgePackageManagerSync?
+        },
+    },
     semanticCommits: 'enabled',
     semanticCommitType: 'build',
     rangeStrategy: 'bump',

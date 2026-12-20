@@ -1,6 +1,11 @@
 pub mod env;
+pub mod escape;
+pub mod path;
+pub mod process;
 pub mod serde;
 pub mod statusline;
+#[cfg(windows)]
+mod which;
 
 use process_control::{ChildExt, Control};
 use std::ffi::OsStr;
@@ -13,6 +18,12 @@ use std::time::{Duration, Instant};
 
 use crate::context::Context;
 use crate::context::Shell;
+
+pub use self::path::PathExt;
+#[cfg(windows)]
+pub use self::which::which;
+#[cfg(not(windows))]
+pub use which::which;
 
 /// Default timeout for command execution in milliseconds
 pub const DEFAULT_COMMAND_TIMEOUT_MS: u64 = 500;
@@ -217,7 +228,7 @@ pub fn create_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
     let binary_name = binary_name.as_ref();
     log::trace!("Creating Command for binary {binary_name:?}");
 
-    let full_path = match which::which(binary_name) {
+    let full_path = match which(binary_name) {
         Ok(full_path) => {
             log::trace!("Using {full_path:?} as {binary_name:?}");
             full_path
@@ -389,6 +400,10 @@ Default target: x86_64-apple-macosx\n",
             stdout: String::from("stdout ok!\n"),
             stderr: String::from("stderr ok!\n"),
         }),
+        "elixir --short-version" => Some(CommandOutput {
+            stdout: String::from("1.10\n"),
+            stderr: String::default(),
+        }),
         "elixir --version" => Some(CommandOutput {
             stdout: String::from(
                 "\
@@ -440,9 +455,9 @@ Elixir 1.10 (compiled with Erlang/OTP 22)\n",
             stdout: String::from("v3.1.1+gafe7058\n"),
             stderr: String::default(),
         }),
-        s if s.ends_with("java -Xinternalversion") => Some(CommandOutput {
+        s if s.ends_with("java -version") => Some(CommandOutput {
             stdout: String::from(
-                "OpenJDK 64-Bit Server VM (13.0.2+8) for bsd-amd64 JRE (13.0.2+8), built on Feb  6 2020 02:07:52 by \"brew\" with clang 4.2.1 Compatible Apple LLVM 11.0.0 (clang-1100.0.33.17)",
+                "openjdk version \"13.0.2\" 2020-01-14\nOpenJDK Runtime Environment (build 13.0.2+8)\nOpenJDK 64-Bit Server VM (build 13.0.2+8, mixed mode, sharing)",
             ),
             stderr: String::default(),
         }),
@@ -717,12 +732,12 @@ pub fn wrap_colorseq_for_shell(ansi: String, shell: Shell) -> String {
     let mut drawn = 0;
     // Each printable run after the controls before it, and the controls left.
     for (mut start, mut printable) in printables.chain([(ansi.len(), "")]) {
-        // Bash escaping doubled a terminator's backslash; both belong to it.
+        // Bash escaping wrote a terminator's backslash as four; all belong to it.
         if shell == Shell::Bash
             && ansi[drawn..start].ends_with("\x1b\\")
-            && let Some(rest) = printable.strip_prefix('\\')
+            && let Some(rest) = printable.strip_prefix(r"\\\")
         {
-            start += 1;
+            start += printable.len() - rest.len();
             printable = rest;
         }
         let controls = &ansi[drawn..start];
@@ -900,34 +915,6 @@ pub fn encode_to_hex(slice: &[u8]) -> String {
         dst.push(HEXTABLE[(v & 0x0f) as usize] as u8);
     }
     String::from_utf8(dst).unwrap()
-}
-
-pub trait PathExt {
-    /// Get device / volume info
-    fn device_id(&self) -> Option<u64>;
-}
-
-#[cfg(windows)]
-impl PathExt for Path {
-    fn device_id(&self) -> Option<u64> {
-        // Maybe it should use unimplemented!
-        Some(42u64)
-    }
-}
-
-#[cfg(not(windows))]
-impl PathExt for Path {
-    #[cfg(target_os = "linux")]
-    fn device_id(&self) -> Option<u64> {
-        use std::os::linux::fs::MetadataExt;
-        Some(self.metadata().ok()?.st_dev())
-    }
-
-    #[cfg(all(unix, not(target_os = "linux")))]
-    fn device_id(&self) -> Option<u64> {
-        use std::os::unix::fs::MetadataExt;
-        Some(self.metadata().ok()?.dev())
-    }
 }
 
 #[cfg(test)]
@@ -1114,11 +1101,11 @@ mod tests {
                 "\\[\x1b]8;;https://x\x1b\\\\]aaa\\[\x1b]8;;\x07\\]|",
             ),
             ("\x1b[J", "%{\x1b[J%}", "\\[\x1b[J\\]"),
-            // Bash escaped the backslash of a terminator, and both belong to it.
+            // Bash escaped the backslash of a terminator, and all belong to it.
             (
-                "\x1b]8;;x\x1b\\\\a",
-                "%{\x1b]8;;x\x1b\\%}\\a",
-                "\\[\x1b]8;;x\x1b\\\\\\]a",
+                "\x1b]8;;x\x1b\\\\\\\\a",
+                "%{\x1b]8;;x\x1b\\%}\\\\\\a",
+                "\\[\x1b]8;;x\x1b\\\\\\\\\\]a",
             ),
             ("a\x07b", "a%{\x07%}b", "a\\[\x07\\]b"),
             ("one\ntwo", "one\ntwo", "one\ntwo"),
@@ -1130,6 +1117,40 @@ mod tests {
             assert_eq!(bash, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Bash));
             assert_eq!(ansi, wrap_colorseq_for_shell(ansi.to_owned(), Shell::Fish));
         }
+    }
+
+    #[test]
+    fn bash_draws_a_prompt_as_the_terminal_is_given_it() {
+        use crate::config::parse_style_string;
+        use crate::painted::Painted;
+        use crate::segment::Segment;
+
+        let mut segments =
+            Segment::from_text(None, "\x1b]8;;https://x\x1b\\a\\b$c`d\x1b]8;;\x1b\\ ");
+        segments.extend(Segment::untrusted(
+            parse_style_string("red", None),
+            "\x1b]8;;https://x\x1b\\v\\1$x\x1b]8;;\x07\x1b[1m%",
+        ));
+        segments.extend(Segment::from_text(None, r"\a$b"));
+        let painted = Painted::new(&segments, None);
+        let prompt = wrap_colorseq_for_shell(painted.escaped_for(Shell::Bash), Shell::Bash);
+
+        // An interactive bash marks where each control begins and ends.
+        // Expanding a prompt with `@P` needs bash 4.4.
+        let script = r#"[ -n "$BASH_VERSION" ] && printf '%s' "${1@P}""#;
+        let arguments = ["--norc", "--noprofile", "-i", "-c", script, "bash", &prompt];
+        let Some(output) = exec_cmd("bash", &arguments, Duration::from_secs(10)) else {
+            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
+            return;
+        };
+        let drawn = painted.to_string();
+        assert_eq!(drawn, output.stdout.replace(['\x01', '\x02'], ""));
+        let unmarked: String = output
+            .stdout
+            .split('\x01')
+            .map(|part| part.split_once('\x02').map_or(part, |(_, after)| after))
+            .collect();
+        assert_eq!(anstream::adapter::strip_str(&drawn).to_string(), unmarked);
     }
 
     #[test]
