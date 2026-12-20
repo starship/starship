@@ -2049,7 +2049,7 @@ the current git repository.
 | `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | The format for the module.                                                                                                    |
 | `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                            |
 | `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                                                                                                  |
-| `show_repo_size`     | `false`                                                      | Enable the `repo_size` variable with the on-disk size of `.git`.                                                               |
+| `show_repo_size`     | `false`                                                      | Enable the `repo_size` variable with the on-disk size of `.git`.                                                              |
 | `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Variables
