@@ -243,10 +243,13 @@ pub fn create_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
 }
 
 /// Like [`create_command`], but also requests the experimental OS sandbox.
-/// macOS denies file writes (except `/dev/null`) and network access. Windows
-/// restricts writes through a process token; access still depends on object ACLs.
-/// Windows batch shims support ordinary arguments, rejecting shell metacharacters
-/// and variable expansion in arguments that require special cmd.exe handling.
+/// macOS (Seatbelt) denies file writes (except `/dev/null`) and network access.
+/// Linux (Landlock) denies file writes (except `/dev/null`), TCP access
+/// (ABI v4+), and UDP access (ABI v10+) where supported by the kernel; ICMP,
+/// raw sockets, and UNIX domain sockets remain allowed. Windows restricts writes
+/// through a process token; access still depends on object ACLs. Windows batch
+/// shims support ordinary arguments, rejecting shell metacharacters and
+/// variable expansion in arguments that require special cmd.exe handling.
 pub fn create_sandboxed_command<T: AsRef<OsStr>>(binary_name: T) -> Result<sandbox::PromptCommand> {
     let binary_name = binary_name.as_ref();
     log::trace!("Creating sandboxed Command for binary {binary_name:?}");

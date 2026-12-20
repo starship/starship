@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
@@ -20,6 +22,8 @@ pub struct PromptCommand(Backend);
 #[derive(Debug)]
 enum Backend {
     Standard(Command),
+    #[cfg(target_os = "linux")]
+    LinuxSandboxed(Command),
     #[cfg(windows)]
     WindowsSandboxed(Command),
 }
@@ -32,6 +36,8 @@ impl PromptCommand {
     fn command_mut(&mut self) -> &mut Command {
         match &mut self.0 {
             Backend::Standard(command) => command,
+            #[cfg(target_os = "linux")]
+            Backend::LinuxSandboxed(command) => command,
             #[cfg(windows)]
             Backend::WindowsSandboxed(command) => command,
         }
@@ -70,6 +76,8 @@ impl PromptCommand {
     pub fn output_timeout(&mut self, timeout: Duration) -> io::Result<Option<Output>> {
         match &mut self.0 {
             Backend::Standard(command) => process::output_timeout(command, timeout),
+            #[cfg(target_os = "linux")]
+            Backend::LinuxSandboxed(command) => linux::output(command, timeout),
             #[cfg(windows)]
             Backend::WindowsSandboxed(command) => windows::output(command, timeout),
         }
@@ -84,6 +92,10 @@ impl PromptCommand {
 
 /// Prepare a command with standard stdio and the platform's sandbox policy.
 pub fn create_command(full_path: PathBuf) -> PromptCommand {
+    #[cfg(target_os = "linux")]
+    {
+        PromptCommand(Backend::LinuxSandboxed(process::command(full_path)))
+    }
     #[cfg(target_os = "macos")]
     {
         PromptCommand::new(macos::create_command(full_path))
@@ -94,7 +106,7 @@ pub fn create_command(full_path: PathBuf) -> PromptCommand {
         let cmd = Command::new(full_path);
         PromptCommand(Backend::WindowsSandboxed(cmd))
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         PromptCommand::new(process::command(full_path))
     }
