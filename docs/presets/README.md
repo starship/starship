@@ -83,3 +83,9 @@ This is a pseudo minimalist preset inspired by the [geometry](https://github.com
 This preset is a minimally modified version of [Gruvbox Rainbow](./gruvbox-rainbow.md) using the [Catppuccin](https://github.com/catppuccin/catppuccin) theme palette.
 
 [![Screenshot of Catppuccin Powerline preset](/presets/img/catppuccin-powerline.png "Click to view Catppuccin Powerline preset")](./catppuccin-powerline)
+
+## [OneDark-Pro](./onedark-pro.md)
+
+This preset is inspired by [Binaryify's OneDark-Pro](https://github.com/Binaryify/OneDark-Pro) color scheme for Visual Studio Code, [Tokyo Night](./tokyo-night.md) and [Pastel Powerline](./pastel-powerline.md).
+
+[![Screenshot of Gruvbox Rainbow preset](/presets/img/onedark-pro.png "Click to view OneDark-Pro preset")](./onedark-pro)
