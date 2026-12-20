@@ -2,7 +2,8 @@ use crate::config::{ModuleConfig, StarshipConfig};
 use crate::configs::StarshipRootConfig;
 use crate::module::Module;
 use crate::utils::{
-    CommandOutput, PathExt, create_command, create_sandboxed_command, exec_timeout, read_file,
+    CommandOutput, PathExt, create_command, create_sandboxed_command, read_file,
+    sandbox::PromptCommand,
 };
 
 use crate::modules;
@@ -461,11 +462,11 @@ impl<'a> Context<'a> {
     pub fn create_command<T: AsRef<OsStr>>(
         &self,
         binary_name: T,
-    ) -> std::io::Result<std::process::Command> {
+    ) -> std::io::Result<PromptCommand> {
         if self.is_experiment_enabled("sandbox") {
             create_sandboxed_command(binary_name)
         } else {
-            create_command(binary_name)
+            create_command(binary_name).map(PromptCommand::new)
         }
     }
 
@@ -504,10 +505,7 @@ impl<'a> Context<'a> {
         #[cfg(test)]
         cmd.envs(&self.env.env);
         cmd.args(args).current_dir(dir);
-        exec_timeout(
-            &mut cmd,
-            Duration::from_millis(self.root_config.command_timeout),
-        )
+        cmd.exec_timeout(Duration::from_millis(self.root_config.command_timeout))
     }
 
     /// Execute a command in a fresh, empty temporary directory so it cannot load untrusted files

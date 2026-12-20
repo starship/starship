@@ -5,7 +5,6 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use guess_host_triple::guess_host_triple;
-use process_control::{ChildExt, Control};
 use serde::Deserialize;
 
 use super::{Context, Module, ModuleConfig};
@@ -404,13 +403,9 @@ fn rust_command(
         .args(args)
         .current_dir(&context.current_dir)
         .env("RUSTUP_TOOLCHAIN", toolchain)
-        .env("RUSTUP_AUTO_INSTALL", "0")
-        .spawn()?
-        .controlled_with_output()
-        .time_limit(Duration::from_millis(context.root_config.command_timeout))
-        .terminate_for_timeout()
-        .wait()?
-        .map(process_control::Output::into_std_lossy)
+        .env("RUSTUP_AUTO_INSTALL", "0");
+    command
+        .output_timeout(Duration::from_millis(context.root_config.command_timeout))?
         .ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::TimedOut,

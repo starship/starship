@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gix::{Repository, ThreadSafeRepository, state as git_state};
 
-use crate::utils::{CommandOutput, exec_timeout};
+use crate::utils::CommandOutput;
 use gix::sec::Trust as TrustLevel;
 
 use super::Context;
@@ -135,9 +135,6 @@ impl GitRepo {
         command.args(git_args);
         log::trace!("Executing git command: {command:?}");
 
-        exec_timeout(
-            &mut command,
-            Duration::from_millis(context.root_config.command_timeout),
-        )
+        command.exec_timeout(Duration::from_millis(context.root_config.command_timeout))
     }
 }

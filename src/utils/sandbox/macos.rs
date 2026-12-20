@@ -83,34 +83,16 @@ pub fn create_command(full_path: PathBuf) -> Command {
 fn build_command_with_backend(backend: &Backend, full_path: PathBuf) -> Command {
     match backend {
         Backend::DirectSyscall(bytecode) => {
-            #[allow(clippy::disallowed_methods)]
-            let mut cmd = Command::new(full_path);
-            cmd.stderr(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stdin(Stdio::null());
+            let mut cmd = crate::utils::process::command(full_path);
             attach_direct_syscall(&mut cmd, bytecode);
             cmd
         }
         Backend::SandboxExec => {
-            #[allow(clippy::disallowed_methods)]
-            let mut cmd = Command::new(SANDBOX_EXEC_PATH);
-            cmd.arg("-p")
-                .arg(SEATBELT_POLICY)
-                .arg("--")
-                .arg(full_path)
-                .stderr(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stdin(Stdio::null());
+            let mut cmd = crate::utils::process::command(SANDBOX_EXEC_PATH);
+            cmd.arg("-p").arg(SEATBELT_POLICY).arg("--").arg(full_path);
             cmd
         }
-        Backend::Disabled => {
-            #[allow(clippy::disallowed_methods)]
-            let mut cmd = Command::new(full_path);
-            cmd.stderr(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stdin(Stdio::null());
-            cmd
-        }
+        Backend::Disabled => crate::utils::process::command(full_path),
     }
 }
 

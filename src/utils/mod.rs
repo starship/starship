@@ -8,13 +8,12 @@ pub mod statusline;
 #[cfg(windows)]
 mod which;
 
-use process_control::{ChildExt, Control};
 use std::ffi::OsStr;
 use std::fmt::Debug;
 use std::fs;
 use std::io::{Error, ErrorKind, Read, Result, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
 use crate::context::Context;
@@ -240,18 +239,15 @@ pub fn create_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
         }
     };
 
-    #[allow(clippy::disallowed_methods)]
-    let mut cmd = Command::new(full_path);
-    cmd.stderr(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stdin(Stdio::null());
-
-    Ok(cmd)
+    Ok(process::command(full_path))
 }
 
-/// Like [`create_command`], but also applies best-effort OS sandboxing (read-only filesystem
-/// except `/dev/null`, no network) to the spawned child process where supported.
-pub fn create_sandboxed_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
+/// Like [`create_command`], but also requests the experimental OS sandbox.
+/// macOS denies file writes (except `/dev/null`) and network access. Windows
+/// restricts writes through a process token; access still depends on object ACLs.
+/// Windows batch shims support ordinary arguments, rejecting shell metacharacters
+/// and variable expansion in arguments that require special cmd.exe handling.
+pub fn create_sandboxed_command<T: AsRef<OsStr>>(binary_name: T) -> Result<sandbox::PromptCommand> {
     let binary_name = binary_name.as_ref();
     log::trace!("Creating sandboxed Command for binary {binary_name:?}");
 
@@ -785,19 +781,16 @@ fn internal_exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
 
 pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOutput> {
     let start = Instant::now();
-    let process = match cmd.spawn() {
-        Ok(process) => process,
-        Err(error) => {
-            log::info!("Unable to run {:?}, {:?}", cmd.get_program(), error);
-            return None;
-        }
-    };
-    match process
-        .controlled_with_output()
-        .time_limit(time_limit)
-        .terminate_for_timeout()
-        .wait()
-    {
+    let result = process::output_timeout(cmd, time_limit);
+    decode_command_output(cmd.get_program(), start, result)
+}
+
+fn decode_command_output(
+    program: &OsStr,
+    start: Instant,
+    result: Result<Option<Output>>,
+) -> Option<CommandOutput> {
+    match result {
         Ok(Some(output)) => {
             let stdout_string = match String::from_utf8(output.stdout) {
                 Ok(stdout) => stdout,
@@ -832,18 +825,14 @@ pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOu
             })
         }
         Ok(None) => {
-            log::warn!("Executing command {:?} timed out.", cmd.get_program());
+            log::warn!("Executing command {program:?} timed out.");
             log::warn!(
                 "You can set command_timeout in your config to a higher value to allow longer-running commands to keep executing."
             );
             None
         }
         Err(error) => {
-            log::info!(
-                "Executing command {:?} failed by: {:?}",
-                cmd.get_program(),
-                error
-            );
+            log::info!("Executing command {program:?} failed by: {error:?}");
             None
         }
     }
