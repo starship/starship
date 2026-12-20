@@ -1210,6 +1210,7 @@ it would have been `nixpkgs/pkgs`.
 | `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                    |
 | `home_symbol`            | `'~'`                                                                                                                        | The symbol indicating home directory.                                                                      |
 | `use_os_path_sep`        | `true`                                                                                                                       | Use the OS specific path separator instead of always using `/` (e.g. `\` on Windows)                       |
+| `keep_drive_letter`      | `false`                                                                                                                      | Keep the drive letter when a Windows path is truncated, e.g. `D:\…\App\src`.                               |
 
 <details>
 <summary>This module has a few advanced configuration options that control how the directory is displayed.</summary>
