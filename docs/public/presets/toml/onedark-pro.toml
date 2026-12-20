@@ -36,12 +36,9 @@ $erlang\
 $gleam\
 $haxe\
 $lua\
-$mojo\
 $ocaml\
-$odin\
 $perl\
 $purescript\
-$rlang\
 $ruby\
 $swift\
 $typst\
@@ -363,14 +360,14 @@ format = '[[ $symbol( $context) ](fg:syntax_bg bg:color_cyan)]($style)'
 symbol = " "
 
 [cmd_duration]
-min_time = 2000                                                      # Only show for commands slower than this (ms)
+min_time = 2000 # Only show for commands slower than this (ms)
 style = "bg:mono5"
 format = '[[  $duration ](fg:color_bright_yellow bg:mono5)]($style)'
 
 # Module that displays the time.
 [time]
 disabled = false
-use_12hr = false                                        # Enable for 12h format
+use_12hr = false # Enable for 12h format
 style = "bg:mono5"
 format = '[[ 󰥔 $time ](fg:syntax_fg bg:mono5)]($style)'
 
