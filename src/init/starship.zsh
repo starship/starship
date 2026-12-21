@@ -78,7 +78,16 @@ starship_zle-line-finish() {
 ## Check for an existing line-finish widget.
 if [[ -v widgets[zle-line-finish] ]]; then
     # zle-line-finish is a special widget so it'll be "user:fnName" or nothing.
-    __starship_preserved_zle_line_finish=${widgets[zle-line-finish]#user:}
+    __starship_zle_line_finish_widget=${widgets[zle-line-finish]#user:}
+    # Ignore our own widget when the init script is sourced again.
+    case ${__starship_zle_line_finish_widget} in
+        starship_zle-line-finish|starship_zle-line-finish-wrapped)
+            ;;
+        *)
+            __starship_preserved_zle_line_finish=${__starship_zle_line_finish_widget}
+            ;;
+    esac
+    unset __starship_zle_line_finish_widget
 fi
 
 if [[ -z ${__starship_preserved_zle_line_finish:-} ]]; then
