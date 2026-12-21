@@ -506,7 +506,6 @@
         "version_format": "v${raw}",
         "symbol": ".NET ",
         "style": "blue bold",
-        "heuristic": true,
         "disabled": false,
         "detect_extensions": [
           "csproj",
@@ -3486,10 +3485,6 @@
         "style": {
           "type": "string",
           "default": "blue bold"
-        },
-        "heuristic": {
-          "type": "boolean",
-          "default": true
         },
         "disabled": {
           "type": "boolean",

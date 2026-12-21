@@ -18,10 +18,11 @@ the following files are present in the current directory:
 
 You'll also need the .NET Core SDK installed in order to use it correctly.
 
-Internally, this module uses its own mechanism for version detection. Typically it is twice as fast
-as running `dotnet --version`, but it may show an incorrect version if your .NET project has an
-unusual directory layout. If accuracy is more important than speed, you can disable the mechanism by
-setting `heuristic = false` in the module options.
+Internally, this module uses its own mechanism for version detection, reading `global.json` and
+resolving it against installed SDKs reported by `dotnet --list-sdks`.
+
+> [!WARNING]
+> The `heuristic` option is deprecated and disabled; the built-in heuristic is always used.
 
 The module will also show the Target Framework Moniker
 (<https://docs.microsoft.com/en-us/dotnet/standard/frameworks#supported-target-frameworks>)
@@ -34,7 +35,6 @@ when there is a `.csproj` file in the current directory.
 | `format`            | `'via [$symbol($version )(🎯 $tfm )]($style)'`                                                          | The format for the module.                                                |
 | `version_format`    | `'v${raw}'`                                                                                             | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`            | `'.NET '`                                                                                               | The symbol used before displaying the version of dotnet.                  |
-| `heuristic`         | `true`                                                                                                  | Use faster version detection to keep starship snappy.                     |
 | `detect_extensions` | `['csproj', 'fsproj', 'xproj']`                                                                         | Which extensions should trigger this module.                              |
 | `detect_files`      | `['global.json', 'project.json', 'Directory.Build.props', 'Directory.Build.targets', 'Packages.props']` | Which filenames should trigger this module.                               |
 | `detect_folders`    | `[]`                                                                                                    | Which folders should trigger this module.                                 |
@@ -60,5 +60,4 @@ when there is a `.csproj` file in the current directory.
 [dotnet]
 symbol = '🥅 '
 style = 'green'
-heuristic = false
 ```
