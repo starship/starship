@@ -3086,7 +3086,8 @@ context_alias = "gke-$cluster"
 
 The `lean` module shows the currently installed version of [Lean](https://lean-lang.org).
 When [elan](https://github.com/leanprover/elan) manages your toolchain, this reflects the
-version pinned by the `lean-toolchain` file.
+version pinned by the `lean-toolchain` file. If that toolchain is not installed, `?` is shown
+instead of the version, and the toolchain is not downloaded.
 
 By default the module will be shown if the current directory is part of a Lean project, that is
 if the current directory or one of its parents contains a `lakefile.toml`, `lakefile.lean` or
