@@ -1,8 +1,16 @@
+use std::env::consts::EXE_SUFFIX;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
 use super::{Context, Module, ModuleConfig};
 
 use crate::configs::lean::LeanConfig;
 use crate::formatter::StringFormatter;
 use crate::formatter::VersionFormatter;
+
+/// Shown in place of the version if the selected toolchain is not installed
+const NOT_INSTALLED: &str = "?";
 
 /// Creates a module with the current Lean version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
@@ -40,8 +48,12 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             })
             .map(|variable| match variable {
                 "version" => {
+                    let lean = match find_lean(context) {
+                        Lean::Command(lean) => lean,
+                        Lean::NotInstalled => return Some(Ok(NOT_INSTALLED.to_string())),
+                    };
                     let lean_version =
-                        parse_lean_version(&context.exec_cmd("lean", &["--version"])?.stdout)?;
+                        parse_lean_version(&context.exec_cmd(lean, &["--version"])?.stdout)?;
                     VersionFormatter::format_module_version(
                         module.get_name(),
                         &lean_version,
@@ -65,6 +77,81 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     Some(module)
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Lean {
+    /// The command to query for its version
+    Command(PathBuf),
+    /// `elan` selects a toolchain that is not installed
+    NotInstalled,
+}
+
+/// The relevant parts of the output of `elan dump-state`
+#[derive(Deserialize)]
+struct ElanState {
+    toolchains: ElanToolchains,
+}
+
+#[derive(Deserialize)]
+struct ElanToolchains {
+    installed: Vec<ElanToolchain>,
+    resolved_active: Option<ElanResolvedToolchain>,
+}
+
+#[derive(Deserialize)]
+struct ElanToolchain {
+    resolved_name: String,
+    path: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct ElanResolvedToolchain {
+    /// For a channel like `stable`, the release it last resolved to
+    cached: Option<String>,
+}
+
+/// Finds the `lean` binary to query without triggering a toolchain installation.
+///
+/// If `lean` is an `elan` proxy, running it downloads the selected toolchain if it is missing,
+/// which blocks the prompt until the command times out. Ask `elan` for the selected toolchain
+/// instead and run that toolchain's binary directly.
+fn find_lean(context: &Context) -> Lean {
+    find_elan(context)
+        .and_then(|elan| context.exec_cmd(elan, &["dump-state", "--no-net"]))
+        .and_then(|output| parse_elan_state(&output.stdout))
+        // Not managed by `elan`, or by a version that can't report its state
+        .unwrap_or_else(|| Lean::Command(PathBuf::from("lean")))
+}
+
+/// Returns the path to `elan` if the `lean` in `PATH` is one of its proxies, which are
+/// installed next to it.
+fn find_elan(context: &Context) -> Option<PathBuf> {
+    let lean = which::which_in("lean", context.get_env_os("PATH"), &context.current_dir).ok()?;
+    let elan = lean.with_file_name(format!("elan{EXE_SUFFIX}"));
+    elan.is_file().then_some(elan)
+}
+
+fn parse_elan_state(state: &str) -> Option<Lean> {
+    let toolchains = serde_json::from_str::<ElanState>(state)
+        .inspect_err(|error| log::debug!("Failed to parse elan state: {error}"))
+        .ok()?
+        .toolchains;
+
+    let active = toolchains.resolved_active.and_then(|active| active.cached);
+    let installed = toolchains
+        .installed
+        .iter()
+        .find(|toolchain| Some(&toolchain.resolved_name) == active.as_ref());
+
+    Some(match installed {
+        Some(toolchain) => Lean::Command(lean_in_toolchain(&toolchain.path)),
+        None => Lean::NotInstalled,
+    })
+}
+
+fn lean_in_toolchain(toolchain: &Path) -> PathBuf {
+    toolchain.join("bin").join(format!("lean{EXE_SUFFIX}"))
+}
+
 fn parse_lean_version(version: &str) -> Option<String> {
     // Index of first literal "version " + jump to after space
     let idx_start_version = version.find("version ")? + 8;
@@ -78,6 +165,7 @@ fn parse_lean_version(version: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::test::ModuleRenderer;
+    use crate::utils::CommandOutput;
     use nu_ansi_term::Color;
     use std::fs::File;
     use std::io;
@@ -156,6 +244,100 @@ mod tests {
 
         assert_eq!(actual, expected);
         dir.close()
+    }
+
+    /// Renders the module in a project with `elan` proxies in `PATH`, where `elan` reports `active`
+    /// as the selected toolchain and only `leanprover/lean4:v4.31.0` is installed.
+    fn render_with_elan(active: &str) -> io::Result<Option<String>> {
+        let dir = tempfile::tempdir()?;
+        File::create(dir.path().join("lean-toolchain"))?.sync_all()?;
+
+        let bin = dir.path().join("elan-bin");
+        std::fs::create_dir(&bin)?;
+        for name in ["elan", "lean"] {
+            let path = bin.join(format!("{name}{EXE_SUFFIX}"));
+            File::create(&path)?.sync_all()?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+            }
+        }
+
+        let toolchain = dir.path().join("v4.31.0");
+        let state = serde_json::json!({
+            "toolchains": {
+                "installed": [
+                    { "resolved_name": "leanprover/lean4:v4.31.0", "path": toolchain }
+                ],
+                "resolved_active": { "live": { "Ok": active }, "cached": active }
+            }
+        });
+        let elan_command: &'static str = Box::leak(
+            format!(
+                "{} dump-state --no-net",
+                bin.join(format!("elan{EXE_SUFFIX}")).display()
+            )
+            .into_boxed_str(),
+        );
+        let lean_command: &'static str = Box::leak(
+            format!("{} --version", lean_in_toolchain(&toolchain).display()).into_boxed_str(),
+        );
+
+        let actual = ModuleRenderer::new("lean")
+            .path(dir.path())
+            .env("PATH", bin.to_str().unwrap())
+            .cmd(
+                elan_command,
+                Some(CommandOutput {
+                    stdout: state.to_string(),
+                    stderr: String::new(),
+                }),
+            )
+            .cmd(
+                lean_command,
+                Some(CommandOutput {
+                    stdout: "Lean (version 4.31.0, x86_64-unknown-linux-gnu, Release)".to_string(),
+                    stderr: String::new(),
+                }),
+            )
+            .collect();
+
+        dir.close()?;
+        Ok(actual)
+    }
+
+    #[test]
+    fn test_elan_toolchain_installed() -> io::Result<()> {
+        let expected = Some(format!(
+            "via {}",
+            Color::Rgb(53, 145, 253).bold().paint("∀ v4.31.0 ")
+        ));
+
+        assert_eq!(render_with_elan("leanprover/lean4:v4.31.0")?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn test_elan_toolchain_not_installed() -> io::Result<()> {
+        let expected = Some(format!(
+            "via {}",
+            Color::Rgb(53, 145, 253).bold().paint("∀ ? ")
+        ));
+
+        assert_eq!(render_with_elan("leanprover/lean4:v4.20.0")?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn test_parse_elan_state_unresolved_channel() {
+        let state = r#"{"toolchains": {"installed": [], "resolved_active": {"live": {"Err": "no net"}, "cached": null}}}"#;
+        assert_eq!(parse_elan_state(state), Some(Lean::NotInstalled));
+    }
+
+    #[test]
+    fn test_parse_elan_state_invalid() {
+        assert_eq!(parse_elan_state("error: unknown subcommand"), None);
     }
 
     #[test]
