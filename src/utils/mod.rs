@@ -576,10 +576,6 @@ WebAssembly: unavailable
             stderr: String::default(),
         }),
 
-        "esy ocaml -vnum" => Some(CommandOutput {
-            stdout: String::from("4.08.1\n"),
-            stderr: String::default(),
-        }),
         "perl -e printf q#%vd#,$^V;" => Some(CommandOutput {
             stdout: String::from("5.26.1"),
             stderr: String::default(),
