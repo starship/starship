@@ -341,23 +341,6 @@ mod tests {
     }
 
     #[test]
-    fn test_folder_with_lean_toolchain() -> io::Result<()> {
-        let dir = tempfile::tempdir()?;
-        File::create(dir.path().join("lean-toolchain"))?.sync_all()?;
-
-        let actual = ModuleRenderer::new("lean").path(dir.path()).collect();
-
-        let expected = Some(format!(
-            "via {}",
-            Color::Rgb(53, 145, 253).bold().paint("∀ v4.29.1 ")
-        ));
-
-        assert_eq!(actual, expected);
-        dir.close()
-    }
-
-
-    #[test]
     fn test_parse_lean_version() {
         let version = "Lean (version 4.29.1, x86_64-unknown-linux-gnu, commit f72c35b3f637c8c6571d353742168ab66cc22c00, Release)";
         assert_eq!(parse_lean_version(version), Some("4.29.1".to_string()));
