@@ -931,6 +931,41 @@ mod test {
     }
 
     #[test]
+    fn fill_ignores_shell_escapes_in_width() {
+        // `$`, `\`, `` ` ``, `%` and `!` are escaped for some shells, and color sequences are
+        // wrapped for some, but the text after the fill always takes up five columns
+        let cases = [
+            (Shell::Bash, "", ("\\[", "\\]"), r"\\$\\\\\\`%!"),
+            (Shell::Zsh, "", ("%{", "%}"), "$\\`%%!"),
+            (Shell::Tcsh, "", ("%{", "%}"), "$\\`%%\\!"),
+            (Shell::Fish, "\x1b[J", ("", ""), "$\\`%!"),
+            (Shell::Ion, "", ("", ""), "$\\`%!"),
+            (Shell::Pwsh, "", ("", ""), "$\\`%!"),
+            (Shell::PowerShell, "", ("", ""), "$\\`%!"),
+            (Shell::Elvish, "", ("", ""), "$\\`%!"),
+            (Shell::Nu, "", ("", ""), "$\\`%!"),
+            (Shell::Xonsh, "", ("", ""), "$\\`%!"),
+            (Shell::Cmd, "", ("", ""), "$\\`%!"),
+            (Shell::Unknown, "", ("", ""), "$\\`%!"),
+        ];
+        for (shell, prefix, (begin, end), text) in cases {
+            let mut context = default_context().set_config(toml::toml! {
+                    add_newline = false
+                    format = r"a$fill\$\\`%!"
+                    [fill]
+                    symbol = "-"
+                    style = "red"
+            });
+            context.shell = shell;
+            context.width = 10;
+
+            let expected = format!("{prefix}a{begin}\x1b[31m{end}----{begin}\x1b[0m{end}{text}");
+            let actual = get_prompt(&context);
+            assert_eq!(expected, actual, "{shell:?}");
+        }
+    }
+
+    #[test]
     fn test_prefer_user_profile() {
         let mut context = default_context().set_config(toml::toml! {
             add_newline = false
