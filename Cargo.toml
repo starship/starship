@@ -90,7 +90,7 @@ systemstat = "=0.2.8"
 tempfile = "3.27.0"
 terminal_size = "0.4.4"
 toml = { version = "1.2.3", features = ["preserve_order"] }
-toml_edit = "0.25.21"
+toml_edit = "0.25.22"
 unicode-segmentation = "1.14.0"
 unicode-width = "0.2.3"
 urlencoding = "2.1.3"
