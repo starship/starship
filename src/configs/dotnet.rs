@@ -12,6 +12,7 @@ pub struct DotnetConfig<'a> {
     pub version_format: &'a str,
     pub symbol: &'a str,
     pub style: &'a str,
+    /// Deprecated: this option has no effect; the built-in heuristic is always used.
     pub heuristic: bool,
     pub disabled: bool,
     pub detect_extensions: Vec<&'a str>,

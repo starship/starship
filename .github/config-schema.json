@@ -3223,6 +3223,7 @@
           "default": "blue bold"
         },
         "heuristic": {
+          "description": "Deprecated: this option has no effect; the built-in heuristic is always used.",
           "type": "boolean",
           "default": true
         },
