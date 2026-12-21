@@ -283,8 +283,7 @@ impl RollForwardPolicy {
 #[derive(Debug, PartialEq, Eq)]
 struct GlobalJsonSdk {
     version: Option<String>,
-    roll_forward: RollForwardPolicy,
-    roll_forward_supported: bool,
+    roll_forward: Option<RollForwardPolicy>,
     allow_prerelease: bool,
 }
 
@@ -305,15 +304,12 @@ fn parse_global_json_sdk(json: &str) -> Option<GlobalJsonSdk> {
         Some(_) => return None,
     };
 
-    let mut roll_forward_supported = true;
     let roll_forward = match sdk.get("rollForward") {
-        None | Some(JValue::Null) => {
-            if version.is_some() {
-                RollForwardPolicy::Patch
-            } else {
-                RollForwardPolicy::LatestMajor
-            }
-        }
+        None | Some(JValue::Null) => Some(if version.is_some() {
+            RollForwardPolicy::Patch
+        } else {
+            RollForwardPolicy::LatestMajor
+        }),
         Some(JValue::String(policy_str)) => match RollForwardPolicy::parse(policy_str) {
             Some(policy) => {
                 if version.is_none() && policy != RollForwardPolicy::LatestMajor {
@@ -322,12 +318,11 @@ fn parse_global_json_sdk(json: &str) -> Option<GlobalJsonSdk> {
                     );
                     return None;
                 }
-                policy
+                Some(policy)
             }
             None => {
                 log::warn!("Unsupported `sdk.rollForward` policy in global.json: `{policy_str}`");
-                roll_forward_supported = false;
-                RollForwardPolicy::Disable
+                None
             }
         },
         Some(_) => return None,
@@ -342,18 +337,17 @@ fn parse_global_json_sdk(json: &str) -> Option<GlobalJsonSdk> {
     Some(GlobalJsonSdk {
         version,
         roll_forward,
-        roll_forward_supported,
         allow_prerelease,
     })
 }
 
 fn resolve_sdk_from_global_json(context: &Context, sdk: &GlobalJsonSdk) -> Option<String> {
-    if !sdk.roll_forward_supported {
+    let Some(roll_forward) = sdk.roll_forward else {
         return sdk
             .version
             .clone()
             .or_else(|| get_latest_sdk_from_cli(context));
-    }
+    };
 
     let requested = match sdk.version.as_deref() {
         Some(version_str) => match Version::parse(version_str) {
@@ -373,7 +367,7 @@ fn resolve_sdk_from_global_json(context: &Context, sdk: &GlobalJsonSdk) -> Optio
     resolve_installed_sdk(
         context,
         requested.as_ref(),
-        sdk.roll_forward,
+        roll_forward,
         allow_prerelease,
         sdk.version.as_deref(),
     )
@@ -433,6 +427,10 @@ fn resolve_installed_sdk(
     allow_prerelease: bool,
     fallback_version: Option<&str>,
 ) -> Option<String> {
+    if policy == RollForwardPolicy::Disable {
+        return fallback_version.map(str::to_string);
+    }
+
     if let Some(sdks_output) = context.exec_cmd("dotnet", &["--list-sdks"]) {
         let installed = parse_installed_sdks(&sdks_output.stdout);
         if installed.is_empty() {
@@ -487,7 +485,7 @@ fn select_sdk_version(
         && policy.prefers_exact_match()
         && let Some((_, raw)) = installed
             .iter()
-            .find(|(ver, _)| ver.cmp(req) == Ordering::Equal)
+            .find(|(ver, _)| ver.cmp_precedence(req) == Ordering::Equal)
     {
         return Some((*raw).to_string());
     }
@@ -535,16 +533,16 @@ fn matches_policy(
     match policy {
         RollForwardPolicy::Disable => false,
         RollForwardPolicy::Patch | RollForwardPolicy::LatestPatch => {
-            same_major_minor && same_feature && current.cmp(req) != Ordering::Less
+            same_major_minor && same_feature && current.cmp_precedence(req) != Ordering::Less
         }
         RollForwardPolicy::Feature | RollForwardPolicy::LatestFeature => {
-            same_major_minor && current.cmp(req) != Ordering::Less
+            same_major_minor && current.cmp_precedence(req) != Ordering::Less
         }
         RollForwardPolicy::Minor | RollForwardPolicy::LatestMinor => {
-            current.major == req.major && current.cmp(req) != Ordering::Less
+            current.major == req.major && current.cmp_precedence(req) != Ordering::Less
         }
         RollForwardPolicy::Major | RollForwardPolicy::LatestMajor => {
-            current.cmp(req) != Ordering::Less
+            current.cmp_precedence(req) != Ordering::Less
         }
     }
 }
@@ -561,9 +559,9 @@ fn is_better_match(
             && current.minor == previous.minor
             && feature_band(current) == feature_band(previous))
     {
-        current > previous
+        current.cmp_precedence(previous) == Ordering::Greater
     } else {
-        current < previous
+        current.cmp_precedence(previous) == Ordering::Less
     }
 }
 
@@ -939,7 +937,7 @@ mod tests {
 
         let sdk = parse_global_json_sdk(json_text).unwrap();
         assert_eq!(Some("1.2.3"), sdk.version.as_deref());
-        assert_eq!(RollForwardPolicy::Patch, sdk.roll_forward);
+        assert_eq!(Some(RollForwardPolicy::Patch), sdk.roll_forward);
         assert!(sdk.allow_prerelease);
     }
 
@@ -987,7 +985,14 @@ mod tests {
     fn roll_forward_disable_requires_exact_match() -> io::Result<()> {
         let global_json = r#"{ "sdk": { "version": "8.0.100", "rollForward": "disable" } }"#;
         expect_global_json_version(global_json, Some(&["8.0.100", "8.0.101"]), "8.0.100")?;
-        expect_global_json_version(global_json, Some(&["8.0.101", "8.0.200"]), "8.0.100")
+        expect_global_json_version(global_json, Some(&["8.0.101", "8.0.200"]), "8.0.100")?;
+        expect_global_json_version(global_json, None, "8.0.100")
+    }
+
+    #[test]
+    fn roll_forward_ignores_build_metadata_in_precedence() -> io::Result<()> {
+        let global_json = r#"{ "sdk": { "version": "8.0.100+build.1", "rollForward": "patch" } }"#;
+        expect_global_json_version(global_json, Some(&["8.0.100", "8.0.101"]), "8.0.100")
     }
 
     #[test]
