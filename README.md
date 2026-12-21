@@ -144,22 +144,22 @@ curl -sS https://starship.rs/install.sh | sh
 
 Alternatively, install Starship using any of the following package managers:
 
-| Distribution       | Repository              | Instructions                                                  |
-| ------------------ | ----------------------- | ------------------------------------------------------------- |
-| **_Any_**          | **[crates.io]**         | `cargo install starship --locked`                             |
-| _Any_              | [conda-forge]           | `conda install -c conda-forge starship`                       |
-| _Any_              | [Linuxbrew]             | `brew install starship`                                       |
-| Alpine Linux 3.13+ | [Alpine Linux Packages] | `apk add starship`                                            |
-| Arch Linux         | [Arch Linux Extra]      | `pacman -S starship`                                          |
-| CentOS 7+          | [Copr]                  | `dnf copr enable atim/starship` <br /> `dnf install starship` |
-| Debian 13+         | [Debian Main]           | `apt install starship`                                        |
-| Fedora 40+         | [Copr]                  | `dnf copr enable atim/starship` <br /> `dnf install starship` |
-| Gentoo             | [Gentoo Packages]       | `emerge app-shells/starship`                                  |
-| Manjaro            |                         | `pacman -S starship`                                          |
-| NixOS              | [nixpkgs]               | `nix-env -iA nixpkgs.starship`                                |
-| openSUSE           | [OSS]                   | `zypper in starship`                                          |
-| Ubuntu 25.04+      | [Ubuntu Universe]       | `apt install starship`                                        |
-| Void Linux         | [Void Linux Packages]   | `xbps-install -S starship`                                    |
+| Distribution       | Repository              | Instructions                                                         |
+| ------------------ | ----------------------- | -------------------------------------------------------------------- |
+| **_Any_**          | **[crates.io]**         | `cargo install starship --locked`                                    |
+| _Any_              | [conda-forge]           | `conda install -c conda-forge starship`                              |
+| _Any_              | [Linuxbrew]             | `brew install starship`                                              |
+| Alpine Linux 3.13+ | [Alpine Linux Packages] | `apk add starship`                                                   |
+| Arch Linux         | [Arch Linux Extra]      | `pacman -S starship`                                                 |
+| CentOS 7+          | [CentOS Copr]           | `dnf copr enable atim/starship` <br /> `dnf install starship`        |
+| Debian 13+         | [Debian Main]           | `apt install starship`                                               |
+| Fedora 43+         | [Fedora Copr]           | `dnf copr enable amazingakai/starship` <br /> `dnf install starship` |
+| Gentoo             | [Gentoo Packages]       | `emerge app-shells/starship`                                         |
+| Manjaro            |                         | `pacman -S starship`                                                 |
+| NixOS              | [nixpkgs]               | `nix-env -iA nixpkgs.starship`                                       |
+| openSUSE           | [OSS]                   | `zypper in starship`                                                 |
+| Ubuntu 25.04+      | [Ubuntu Universe]       | `apt install starship`                                               |
+| Void Linux         | [Void Linux Packages]   | `xbps-install -S starship`                                           |
 
 </details>
 
@@ -380,11 +380,12 @@ This project is [ISC](https://github.com/starship/starship/blob/main/LICENSE) li
 
 [alpine linux packages]: https://pkgs.alpinelinux.org/packages?name=starship
 [arch linux extra]: https://archlinux.org/packages/extra/x86_64/starship
+[CentOS Copr]: https://copr.fedorainfracloud.org/coprs/atim/starship
 [chocolatey]: https://community.chocolatey.org/packages/starship
 [conda-forge]: https://anaconda.org/conda-forge/starship
-[copr]: https://copr.fedorainfracloud.org/coprs/atim/starship
 [crates.io]: https://crates.io/crates/starship
 [debian main]: https://sources.debian.org/src/starship/1.22.1-1/
+[Fedora Copr]: https://copr.fedorainfracloud.org/coprs/amazingakai/starship
 [freshports]: https://www.freshports.org/shells/starship
 [gentoo packages]: https://packages.gentoo.org/packages/app-shells/starship
 [linuxbrew]: https://formulae.brew.sh/formula/starship
