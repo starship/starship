@@ -9,7 +9,7 @@ use crate::configs::lean::LeanConfig;
 use crate::formatter::StringFormatter;
 use crate::formatter::VersionFormatter;
 
-/// Shown in place of the version if the selected toolchain is not installed
+/// Shown in place of the version if the selected toolchain is not installed or can't be determined
 const NOT_INSTALLED: &str = "?";
 
 /// Creates a module with the current Lean version
@@ -81,7 +81,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 enum Lean {
     /// The command to query for its version
     Command(PathBuf),
-    /// `elan` selects a toolchain that is not installed
+    /// `elan` selects a toolchain that is not installed, or can't report its state
     NotInstalled,
 }
 
@@ -115,19 +115,27 @@ struct ElanResolvedToolchain {
 /// which blocks the prompt until the command times out. Ask `elan` for the selected toolchain
 /// instead and run that toolchain's binary directly.
 fn find_lean(context: &Context) -> Lean {
-    find_elan(context)
-        .and_then(|elan| context.exec_cmd(elan, &["dump-state", "--no-net"]))
+    let Some(elan) = find_elan(context) else {
+        return Lean::Command(PathBuf::from("lean"));
+    };
+
+    context
+        .exec_cmd(elan, &["dump-state", "--no-net"])
         .and_then(|output| parse_elan_state(&output.stdout))
-        // Not managed by `elan`, or by a version that can't report its state
-        .unwrap_or_else(|| Lean::Command(PathBuf::from("lean")))
+        // Never fall back to `lean` here: it is a proxy and could start a download
+        .unwrap_or(Lean::NotInstalled)
 }
 
-/// Returns the path to `elan` if the `lean` in `PATH` is one of its proxies, which are
-/// installed next to it.
+/// Returns the path to `elan` if the `lean` in `PATH` is one of its proxies.
+///
+/// Proxies are installed next to `elan` as hard links or symlinks to it. A `lean` that is a
+/// different file is a standalone installation, even if there is an `elan` in the same directory.
 fn find_elan(context: &Context) -> Option<PathBuf> {
     let lean = which::which_in("lean", context.get_env_os("PATH"), &context.current_dir).ok()?;
     let elan = lean.with_file_name(format!("elan{EXE_SUFFIX}"));
-    elan.is_file().then_some(elan)
+    same_file::is_same_file(&lean, &elan)
+        .unwrap_or(false)
+        .then_some(elan)
 }
 
 fn parse_elan_state(state: &str) -> Option<Lean> {
@@ -249,37 +257,53 @@ mod tests {
     /// Renders the module in a project with `elan` proxies in `PATH`, where `elan` reports `active`
     /// as the selected toolchain and only `leanprover/lean4:v4.31.0` is installed.
     fn render_with_elan(active: &str) -> io::Result<Option<String>> {
+        render_with_elan_state(link_proxy, |toolchain| {
+            let state = serde_json::json!({
+                "toolchains": {
+                    "installed": [
+                        { "resolved_name": "leanprover/lean4:v4.31.0", "path": toolchain }
+                    ],
+                    "resolved_active": { "live": { "Ok": active }, "cached": active }
+                }
+            });
+            Some(state.to_string())
+        })
+    }
+
+    fn create_executable(path: &Path) -> io::Result<()> {
+        File::create(path)?.sync_all()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+        }
+        Ok(())
+    }
+
+    /// Installs `lean` as a proxy like `elan` does
+    fn link_proxy(elan: &Path, lean: &Path) -> io::Result<()> {
+        std::fs::hard_link(elan, lean)
+    }
+
+    /// Renders the module in a project with `elan` in `PATH`. `install_lean` receives the paths of
+    /// `elan` and of the `lean` to create next to it. `state` receives the path of a toolchain and
+    /// returns the output of `elan dump-state`, or `None` if the command fails.
+    fn render_with_elan_state(
+        install_lean: impl FnOnce(&Path, &Path) -> io::Result<()>,
+        state: impl FnOnce(&Path) -> Option<String>,
+    ) -> io::Result<Option<String>> {
         let dir = tempfile::tempdir()?;
         File::create(dir.path().join("lean-toolchain"))?.sync_all()?;
 
         let bin = dir.path().join("elan-bin");
         std::fs::create_dir(&bin)?;
-        for name in ["elan", "lean"] {
-            let path = bin.join(format!("{name}{EXE_SUFFIX}"));
-            File::create(&path)?.sync_all()?;
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
-            }
-        }
+        let elan = bin.join(format!("elan{EXE_SUFFIX}"));
+        create_executable(&elan)?;
+        install_lean(&elan, &bin.join(format!("lean{EXE_SUFFIX}")))?;
 
         let toolchain = dir.path().join("v4.31.0");
-        let state = serde_json::json!({
-            "toolchains": {
-                "installed": [
-                    { "resolved_name": "leanprover/lean4:v4.31.0", "path": toolchain }
-                ],
-                "resolved_active": { "live": { "Ok": active }, "cached": active }
-            }
-        });
-        let elan_command: &'static str = Box::leak(
-            format!(
-                "{} dump-state --no-net",
-                bin.join(format!("elan{EXE_SUFFIX}")).display()
-            )
-            .into_boxed_str(),
-        );
+        let elan_command: &'static str =
+            Box::leak(format!("{} dump-state --no-net", elan.display()).into_boxed_str());
         let lean_command: &'static str = Box::leak(
             format!("{} --version", lean_in_toolchain(&toolchain).display()).into_boxed_str(),
         );
@@ -289,8 +313,8 @@ mod tests {
             .env("PATH", bin.to_str().unwrap())
             .cmd(
                 elan_command,
-                Some(CommandOutput {
-                    stdout: state.to_string(),
+                state(&toolchain).map(|stdout| CommandOutput {
+                    stdout,
                     stderr: String::new(),
                 }),
             )
@@ -326,6 +350,62 @@ mod tests {
         ));
 
         assert_eq!(render_with_elan("leanprover/lean4:v4.20.0")?, expected);
+        Ok(())
+    }
+
+    // The mocked `lean --version` succeeds, so these would render a version if the proxy was run
+
+    #[test]
+    fn test_elan_dump_state_fails() -> io::Result<()> {
+        let expected = Some(format!(
+            "via {}",
+            Color::Rgb(53, 145, 253).bold().paint("∀ ? ")
+        ));
+
+        assert_eq!(render_with_elan_state(link_proxy, |_| None)?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn test_elan_dump_state_invalid() -> io::Result<()> {
+        let expected = Some(format!(
+            "via {}",
+            Color::Rgb(53, 145, 253).bold().paint("∀ ? ")
+        ));
+
+        assert_eq!(
+            render_with_elan_state(link_proxy, |_| Some("not json".to_string()))?,
+            expected
+        );
+        Ok(())
+    }
+
+    /// `elan` falls back to symlinks on file systems without hard links
+    #[test]
+    #[cfg(unix)]
+    fn test_elan_symlinked_proxy() -> io::Result<()> {
+        let expected = Some(format!(
+            "via {}",
+            Color::Rgb(53, 145, 253).bold().paint("∀ ? ")
+        ));
+
+        let actual = render_with_elan_state(
+            |elan, lean| std::os::unix::fs::symlink(elan, lean),
+            |_| None,
+        )?;
+        assert_eq!(actual, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn test_standalone_lean_next_to_elan() -> io::Result<()> {
+        let expected = Some(format!(
+            "via {}",
+            Color::Rgb(53, 145, 253).bold().paint("∀ v4.29.1 ")
+        ));
+
+        let actual = render_with_elan_state(|_, lean| create_executable(lean), |_| None)?;
+        assert_eq!(actual, expected);
         Ok(())
     }
 
