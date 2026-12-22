@@ -16,7 +16,7 @@ body = """
 ### {{ group | striptags | trim }}
 
 {% for commit in commits -%}
-* {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{% if commit.breaking %}**BREAKING:** {% endif %}{{ commit.message | split(pat="\\n") | first | trim }} ([{{ commit.id }}](https://github.com/starship/starship/commit/{{ commit.id }}))
+* {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{% if commit.breaking %}**BREAKING:** {% endif %}{{ commit.message | split(pat="\\n") | first | trim }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/starship/starship/commit/{{ commit.id }}))
 {% endfor %}{% endfor %}
 """
 protect_breaking_commits = true
