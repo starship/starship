@@ -16,14 +16,17 @@ body = """
 ### {{ group | striptags | trim }}
 
 {% for commit in commits -%}
-* {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{% if commit.breaking %}**BREAKING:** {% endif %}{{ commit.message }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/starship/starship/commit/{{ commit.id }}))
+* {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{% if commit.breaking %}**BREAKING:** {% endif %}{{ commit.message | split(pat="\\n") | first | trim }} ([{{ commit.id }}](https://github.com/starship/starship/commit/{{ commit.id }}))
 {% endfor %}{% endfor %}
 """
 protect_breaking_commits = true
 commit_parsers = [
-  { message = "^feat", group = "<!-- 0 -->Features" },
-  { message = "^fix", group = "<!-- 1 -->Bug Fixes" },
-  { message = "^perf", group = "<!-- 2 -->Performance Improvements" },
-  { message = "^revert", group = "<!-- 3 -->Reverts" },
-  { message = ".*", group = "<!-- 4 -->Other", skip = true },
+  { message = "(?i)^feat", group = "<!-- 0 -->Features" },
+  { message = "(?i)^fix", group = "<!-- 1 -->Bug Fixes" },
+  { message = "(?i)^perf", group = "<!-- 2 -->Performance Improvements" },
+  { message = "(?i)^revert", group = "<!-- 3 -->Reverts" },
+  { message = '(?i)^chore\(deps[^)]*\)', skip = true },
+  { message = '(?i)^chore\(.*\): release\b', skip = true },
+  { message = "(?i)^(chore|test)", group = "<!-- 4 -->Miscellaneous" },
+  { message = ".*", group = "<!-- 5 -->Other", skip = true },
 ]
