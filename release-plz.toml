@@ -27,6 +27,6 @@ commit_parsers = [
   { message = "(?i)^revert", group = "<!-- 3 -->Reverts" },
   { message = '(?i)^chore\(deps[^)]*\)', skip = true },
   { message = '(?i)^chore\(.*\): release\b', skip = true },
-  { message = "(?i)^(chore|test)", group = "<!-- 4 -->Miscellaneous" },
+  { message = "(?i)^(chore|test|refactor)", group = "<!-- 4 -->Miscellaneous" },
   { message = ".*", group = "<!-- 5 -->Other", skip = true },
 ]
