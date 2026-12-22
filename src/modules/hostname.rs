@@ -1,3 +1,4 @@
+use super::utils::format;
 use super::{Context, Module};
 
 use crate::config::ModuleConfig;
@@ -39,22 +40,21 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
-            .map_meta(|var, _| match var {
-                "ssh_symbol" => {
-                    if is_ssh {
-                        Some(config.ssh_symbol)
-                    } else {
-                        None
-                    }
-                }
-                _ => None,
-            })
             .map_style(|variable| match variable {
                 "style" => Some(Ok(config.style)),
                 _ => None,
             })
             .map(|variable| match variable {
                 "hostname" => Some(Ok(host)),
+                _ => None,
+            })
+            .map_variables_to_segments(|variable| match variable {
+                "ssh_symbol" if is_ssh => Some(format::styled(
+                    config.ssh_symbol,
+                    config.style,
+                    context,
+                    |variable| (variable == "hostname").then(|| host.to_owned()),
+                )),
                 _ => None,
             })
             .parse(None, Some(context))
@@ -197,6 +197,44 @@ mod tests {
             .collect();
         let expected = None;
 
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn conditional_ssh_symbol() {
+        let hostname = get_hostname!();
+        for (ssh, expected) in [
+            (true, format!("via SSH {hostname}")),
+            (false, hostname.clone()),
+        ] {
+            let mut renderer = ModuleRenderer::new("hostname").config(toml::toml! {
+                [hostname]
+                ssh_only = false
+                trim_at = ""
+                ssh_symbol = "SSH"
+                format = "(via $ssh_symbol )$hostname"
+            });
+            if ssh {
+                renderer = renderer.env("SSH_CONNECTION", "something");
+            }
+            assert_eq!(Some(expected), renderer.collect(), "ssh: {ssh}");
+        }
+    }
+
+    #[test]
+    fn conditional_ssh_symbol_with_variable() {
+        let hostname = get_hostname!();
+        let expected = Some(format!("@{hostname} "));
+        let actual = ModuleRenderer::new("hostname")
+            .config(toml::toml! {
+                [hostname]
+                ssh_only = true
+                trim_at = ""
+                ssh_symbol = "@$hostname"
+                format = "($ssh_symbol) "
+            })
+            .env("SSH_CONNECTION", "something")
+            .collect();
         assert_eq!(expected, actual);
     }
 

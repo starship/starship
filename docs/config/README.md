@@ -1454,16 +1454,16 @@ By default the module will be shown if any of the following conditions are met:
 
 ### Options
 
-| Option              | Default                                                   | Description                                                               |
-| ------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | The format for the module elixir.                                         |
-| `version_format`    | `'v${raw}'`                                               | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'💧 '`                                                   | The symbol used before displaying the version of Elixir/Erlang.           |
-| `detect_extensions` | `[]`                                                      | Which extensions should trigger this module.                              |
-| `detect_files`      | `['mix.exs']`                                             | Which filenames should trigger this module.                               |
-| `detect_folders`    | `[]`                                                      | Which folders should trigger this module.                                 |
-| `style`             | `'bold purple'`                                           | The style for the module.                                                 |
-| `disabled`          | `false`                                                   | Disables the `elixir` module.                                             |
+| Option              | Default                              | Description                                                               |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'` | The format for the module elixir.                                         |
+| `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `symbol`            | `'💧 '`                              | The symbol used before displaying the version of Elixir/Erlang.           |
+| `detect_extensions` | `[]`                                 | Which extensions should trigger this module.                              |
+| `detect_files`      | `['mix.exs']`                        | Which filenames should trigger this module.                               |
+| `detect_folders`    | `[]`                                 | Which folders should trigger this module.                                 |
+| `style`             | `'bold purple'`                      | The style for the module.                                                 |
+| `disabled`          | `false`                              | Disables the `elixir` module.                                             |
 
 ### Variables
 
@@ -1556,15 +1556,16 @@ The module will be shown only if any of the following conditions are met:
 
 ### Options
 
-| Option        | Default                               | Description                                                                  |
-| ------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
-| `symbol`      | `""`                                  | The symbol used before displaying the variable value.                        |
-| `variable`    |                                       | The environment variable to be displayed.                                    |
-| `default`     |                                       | The default value to be displayed when the selected variable is not defined. |
-| `format`      | `"with [$symbol$env_value]($style) "` | The format for the module.                                                   |
-| `description` | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`. |
-| `disabled`    | `false`                               | Disables the `env_var` module.                                               |
-| `style`       | `"black bold dimmed"`                 | The style for the module.                                                    |
+| Option             | Default                               | Description                                                                                 |
+| ------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `symbol`           | `""`                                  | The symbol used before displaying the variable value.                                       |
+| `variable`         |                                       | The environment variable to be displayed.                                                   |
+| `default`          |                                       | The default value to be displayed when the selected variable is not defined.                |
+| `format`           | `"with [$symbol$env_value]($style) "` | The format for the module.                                                                  |
+| `description`      | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`.                |
+| `disabled`         | `false`                               | Disables the `env_var` module.                                                              |
+| `style`            | `"black bold dimmed"`                 | The style for the module.                                                                   |
+| `unsafe_no_escape` | `false`                               | When set, the variable value is printed unescaped, so shell prompt codes in it take effect. |
 
 ### Variables
 
@@ -2040,14 +2041,15 @@ the current git repository.
 
 ### Options
 
-| Option               | Default                                                      | Description                           |
-| -------------------- | ------------------------------------------------------------ | ------------------------------------- |
-| `added_style`        | `'bold green'`                                               | The style for the added count.        |
-| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.      |
-| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items. |
-| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | The format for the module.            |
-| `disabled`           | `true`                                                       | Disables the `git_metrics` module.    |
-| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules          |
+| Option               | Default                                                      | Description                                                                                                                   |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | The style for the added count.                                                                                                |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.                                                                                              |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items.                                                                                         |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | The format for the module.                                                                                                    |
+| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                            |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                                                                                                  |
+| `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Variables
 
@@ -2068,6 +2070,7 @@ the current git repository.
 [git_metrics]
 added_style = 'bold blue'
 format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+mode = "all"
 ```
 
 ## Git Status
@@ -3986,7 +3989,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
   in the current directory
 - [**JSR**](https://jsr.io/) – The `jsr` package version is extracted from the `jsr.json`/`jsr.jsonc` or `deno.json`/`deno.jsonc` present in the current directory
 - [**Cargo**](https://doc.rust-lang.org/cargo/) – The `cargo` package version is extracted from the `Cargo.toml` present in the current directory
-- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory with the `nimble dump` command
+- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory
 - [**Poetry**](https://python-poetry.org/) – The `poetry` package version is extracted from the `pyproject.toml` present
   in the current directory
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory

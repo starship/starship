@@ -523,7 +523,7 @@
     "elixir": {
       "$ref": "#/$defs/ElixirConfig",
       "default": {
-        "format": "via [$symbol($version \\(OTP $otp_version\\) )]($style)",
+        "format": "via [$symbol($version )]($style)",
         "version_format": "v${raw}",
         "symbol": "💧 ",
         "style": "bold purple",
@@ -720,7 +720,8 @@
         "only_nonzero_diffs": true,
         "format": "([+$added]($added_style) )([-$deleted]($deleted_style) )",
         "disabled": true,
-        "ignore_submodules": false
+        "ignore_submodules": false,
+        "mode": "all"
       }
     },
     "git_state": {
@@ -3288,7 +3289,7 @@
       "properties": {
         "format": {
           "type": "string",
-          "default": "via [$symbol($version \\(OTP $otp_version\\) )]($style)"
+          "default": "via [$symbol($version )]($style)"
         },
         "version_format": {
           "type": "string",
@@ -3421,6 +3422,10 @@
         "description": {
           "type": "string",
           "default": "<env_var module>"
+        },
+        "unsafe_no_escape": {
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false
@@ -3858,9 +3863,20 @@
         "ignore_submodules": {
           "type": "boolean",
           "default": false
+        },
+        "mode": {
+          "$ref": "#/$defs/GitMetricsMode",
+          "default": "all"
         }
       },
       "additionalProperties": false
+    },
+    "GitMetricsMode": {
+      "type": "string",
+      "enum": [
+        "unstaged",
+        "all"
+      ]
     },
     "GitStateConfig": {
       "type": "object",

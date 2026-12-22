@@ -19,6 +19,8 @@ env:
   CARGO_BUILD_WARNINGS: deny
   RUSTUP_MAX_RETRIES: 10
   MACOSX_DEPLOYMENT_TARGET: 10.7
+  # Only main and v1-main save rust-cache entries; other runs only restore them.
+  CACHE_SAVE: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v1-main' }}
 
 jobs:
   # Run the `rustfmt` code formatter
@@ -55,6 +57,8 @@ jobs:
 
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Lint
         run: cargo clippy --workspace --locked -- -D warnings
@@ -74,6 +78,8 @@ jobs:
 
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Check
         run: cargo check --workspace --locked
@@ -94,6 +100,8 @@ jobs:
 
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Check
         run: cargo check --workspace --locked --no-default-features
@@ -114,6 +122,8 @@ jobs:
 
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Check
         run: cargo check --workspace --locked --all-features
@@ -136,6 +146,8 @@ jobs:
 
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Run | Generate Schema
         run: cargo run --locked --features config-schema -- config-schema > .github/config-schema.json
@@ -153,6 +165,16 @@ jobs:
     name: Test Suite
     runs-on: ${{ matrix.os }}
     needs: cargo_check # First check then run expansive tests
+    permissions:
+      contents: read
+    # Matrix outputs are combined; empty values do not overwrite another run's ID.
+    outputs:
+      coverage-ubuntu-latest-stable: ${{ matrix.os == 'ubuntu-latest' && matrix.rust == 'stable' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-ubuntu-latest-nightly: ${{ matrix.os == 'ubuntu-latest' && matrix.rust == 'nightly' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-macOS-latest-stable: ${{ matrix.os == 'macOS-latest' && matrix.rust == 'stable' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-macOS-latest-nightly: ${{ matrix.os == 'macOS-latest' && matrix.rust == 'nightly' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-windows-latest-stable: ${{ matrix.os == 'windows-latest' && matrix.rust == 'stable' && steps.coverage.outputs.artifact-id || '' }}
+      coverage-windows-latest-nightly: ${{ matrix.os == 'windows-latest' && matrix.rust == 'nightly' && steps.coverage.outputs.artifact-id || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -177,6 +199,8 @@ jobs:
 
       - name: Setup | Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ env.CACHE_SAVE }}
 
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
@@ -272,9 +296,47 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: target/debug
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - name: Upload coverage artifact
+        id: coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.repository == 'starship/starship'
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: lcov.info
+          name: coverage-${{ matrix.os }}-${{ matrix.rust }}
+          path: lcov.info
+          if-no-files-found: error
+
+  # Keep OIDC access away from project build scripts and tests.
+  codecov:
+    name: Upload coverage to Codecov
+    needs: test
+    if: github.repository == 'starship/starship'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Setup | Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download coverage artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: >-
+            ${{ format('{0},{1},{2},{3},{4},{5}',
+              needs.test.outputs.coverage-ubuntu-latest-stable,
+              needs.test.outputs.coverage-ubuntu-latest-nightly,
+              needs.test.outputs.coverage-macOS-latest-stable,
+              needs.test.outputs.coverage-macOS-latest-nightly,
+              needs.test.outputs.coverage-windows-latest-stable,
+              needs.test.outputs.coverage-windows-latest-nightly) }}
+          path: coverage
+          merge-multiple: false
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: coverage/coverage-ubuntu-latest-stable/lcov.info,coverage/coverage-ubuntu-latest-nightly/lcov.info,coverage/coverage-macOS-latest-stable/lcov.info,coverage/coverage-macOS-latest-nightly/lcov.info,coverage/coverage-windows-latest-stable/lcov.info,coverage/coverage-windows-latest-nightly/lcov.info
+          disable_search: true

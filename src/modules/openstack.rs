@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 
-use yaml_rust2::YamlLoader;
+use serde::Deserialize;
 
 use super::{Context, Module, ModuleConfig};
 
@@ -10,6 +11,24 @@ use crate::utils;
 
 type Cloud = String;
 type Project = String;
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct CloudsYaml {
+    clouds: Option<HashMap<String, Option<CloudEntry>>>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct CloudEntry {
+    auth: Option<CloudAuth>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct CloudAuth {
+    project_name: Option<String>,
+}
 
 fn get_osp_project_from_config(context: &Context, osp_cloud: &str) -> Option<Project> {
     // Attempt to follow OpenStack standards for clouds.yaml location:
@@ -26,10 +45,8 @@ fn get_osp_project_from_config(context: &Context, osp_cloud: &str) -> Option<Pro
         .iter()
         .filter_map(|file| {
             let config = utils::read_file(file.as_ref()?).ok()?;
-            let clouds = YamlLoader::load_from_str(config.as_str()).ok()?;
-            clouds.first()?["clouds"][osp_cloud]["auth"]["project_name"]
-                .as_str()
-                .map(ToOwned::to_owned)
+            let clouds: CloudsYaml = serde_saphyr::from_str(&config).ok()?;
+            clouds.clouds?.remove(osp_cloud)??.auth?.project_name
         })
         .find(|s| !s.is_empty())
 }

@@ -20,6 +20,11 @@
     ],
     minimumReleaseAge: '4 days',
     minimumReleaseAgePackageManagerSync: true,
+    cargo: {
+        constraints: {
+          rust: "1.100.0", // Required for minimumReleaseAgePackageManagerSync?
+        },
+    },
     semanticCommits: 'enabled',
     semanticCommitType: 'build',
     rangeStrategy: 'bump',

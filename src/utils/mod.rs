@@ -1,7 +1,11 @@
 pub mod env;
 pub mod escape;
+pub mod path;
+pub mod process;
 pub mod serde;
 pub mod statusline;
+#[cfg(windows)]
+mod which;
 
 use process_control::{ChildExt, Control};
 use std::ffi::OsStr;
@@ -14,6 +18,12 @@ use std::time::{Duration, Instant};
 
 use crate::context::Context;
 use crate::context::Shell;
+
+pub use self::path::PathExt;
+#[cfg(windows)]
+pub use self::which::which;
+#[cfg(not(windows))]
+pub use which::which;
 
 /// Default timeout for command execution in milliseconds
 pub const DEFAULT_COMMAND_TIMEOUT_MS: u64 = 500;
@@ -218,7 +228,7 @@ pub fn create_command<T: AsRef<OsStr>>(binary_name: T) -> Result<Command> {
     let binary_name = binary_name.as_ref();
     log::trace!("Creating Command for binary {binary_name:?}");
 
-    let full_path = match which::which(binary_name) {
+    let full_path = match which(binary_name) {
         Ok(full_path) => {
             log::trace!("Using {full_path:?} as {binary_name:?}");
             full_path
@@ -389,6 +399,10 @@ Default target: x86_64-apple-macosx\n",
         "dummy_command" => Some(CommandOutput {
             stdout: String::from("stdout ok!\n"),
             stderr: String::from("stderr ok!\n"),
+        }),
+        "elixir --short-version" => Some(CommandOutput {
+            stdout: String::from("1.10\n"),
+            stderr: String::default(),
         }),
         "elixir --version" => Some(CommandOutput {
             stdout: String::from(
@@ -907,34 +921,6 @@ pub fn encode_to_hex(slice: &[u8]) -> String {
         dst.push(HEXTABLE[(v & 0x0f) as usize] as u8);
     }
     String::from_utf8(dst).unwrap()
-}
-
-pub trait PathExt {
-    /// Get device / volume info
-    fn device_id(&self) -> Option<u64>;
-}
-
-#[cfg(windows)]
-impl PathExt for Path {
-    fn device_id(&self) -> Option<u64> {
-        // Maybe it should use unimplemented!
-        Some(42u64)
-    }
-}
-
-#[cfg(not(windows))]
-impl PathExt for Path {
-    #[cfg(target_os = "linux")]
-    fn device_id(&self) -> Option<u64> {
-        use std::os::linux::fs::MetadataExt;
-        Some(self.metadata().ok()?.st_dev())
-    }
-
-    #[cfg(all(unix, not(target_os = "linux")))]
-    fn device_id(&self) -> Option<u64> {
-        use std::os::unix::fs::MetadataExt;
-        Some(self.metadata().ok()?.dev())
-    }
 }
 
 #[cfg(test)]
