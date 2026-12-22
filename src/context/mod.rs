@@ -1,7 +1,9 @@
 use crate::config::{ModuleConfig, StarshipConfig};
 use crate::configs::StarshipRootConfig;
 use crate::module::Module;
-use crate::utils::{CommandOutput, PathExt, create_command, exec_timeout, read_file};
+use crate::utils::{
+    CommandOutput, CommandResult, PathExt, create_command, exec_timeout_result, read_file,
+};
 
 use crate::modules;
 use crate::utils;
@@ -79,6 +81,10 @@ pub struct Context<'a> {
     /// A `HashMap` of command mocks
     #[cfg(test)]
     pub cmd: HashMap<&'a str, Option<CommandOutput>>,
+
+    /// Commands whose mock execution should time out
+    #[cfg(test)]
+    pub cmd_timeouts: HashSet<&'a str>,
 
     /// a mock of the root directory
     #[cfg(test)]
@@ -192,6 +198,8 @@ impl<'a> Context<'a> {
             root_dir: tempfile::TempDir::new().unwrap(),
             #[cfg(test)]
             cmd: HashMap::new(),
+            #[cfg(test)]
+            cmd_timeouts: HashSet::new(),
             #[cfg(feature = "battery")]
             battery_info_provider: &crate::modules::BatteryInfoProviderImpl,
             root_config,
@@ -464,24 +472,54 @@ impl<'a> Context<'a> {
         args: &[U],
         dir: P,
     ) -> Option<CommandOutput> {
+        match self.exec_cmd_in_dir_result(cmd, args, dir) {
+            CommandResult::Success(output) => Some(output),
+            CommandResult::Failed | CommandResult::TimedOut => None,
+        }
+    }
+
+    /// Execute a command and report whether it succeeded, failed, or timed out
+    #[inline]
+    pub fn exec_cmd_result<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
+        &self,
+        cmd: T,
+        args: &[U],
+    ) -> CommandResult {
+        self.exec_cmd_in_dir_result(cmd, args, &self.current_dir)
+    }
+
+    fn exec_cmd_in_dir_result<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug, P: AsRef<Path>>(
+        &self,
+        cmd: T,
+        args: &[U],
+        dir: P,
+    ) -> CommandResult {
         log::trace!("Executing command {cmd:?} with args {args:?} from context");
         #[cfg(test)]
         {
             let command = crate::utils::display_command(&cmd, args);
+            if self.cmd_timeouts.contains(command.as_str()) {
+                return CommandResult::TimedOut;
+            }
             if let Some(output) = self
                 .cmd
                 .get(command.as_str())
                 .cloned()
                 .or_else(|| crate::utils::mock_cmd(&cmd, args))
             {
-                return output;
+                return match output {
+                    Some(output) => CommandResult::Success(output),
+                    None => CommandResult::Failed,
+                };
             }
         }
-        let mut cmd = create_command(cmd).ok()?;
+        let Ok(mut cmd) = create_command(cmd) else {
+            return CommandResult::Failed;
+        };
         #[cfg(test)]
         cmd.envs(&self.env.env);
         cmd.args(args).current_dir(dir);
-        exec_timeout(
+        exec_timeout_result(
             &mut cmd,
             Duration::from_millis(self.root_config.command_timeout),
         )

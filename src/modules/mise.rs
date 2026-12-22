@@ -2,6 +2,7 @@ use super::{Context, Module, ModuleConfig};
 
 use crate::configs::mise::MiseConfig;
 use crate::formatter::StringFormatter;
+use crate::utils::CommandResult;
 
 /// Creates a module with the current mise config
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
@@ -28,9 +29,12 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             })
             .map(|variable| match variable {
                 "symbol" => Some(Ok(config.symbol)),
-                "health" => match context.exec_cmd("mise", &["doctor"]) {
-                    Some(_) => Some(Ok(config.healthy_symbol)),
-                    None => Some(Ok(config.unhealthy_symbol)),
+                "health" => match context.exec_cmd_result("mise", &["doctor"]) {
+                    CommandResult::Success(_) => Some(Ok(config.healthy_symbol)),
+                    CommandResult::Failed => Some(Ok(config.unhealthy_symbol)),
+                    // A timeout says nothing about mise's health, so don't
+                    // report it as unhealthy.
+                    CommandResult::TimedOut => Some(Ok("")),
                 },
                 _ => None,
             })
@@ -146,6 +150,29 @@ mod tests {
             "on {} ",
             Color::Purple.bold().paint("mise unhealthy")
         ));
+        assert_eq!(expected, renderer.collect());
+
+        dir.close()
+    }
+
+    #[test]
+    fn folder_with_mise_config_file_doctor_timeout() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let config_path = dir.path().join(".mise.toml");
+
+        std::fs::File::create(config_path)?.sync_all()?;
+
+        let renderer = ModuleRenderer::new("mise")
+            .path(dir.path())
+            .config(toml::toml! {
+                [mise]
+                disabled = false
+            })
+            .cmd_timeout("mise doctor");
+
+        // Health is unknown after a timeout, so it renders empty rather
+        // than claiming mise is unhealthy.
+        let expected = Some(format!("on {} ", Color::Purple.bold().paint("mise ")));
         assert_eq!(expected, renderer.collect());
 
         dir.close()

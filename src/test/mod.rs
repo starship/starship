@@ -168,6 +168,12 @@ impl<'a> ModuleRenderer<'a> {
         self
     }
 
+    /// Mocks the given command as timing out instead of completing
+    pub fn cmd_timeout(mut self, key: &'a str) -> Self {
+        self.context.cmd_timeouts.insert(key);
+        self
+    }
+
     pub fn shell(mut self, shell: Shell) -> Self {
         self.context.shell = shell;
         self
