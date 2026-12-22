@@ -2,6 +2,8 @@ use super::{Context, Module, ModuleConfig};
 
 use crate::configs::xmake::XMakeConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
+use std::ffi::OsStr;
+use std::io::Write;
 
 /// Creates a module with the current `XMake` version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
@@ -31,8 +33,15 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             })
             .map(|variable| match variable {
                 "version" => {
+                    let mut project = tempfile::Builder::new().suffix(".lua").tempfile().ok()?;
+                    project.write_all(b"-- Starship version query\n").ok()?;
+                    let args = [
+                        OsStr::new("-F"),
+                        project.path().as_os_str(),
+                        OsStr::new("--version"),
+                    ];
                     let xmake_version =
-                        parse_xmake_version(&context.exec_cmd("xmake", &["--version"])?.stdout)?;
+                        parse_xmake_version(&context.exec_cmd("xmake", &args)?.stdout)?;
                     VersionFormatter::format_module_version(
                         module.get_name(),
                         &xmake_version,
