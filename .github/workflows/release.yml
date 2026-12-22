@@ -44,7 +44,6 @@ jobs:
         uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
         with:
           command: release-pr
-          config: ${{ github.ref_name == 'v1-main' && '.github/release-plz-v1-main.toml' || 'release-plz.toml' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -75,7 +74,6 @@ jobs:
         uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
         with:
           command: release
-          config: ${{ github.ref_name == 'v1-main' && '.github/release-plz-v1-main.toml' || 'release-plz.toml' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
