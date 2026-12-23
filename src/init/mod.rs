@@ -320,4 +320,53 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn bash_clears_status_after_empty_command() {
+        use crate::utils::exec_cmd;
+        use std::time::Duration;
+
+        let init = BASH_INIT.replace("::STARSHIP::", "starship_fake");
+        let script = format!(
+            r#"
+starship_fake() {{
+    if [[ "$1" == "time" ]]; then echo 1000; return; fi
+    printf 'ARGS:%s\n' "$*" >&2
+}}
+{init}
+# Draw the first prompt.
+starship_precmd_pre
+starship_precmd_post
+# Run a failing command, then draw the prompt.
+eval "$PS0"
+false
+starship_precmd_pre
+starship_precmd_post
+# Press Enter on an empty line, then draw the prompt.
+starship_precmd_pre
+starship_precmd_post
+"#
+        );
+
+        let Some(output) = exec_cmd(
+            "bash",
+            &["--norc", "--noprofile", "-c", &script],
+            Duration::from_secs(10),
+        ) else {
+            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
+            return;
+        };
+
+        let prompts: Vec<&str> = output
+            .stderr
+            .lines()
+            .filter_map(|line| line.strip_prefix("ARGS:prompt "))
+            .filter(|args| args.contains("--status="))
+            .collect();
+
+        assert_eq!(prompts.len(), 3, "{}", output.stderr);
+        assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
+        assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
+        assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
+    }
 }
