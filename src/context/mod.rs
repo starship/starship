@@ -6,6 +6,7 @@ use crate::utils::{CommandOutput, PathExt, read_file};
 use crate::modules;
 use crate::utils;
 use clap::Parser;
+use gix::config::tree::{Key, Safe};
 use gix::{Repository, ThreadSafeRepository};
 #[cfg(test)]
 use std::collections::HashMap;
@@ -368,6 +369,9 @@ impl<'a> Context<'a> {
                     ..gix::open::permissions::Config::all()
                 };
 
+                let bare_repository_override =
+                    Safe::BARE_REPOSITORY.validated_assignment("explicit".into())?;
+
                 let shared_repo =
                     match ThreadSafeRepository::discover_with_environment_overrides_opts(
                         &self.current_dir,
@@ -376,10 +380,13 @@ impl<'a> Context<'a> {
                             ..Default::default()
                         },
                         |options, trust| {
-                            options.permissions(gix::open::Permissions {
-                                config,
-                                ..gix::open::Permissions::default_for_level(trust)
-                            })
+                            // Implicitly treat bare repositories as untrusted
+                            options
+                                .config_overrides([bare_repository_override])
+                                .permissions(gix::open::Permissions {
+                                    config,
+                                    ..gix::open::Permissions::default_for_level(trust)
+                                })
                         },
                     ) {
                         Ok(repo) => repo,
@@ -1114,6 +1121,40 @@ mod tests {
             assert!(Properties::try_parse_from(["starship", flag, "--jobs"]).is_err());
             assert!(Properties::try_parse_from(["starship", flag, "--not-a-number"]).is_err());
         }
+    }
+
+    #[test]
+    fn git_discovery_treats_implicit_bare_repositories_as_explicit() -> io::Result<()> {
+        use crate::test::{ModuleRenderer, config_cmd_for_tests};
+        use crate::utils::create_command;
+        use gix::sec::Trust;
+
+        let dir = tempfile::tempdir()?;
+        let embedded = dir.path().join("embedded.git");
+        let mut init = create_command("git")?;
+        config_cmd_for_tests(&mut init);
+        init.args(["init", "--bare", "-q"]).arg(&embedded);
+        assert!(init.status()?.success());
+        let mut local_policy = create_command("git")?;
+        local_policy
+            .args(["-C"])
+            .arg(&embedded)
+            .args(["config", "safe.bareRepository", "all"]);
+        assert!(local_policy.status()?.success());
+
+        let context: Context = ModuleRenderer::new("git_status").path(&embedded).into();
+        let repo = context.get_git_repo().unwrap();
+        assert_eq!(
+            repo.trust,
+            Trust::Reduced,
+            "the injected explicit policy overrides both the unset default and repository-local config"
+        );
+        assert_eq!(
+            repo.use_git_executable(true),
+            Some(false),
+            "reduced trust must not run the Git executable"
+        );
+        dir.close()
     }
 
     #[test]
