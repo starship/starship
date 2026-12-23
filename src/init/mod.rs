@@ -345,6 +345,9 @@ starship_precmd_post
 # Press Enter on an empty line, then draw the prompt.
 starship_precmd_pre
 starship_precmd_post
+# Exit cleanly so the test also runs against the old script, where the
+# status from `false` is still set and the assertions below should fail.
+exit 0
 "#
         );
 
