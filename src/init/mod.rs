@@ -329,6 +329,13 @@ mod tests {
         let init = BASH_INIT.replace("::STARSHIP::", "starship_fake");
         let script = format!(
             r#"
+# The test drives PS0 by hand, which only exists in bash 4.4 and newer.
+# Older bash (including macOS /bin/bash 3.2) uses the DEBUG trap path,
+# which fires on every command of this script and cannot be driven here.
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+    echo SKIP_OLD_BASH >&2
+    exit 0
+fi
 starship_fake() {{
     if [[ "$1" == "time" ]]; then echo 1000; return; fi
     printf 'ARGS:%s\n' "$*" >&2
@@ -359,6 +366,11 @@ exit 0
             eprintln!("bash is not here, or is not a version these tests can ask: skipped");
             return;
         };
+
+        if output.stderr.contains("SKIP_OLD_BASH") {
+            eprintln!("bash is older than 4.4: skipped");
+            return;
+        }
 
         let prompts: Vec<&str> = output
             .stderr
