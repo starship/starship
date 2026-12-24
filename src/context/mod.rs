@@ -41,8 +41,11 @@ pub use jj_repo::mock_jj_cmd;
 /// The data contained within Context will be relevant to this particular rendering
 /// of the prompt.
 pub struct Context<'a> {
-    /// The deserialized configuration map from the user's `starship.toml` file.
+    /// The deserialized configuration map from the user's configuration file.
     pub config: StarshipConfig,
+
+    /// The path of the configuration file that was loaded, if any.
+    config_file_path: Option<PathBuf>,
 
     /// The current working directory that starship is being called in.
     pub current_dir: PathBuf,
@@ -142,7 +145,8 @@ impl<'a> Context<'a> {
         logical_path: PathBuf,
         env: Env<'a>,
     ) -> Self {
-        let config = StarshipConfig::initialize(get_config_path_os(&env).as_deref());
+        let (config, config_file_path) =
+            StarshipConfig::initialize_from_paths(&get_config_paths(&env));
 
         // If the vector is zero-length, we should pretend that we didn't get a
         // pipestatus at all (since this is the input `--pipestatus=""`)
@@ -178,6 +182,7 @@ impl<'a> Context<'a> {
 
         Self {
             config,
+            config_file_path,
             properties,
             current_dir,
             logical_dir,
@@ -517,8 +522,16 @@ impl<'a> Context<'a> {
         read_file(self.current_dir.join(file_name)).ok()
     }
 
+    /// Return the path of the configuration file that was loaded for this context, if any.
     pub fn get_config_path_os(&self) -> Option<OsString> {
-        get_config_path_os(&self.env)
+        self.config_file_path
+            .as_ref()
+            .map(|p| p.as_os_str().to_os_string())
+    }
+
+    /// Return the ordered list of candidate configuration file paths for this context.
+    pub fn get_config_paths(&self) -> Vec<PathBuf> {
+        get_config_paths(&self.env)
     }
 
     /// Checks if it is a SSH session
@@ -556,18 +569,39 @@ fn home_dir(env: &Env) -> Option<PathBuf> {
     utils::home_dir()
 }
 
-/// The configuration file a new context reads.
+/// The ordered list of candidate configuration file paths a context should search.
 ///
-/// In-crate unit tests read only explicitly mocked configuration. Integration
-/// tests compile the library normally and must isolate their own environment.
-fn get_config_path_os(env: &Env) -> Option<OsString> {
-    if cfg!(test) && env.get_env_os("STARSHIP_CONFIG").is_none() && env.get_env("HOME").is_none() {
-        return None;
-    }
+/// Precedence:
+/// 1. `$STARSHIP_CONFIG` (exclusive; no fallback if set)
+/// 2. `<config_home>/starship/config.toml` where `<config_home>` is `$XDG_CONFIG_HOME`
+///    (if set and absolute) or `<home>/.config`
+/// 3. `<home>/.config/starship.toml` (legacy fallback)
+///
+/// In-crate unit tests read only explicitly mocked configuration (`STARSHIP_CONFIG`,
+/// `XDG_CONFIG_HOME`, or `HOME`). Integration tests compile the library normally and
+/// must isolate their own environment.
+pub(crate) fn get_config_paths(env: &Env) -> Vec<PathBuf> {
     if let Some(config_path) = env.get_env_os("STARSHIP_CONFIG") {
-        return Some(config_path);
+        return vec![PathBuf::from(config_path)];
     }
-    Some(home_dir(env)?.join(".config").join("starship.toml").into())
+
+    let home = if cfg!(test) {
+        env.get_env_os("HOME").map(PathBuf::from)
+    } else {
+        utils::home_dir()
+    };
+
+    let config_home = utils::xdg_dir_from_env_os(env.get_env_os("XDG_CONFIG_HOME"))
+        .or_else(|| home.as_ref().map(|h| h.join(".config")));
+
+    let mut paths = Vec::with_capacity(2);
+    if let Some(config_home) = config_home {
+        paths.push(config_home.join("starship").join("config.toml"));
+    }
+    if let Some(home) = home {
+        paths.push(home.join(".config").join("starship.toml"));
+    }
+    paths
 }
 
 #[derive(Debug)]
@@ -1459,23 +1493,66 @@ mod tests {
     #[test]
     fn unit_test_configuration_requires_an_explicit_config_or_home() {
         let mut environment = Env::default();
-        assert_eq!(None, super::get_config_path_os(&environment));
+        assert!(super::get_config_paths(&environment).is_empty());
 
-        environment.insert("HOME", "/test-home".to_owned());
+        let test_home = if cfg!(windows) {
+            PathBuf::from(r"C:\test-home")
+        } else {
+            PathBuf::from("/test-home")
+        };
+        let xdg_home = if cfg!(windows) {
+            PathBuf::from(r"C:\custom-xdg")
+        } else {
+            PathBuf::from("/custom-xdg")
+        };
+
+        // XDG_CONFIG_HOME alone does not fall back to host home dir in unit tests
+        environment.insert("XDG_CONFIG_HOME", xdg_home.to_string_lossy().into_owned());
         assert_eq!(
-            Some(
-                PathBuf::from("/test-home")
-                    .join(".config")
-                    .join("starship.toml")
-                    .into_os_string()
-            ),
-            super::get_config_path_os(&environment),
+            vec![xdg_home.join("starship").join("config.toml")],
+            super::get_config_paths(&environment),
         );
 
+        // XDG_CONFIG_HOME + HOME searches XDG first, then legacy ~/.config/starship.toml
+        environment.insert("HOME", test_home.to_string_lossy().into_owned());
+        assert_eq!(
+            vec![
+                xdg_home.join("starship").join("config.toml"),
+                test_home.join(".config").join("starship.toml"),
+            ],
+            super::get_config_paths(&environment),
+        );
+
+        // Relative or empty XDG_CONFIG_HOME is ignored per XDG spec
+        environment.insert("XDG_CONFIG_HOME", "relative/path".to_owned());
+        assert_eq!(
+            vec![
+                test_home
+                    .join(".config")
+                    .join("starship")
+                    .join("config.toml"),
+                test_home.join(".config").join("starship.toml"),
+            ],
+            super::get_config_paths(&environment),
+        );
+
+        environment.insert("XDG_CONFIG_HOME", String::new());
+        assert_eq!(
+            vec![
+                test_home
+                    .join(".config")
+                    .join("starship")
+                    .join("config.toml"),
+                test_home.join(".config").join("starship.toml"),
+            ],
+            super::get_config_paths(&environment),
+        );
+
+        // STARSHIP_CONFIG takes exclusive precedence
         environment.insert("STARSHIP_CONFIG", "/explicit/starship.toml".to_owned());
         assert_eq!(
-            Some(PathBuf::from("/explicit/starship.toml").into_os_string()),
-            super::get_config_path_os(&environment),
+            vec![PathBuf::from("/explicit/starship.toml")],
+            super::get_config_paths(&environment),
         );
     }
 

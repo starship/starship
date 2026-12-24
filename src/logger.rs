@@ -6,6 +6,7 @@ use std::{
     cmp,
     collections::HashSet,
     env,
+    ffi::OsString,
     fs::{self, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
@@ -19,26 +20,48 @@ pub struct StarshipLogger {
     log_level: Level,
 }
 
-/// Returns the path to the log directory.
-pub fn get_log_dir() -> PathBuf {
-    env::var_os("STARSHIP_CACHE").map_or_else(
-        || {
-            utils::home_dir()
-                .map(|home| home.join(".cache"))
-                .or_else(dirs::cache_dir)
-                .unwrap_or_else(std::env::temp_dir)
-                .join("starship")
-        },
-        PathBuf::from,
+fn get_cache_dir_with(
+    starship_cache: Option<OsString>,
+    xdg_cache_home: Option<OsString>,
+    home_dir: Option<PathBuf>,
+) -> PathBuf {
+    if let Some(cache_dir) = starship_cache.filter(|val| !val.is_empty()) {
+        return PathBuf::from(cache_dir);
+    }
+
+    utils::xdg_dir_from_env_os(xdg_cache_home)
+        .or_else(|| home_dir.map(|home| home.join(".cache")))
+        .or_else(dirs::cache_dir)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("starship")
+}
+
+fn get_legacy_cache_dir_with(
+    starship_cache: Option<OsString>,
+    home_dir: Option<PathBuf>,
+) -> Option<PathBuf> {
+    if starship_cache.is_some_and(|val| !val.is_empty()) {
+        return None;
+    }
+
+    home_dir.map(|home| home.join(".cache").join("starship"))
+}
+
+/// Returns the path to the cache/log directory.
+pub fn get_cache_dir() -> PathBuf {
+    get_cache_dir_with(
+        env::var_os("STARSHIP_CACHE"),
+        env::var_os("XDG_CACHE_HOME"),
+        utils::home_dir(),
     )
 }
 
-/// Deletes all log files in the log directory that were modified more than 24 hours ago.
-pub fn cleanup_log_files<P: AsRef<Path>>(path: P) {
-    let log_dir = path.as_ref();
+/// Deletes all log files in the given directory that were modified more than 24 hours ago.
+/// Returns `true` if the directory was readable.
+fn cleanup_log_files_inner(log_dir: &Path) -> bool {
     let Ok(log_files) = fs::read_dir(log_dir) else {
         // Avoid noisily handling errors in this cleanup function.
-        return;
+        return false;
     };
 
     for file in log_files {
@@ -77,14 +100,58 @@ pub fn cleanup_log_files<P: AsRef<Path>>(path: P) {
 
         // Delete the file if it hasn't changed in 24 hours.
         if modified.elapsed().unwrap_or_default().as_secs() > 60 * 60 * 24 {
-            let _ = fs::remove_file(file.path());
+            match fs::remove_file(file.path()) {
+                Ok(()) => log::trace!("Removed expired log file {:?}", file.path()),
+                Err(err) => {
+                    log::debug!("Failed to remove expired log file {:?}: {err}", file.path());
+                }
+            }
+        }
+    }
+
+    true
+}
+
+/// Deletes all log files in the log directory that were modified more than 24 hours ago.
+pub fn cleanup_log_files<P: AsRef<Path>>(path: P) {
+    cleanup_log_files_inner(path.as_ref());
+}
+
+/// Deletes expired log files in the active cache directory and, when distinct,
+/// cleans the legacy `~/.cache/starship` directory and removes it if empty.
+pub fn cleanup_log_dirs() {
+    let starship_cache = env::var_os("STARSHIP_CACHE");
+    let home_dir = utils::home_dir();
+    let new_dir = get_cache_dir_with(
+        starship_cache.clone(),
+        env::var_os("XDG_CACHE_HOME"),
+        home_dir.clone(),
+    );
+    let legacy_dir = get_legacy_cache_dir_with(starship_cache, home_dir);
+    cleanup_log_dirs_in(&new_dir, legacy_dir.as_deref());
+}
+
+fn cleanup_log_dirs_in(new_dir: &Path, legacy_dir: Option<&Path>) {
+    log::debug!("Cleaning expired log files in cache dir {new_dir:?}");
+    cleanup_log_files_inner(new_dir);
+
+    if let Some(old_dir) = legacy_dir
+        && old_dir != new_dir
+        && !same_file::is_same_file(new_dir, old_dir).unwrap_or(false)
+    {
+        log::debug!("Checking legacy cache dir {old_dir:?} for expired log files");
+        if cleanup_log_files_inner(old_dir) {
+            match fs::remove_dir(old_dir) {
+                Ok(()) => log::debug!("Removed empty legacy cache dir {old_dir:?}"),
+                Err(err) => log::debug!("Did not remove legacy cache dir {old_dir:?}: {err}"),
+            }
         }
     }
 }
 
 impl Default for StarshipLogger {
     fn default() -> Self {
-        let log_dir = get_log_dir();
+        let log_dir = get_cache_dir();
 
         if let Err(err) = fs::create_dir_all(&log_dir) {
             eprintln!("Unable to create log dir {log_dir:?}: {err:?}!");
@@ -445,5 +512,118 @@ mod test {
         assert!(!old_file.exists(), "File {old_file:?} should not exist");
 
         log_dir.close()
+    }
+
+    #[test]
+    fn test_get_cache_dir_precedence() {
+        let home = if cfg!(windows) {
+            PathBuf::from(r"C:\test-home")
+        } else {
+            PathBuf::from("/test-home")
+        };
+        let xdg_cache = if cfg!(windows) {
+            PathBuf::from(r"C:\xdg-cache")
+        } else {
+            PathBuf::from("/xdg-cache")
+        };
+        let explicit_cache = if cfg!(windows) {
+            PathBuf::from(r"C:\explicit-cache")
+        } else {
+            PathBuf::from("/explicit-cache")
+        };
+
+        // STARSHIP_CACHE wins over XDG_CACHE_HOME and HOME
+        assert_eq!(
+            get_cache_dir_with(
+                Some(explicit_cache.as_os_str().to_os_string()),
+                Some(xdg_cache.as_os_str().to_os_string()),
+                Some(home.clone()),
+            ),
+            explicit_cache
+        );
+
+        // XDG_CACHE_HOME wins over HOME/.cache
+        assert_eq!(
+            get_cache_dir_with(
+                None,
+                Some(xdg_cache.as_os_str().to_os_string()),
+                Some(home.clone()),
+            ),
+            xdg_cache.join("starship")
+        );
+
+        // Relative or empty XDG_CACHE_HOME is ignored per XDG spec
+        assert_eq!(
+            get_cache_dir_with(
+                None,
+                Some(OsString::from("relative/cache")),
+                Some(home.clone())
+            ),
+            home.join(".cache").join("starship")
+        );
+        assert_eq!(
+            get_cache_dir_with(None, Some(OsString::new()), Some(home.clone())),
+            home.join(".cache").join("starship")
+        );
+
+        // Legacy dir is suppressed when STARSHIP_CACHE is set
+        assert_eq!(
+            get_legacy_cache_dir_with(
+                Some(explicit_cache.as_os_str().to_os_string()),
+                Some(home.clone()),
+            ),
+            None
+        );
+        assert_eq!(
+            get_legacy_cache_dir_with(None, Some(home.clone())),
+            Some(home.join(".cache").join("starship"))
+        );
+    }
+
+    #[test]
+    fn test_cleanup_log_dirs_removes_empty_legacy_dir_and_preserves_other_files() -> io::Result<()>
+    {
+        let root = tempfile::tempdir()?;
+        let new_dir = root.path().join("xdg_cache").join("starship");
+        let old_dir = root.path().join("legacy_cache").join("starship");
+        fs::create_dir_all(&new_dir)?;
+        fs::create_dir_all(&old_dir)?;
+
+        let times = FileTimes::new()
+            .set_accessed(SystemTime::UNIX_EPOCH)
+            .set_modified(SystemTime::UNIX_EPOCH);
+
+        let new_expired = new_dir.join("session_expired.log");
+        let old_expired = old_dir.join("session_expired.log");
+        let other_file = old_dir.join("keep_me.txt");
+
+        for path in [&new_expired, &old_expired, &other_file] {
+            let f = File::create(path)?;
+            match f.set_times(times) {
+                Err(err) if err.kind() == io::ErrorKind::PermissionDenied => return Ok(()),
+                other => other,
+            }?;
+            f.sync_all()?;
+        }
+
+        // First run: both expired logs deleted, but old_dir stays because other_file is present
+        cleanup_log_dirs_in(&new_dir, Some(&old_dir));
+        assert!(!new_expired.exists());
+        assert!(!old_expired.exists());
+        assert!(other_file.exists(), "unrelated file must not be deleted");
+        assert!(old_dir.exists(), "non-empty legacy dir must not be removed");
+        assert!(new_dir.exists(), "active cache dir must not be removed");
+
+        // Once unrelated file is gone, empty legacy dir is removed
+        fs::remove_file(&other_file)?;
+        cleanup_log_dirs_in(&new_dir, Some(&old_dir));
+        assert!(!old_dir.exists(), "empty legacy dir should be removed");
+        assert!(new_dir.exists(), "active cache dir must still exist");
+
+        // When new_dir == old_dir, active dir must never be removed even if empty
+        cleanup_log_dirs_in(&new_dir, Some(&new_dir));
+        assert!(new_dir.exists(), "active cache dir must never be removed");
+
+        root.close()
     }
 }
