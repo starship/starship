@@ -21,7 +21,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
     // Read the total number of added and deleted lines from "fossil diff -i --numstat"
     let output = context
-        .exec_cmd("fossil", &["diff", "-i", "--numstat"])?
+        .exec_fossil_cmd(&["diff", "-i", "--numstat"])?
         .stdout;
     let stats = FossilDiff::parse(&output, config.only_nonzero_diffs);
 
@@ -260,6 +260,57 @@ mod tests {
             deleted: "",
         };
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn test_fossil_metrics_without_no_th_hook_support() -> io::Result<()> {
+        let tempdir = fixture_repo(FixtureProvider::Fossil)?;
+        let actual = ModuleRenderer::new("fossil_metrics")
+            .path(tempdir.path())
+            .config(toml::toml! {
+                [fossil_metrics]
+                disabled = false
+            })
+            .cmd(
+                "fossil version --no-th-hook",
+                Some(crate::utils::CommandOutput {
+                    stdout: String::new(),
+                    stderr: String::from(
+                        "unrecognized command-line option or missing argument: --no-th-hook\n",
+                    ),
+                }),
+            )
+            .cmd("fossil diff -i --numstat --no-th-hook", None)
+            .cmd(
+                "fossil diff -i --numstat",
+                Some(crate::utils::CommandOutput {
+                    stdout: String::from("         1          4 TOTAL over 1 changed file\n"),
+                    stderr: String::new(),
+                }),
+            )
+            .collect();
+        let expected = Some(format!(
+            "{} {} ",
+            Color::Green.bold().paint("+1"),
+            Color::Red.bold().paint("-4")
+        ));
+        assert_eq!(expected, actual);
+        tempdir.close()
+    }
+
+    #[test]
+    fn test_fossil_metrics_fails_closed_when_probe_fails() -> io::Result<()> {
+        let tempdir = fixture_repo(FixtureProvider::Fossil)?;
+        let actual = ModuleRenderer::new("fossil_metrics")
+            .path(tempdir.path())
+            .config(toml::toml! {
+                [fossil_metrics]
+                disabled = false
+            })
+            .cmd("fossil version --no-th-hook", None)
+            .collect();
+        assert_eq!(None, actual);
+        tempdir.close()
     }
 
     fn expect_fossil_metrics_with_config(
