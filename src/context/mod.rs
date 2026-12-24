@@ -66,6 +66,9 @@ pub struct Context<'a> {
     /// Private field to store JJ information for modules who need it
     jj_repo: OnceLock<Option<JJRepo>>,
 
+    /// Cached result of whether `fossil` accepts `--no-th-hook`
+    fossil_supports_no_th_hook: OnceLock<Option<bool>>,
+
     /// The shell the user is assumed to be running
     pub shell: Shell,
 
@@ -186,6 +189,7 @@ impl<'a> Context<'a> {
             dir_contents: OnceLock::new(),
             git_repo: OnceLock::new(),
             jj_repo: OnceLock::new(),
+            fossil_supports_no_th_hook: OnceLock::new(),
             shell,
             target,
             width,
@@ -478,6 +482,39 @@ impl<'a> Context<'a> {
         args: &[U],
     ) -> Option<CommandOutput> {
         self.command(cmd).args(args).run().ok()
+    }
+
+    /// Suppress repository TH1 hooks on Fossil builds that support them.
+    pub fn exec_fossil_cmd(&self, args: &[&str]) -> Option<CommandOutput> {
+        let supports_no_th_hook = *self
+            .fossil_supports_no_th_hook
+            .get_or_init(|| self.probe_fossil_no_th_hook());
+
+        let mut command = self.command("fossil");
+        command.args(args);
+        if supports_no_th_hook? {
+            command.arg("--no-th-hook");
+        }
+        command.run().ok()
+    }
+
+    fn probe_fossil_no_th_hook(&self) -> Option<bool> {
+        let result = self
+            .command("fossil")
+            .args(["version", "--no-th-hook"])
+            .in_empty_dir()
+            .run();
+        let stderr = match result {
+            Ok(output) if output.stdout.is_empty() => output.stderr,
+            Ok(_) => return Some(true),
+            Err(utils::CommandError::Failed { stderr, .. }) => stderr,
+            Err(_) => return None,
+        };
+        if stderr.contains("--no-th-hook") && stderr.to_ascii_lowercase().contains("unrecognized") {
+            Some(false)
+        } else {
+            None
+        }
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
