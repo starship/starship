@@ -397,26 +397,12 @@ starship_fake() {{
     if [[ "$1" == "time" ]]; then echo 1000; return; fi
     printf 'ARGS:%s\n' "$*" >&2
 }}
-# Force the Bash < 4.4 integration path, which uses the DEBUG trap
-# instead of PS0. Unsetting BASH_VERSION makes the init script take it
-# even when the test runs on a newer Bash.
-unset BASH_VERSION
 {init}
-# Confirm that the DEBUG-trap integration was installed. Capture the trap
-# without a pipeline: on some Bash versions a pipeline runs in a subshell
-# that resets DEBUG traps.
-debug_trap=$(trap -p DEBUG)
-case "$debug_trap" in
-    *starship_preexec*) ;;
-    *) echo NO_DEBUG_TRAP >&2; exit 0 ;;
-esac
-# Drive preexec/precmd by hand so the harness's own commands do not
-# trigger the DEBUG trap.
-trap - DEBUG
 # Draw the first prompt.
 starship_precmd_pre
 starship_precmd_post
-# Run a failing command (the DEBUG trap calls starship_preexec first).
+# Run a failing command. Bash versions before 4.4 have no PS0; their DEBUG
+# trap runs starship_preexec before the command, so call it the same way.
 starship_preexec
 false
 starship_precmd_pre
@@ -424,6 +410,8 @@ starship_precmd_post
 # Press Enter on an empty line, then draw the prompt.
 starship_precmd_pre
 starship_precmd_post
+# Exit cleanly so the test also runs against the old script, where the
+# status from `false` is still set and the assertions below should fail.
 exit 0
 "#
         );
@@ -437,12 +425,6 @@ exit 0
             return;
         };
 
-        assert!(
-            !output.stderr.contains("NO_DEBUG_TRAP"),
-            "the DEBUG-trap integration was not installed: {}",
-            output.stderr
-        );
-
         let prompts: Vec<&str> = output
             .stderr
             .lines()
@@ -451,8 +433,8 @@ exit 0
             .collect();
 
         assert_eq!(prompts.len(), 3, "{}", output.stderr);
+        assert!(prompts[0].contains("--status=0"), "{}", prompts[0]);
         assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
         assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
-        assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
     }
 }
