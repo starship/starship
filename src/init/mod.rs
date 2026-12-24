@@ -384,4 +384,72 @@ exit 0
         assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
         assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
     }
+
+    #[test]
+    fn bash_clears_status_after_empty_command_debug_trap() {
+        use crate::utils::exec_cmd;
+        use std::time::Duration;
+
+        let init = BASH_INIT.replace("::STARSHIP::", "starship_fake");
+        let script = format!(
+            r#"
+starship_fake() {{
+    if [[ "$1" == "time" ]]; then echo 1000; return; fi
+    printf 'ARGS:%s\n' "$*" >&2
+}}
+# Force the Bash < 4.4 integration path, which uses the DEBUG trap
+# instead of PS0. Unsetting BASH_VERSION makes the init script take it
+# even when the test runs on a newer Bash.
+unset BASH_VERSION
+{init}
+# Confirm that the DEBUG-trap integration was installed.
+if ! trap -p DEBUG | grep -q starship_preexec; then
+    echo NO_DEBUG_TRAP >&2
+    exit 0
+fi
+# Drive preexec/precmd by hand so the harness's own commands do not
+# trigger the DEBUG trap.
+trap - DEBUG
+# Draw the first prompt.
+starship_precmd_pre
+starship_precmd_post
+# Run a failing command (the DEBUG trap calls starship_preexec first).
+starship_preexec
+false
+starship_precmd_pre
+starship_precmd_post
+# Press Enter on an empty line, then draw the prompt.
+starship_precmd_pre
+starship_precmd_post
+exit 0
+"#
+        );
+
+        let Some(output) = exec_cmd(
+            "bash",
+            &["--norc", "--noprofile", "-c", &script],
+            Duration::from_secs(10),
+        ) else {
+            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
+            return;
+        };
+
+        assert!(
+            !output.stderr.contains("NO_DEBUG_TRAP"),
+            "the DEBUG-trap integration was not installed: {}",
+            output.stderr
+        );
+
+        let prompts: Vec<&str> = output
+            .stderr
+            .lines()
+            .filter_map(|line| line.strip_prefix("ARGS:prompt "))
+            .filter(|args| args.contains("--status="))
+            .collect();
+
+        assert_eq!(prompts.len(), 3, "{}", output.stderr);
+        assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
+        assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
+        assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
+    }
 }
