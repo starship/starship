@@ -402,11 +402,14 @@ starship_fake() {{
 # even when the test runs on a newer Bash.
 unset BASH_VERSION
 {init}
-# Confirm that the DEBUG-trap integration was installed.
-if ! trap -p DEBUG | grep -q starship_preexec; then
-    echo NO_DEBUG_TRAP >&2
-    exit 0
-fi
+# Confirm that the DEBUG-trap integration was installed. Capture the trap
+# without a pipeline: on some Bash versions a pipeline runs in a subshell
+# that resets DEBUG traps.
+debug_trap=$(trap -p DEBUG)
+case "$debug_trap" in
+    *starship_preexec*) ;;
+    *) echo NO_DEBUG_TRAP >&2; exit 0 ;;
+esac
 # Drive preexec/precmd by hand so the harness's own commands do not
 # trigger the DEBUG trap.
 trap - DEBUG
