@@ -341,6 +341,10 @@ starship_fake() {{
     printf 'ARGS:%s\n' "$*" >&2
 }}
 {init}
+# On Bash versions before 4.4 the init installed a DEBUG trap. Clear it so
+# the harness's own commands do not retrigger starship_preexec, then drive
+# preexec/precmd by hand in the same order the trap and PROMPT_COMMAND do.
+trap - DEBUG
 # Draw the first prompt.
 starship_precmd_pre
 starship_precmd_post
@@ -398,6 +402,10 @@ starship_fake() {{
     printf 'ARGS:%s\n' "$*" >&2
 }}
 {init}
+# On Bash versions before 4.4 the init installed a DEBUG trap. Clear it so
+# the harness's own commands do not retrigger starship_preexec, then drive
+# preexec/precmd by hand in the same order the trap and PROMPT_COMMAND do.
+trap - DEBUG
 # Draw the first prompt.
 starship_precmd_pre
 starship_precmd_post
