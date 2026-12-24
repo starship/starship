@@ -30,7 +30,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     };
 
     let truncated_branch_name = {
-        let output = context.exec_cmd("fossil", &["branch", "current"])?.stdout;
+        let output = context.exec_fossil_cmd(&["branch", "current"])?.stdout;
         truncate_text(output.trim(), len, config.truncation_symbol)
     };
 
@@ -165,6 +165,56 @@ mod tests {
                 Expect::TruncationSymbol("%"),
             ],
         );
+        tempdir.close()
+    }
+
+    #[test]
+    fn test_fossil_branch_without_no_th_hook_support() -> io::Result<()> {
+        let tempdir = fixture_repo(FixtureProvider::Fossil)?;
+        let actual = ModuleRenderer::new("fossil_branch")
+            .path(tempdir.path())
+            .config(toml::toml! {
+                [fossil_branch]
+                disabled = false
+            })
+            .cmd(
+                "fossil version --no-th-hook",
+                Some(crate::utils::CommandOutput {
+                    stdout: String::new(),
+                    stderr: String::from(
+                        "unrecognized command-line option or missing argument: --no-th-hook\n",
+                    ),
+                }),
+            )
+            .cmd("fossil branch current --no-th-hook", None)
+            .cmd(
+                "fossil branch current",
+                Some(crate::utils::CommandOutput {
+                    stdout: String::from("stock-branch\n"),
+                    stderr: String::new(),
+                }),
+            )
+            .collect();
+        let expected = Some(format!(
+            "on {} ",
+            Color::Purple.bold().paint("\u{e0a0} stock-branch")
+        ));
+        assert_eq!(expected, actual);
+        tempdir.close()
+    }
+
+    #[test]
+    fn test_fossil_branch_fails_closed_when_probe_fails() -> io::Result<()> {
+        let tempdir = fixture_repo(FixtureProvider::Fossil)?;
+        let actual = ModuleRenderer::new("fossil_branch")
+            .path(tempdir.path())
+            .config(toml::toml! {
+                [fossil_branch]
+                disabled = false
+            })
+            .cmd("fossil version --no-th-hook", None)
+            .collect();
+        assert_eq!(None, actual);
         tempdir.close()
     }
 

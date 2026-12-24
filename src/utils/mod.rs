@@ -470,7 +470,11 @@ Elixir 1.10 (compiled with Erlang/OTP 22)\n",
             stdout: String::from("Fennel 1.2.1 on PUC Lua 5.4\n"),
             stderr: String::default(),
         }),
-        "fossil branch current" => Some(CommandOutput {
+        "fossil version --no-th-hook" => Some(CommandOutput {
+            stdout: String::from("This is fossil version 2.28\n"),
+            stderr: String::default(),
+        }),
+        "fossil branch current" | "fossil branch current --no-th-hook" => Some(CommandOutput {
             stdout: String::from("topic-branch"),
             stderr: String::default(),
         }),
@@ -480,14 +484,16 @@ Elixir 1.10 (compiled with Erlang/OTP 22)\n",
                 stderr: String::default(),
             })
         }
-        "fossil diff -i --numstat" => Some(CommandOutput {
-            stdout: String::from(
-                "\
+        "fossil diff -i --numstat" | "fossil diff -i --numstat --no-th-hook" => {
+            Some(CommandOutput {
+                stdout: String::from(
+                    "\
          3          2 README.md
          3          2 TOTAL over 1 changed files",
-            ),
-            stderr: String::default(),
-        }),
+                ),
+                stderr: String::default(),
+            })
+        }
         "gleam --version" => Some(CommandOutput {
             stdout: String::from("gleam 1.0.0\n"),
             stderr: String::default(),
