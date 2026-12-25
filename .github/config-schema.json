@@ -4629,7 +4629,7 @@
           "default": "🌐 "
         },
         "trim_at": {
-          "type": "string",
+          "$ref": "#/$defs/VecOr_string",
           "default": "."
         },
         "detect_env_vars": {
@@ -4660,6 +4660,19 @@
         }
       },
       "additionalProperties": false
+    },
+    "VecOr_string": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "JavaConfig": {
       "type": "object",
@@ -6212,19 +6225,6 @@
         }
       },
       "additionalProperties": false
-    },
-    "VecOr_string": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      ]
     },
     "PulumiConfig": {
       "type": "object",
