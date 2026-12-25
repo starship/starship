@@ -3356,7 +3356,7 @@ dependencies = [
 
 [[package]]
 name = "starship"
-version = "1.28.1"
+version = "1.28.2"
 dependencies = [
  "anstream",
  "clap",

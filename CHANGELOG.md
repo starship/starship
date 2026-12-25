@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.28.2](https://github.com/starship/starship/compare/v1.28.1...v1.28.2) - 2026-12-25
+
+### Other
+
+- *(deps)* update rust crate quick-xml to 0.43.0 (v1-main) ([#8010](https://github.com/starship/starship/pull/8010))
+- *(deps)* update rust crate notify-rust to 4.19.1
+- *(deps)* update rust crate toml_edit to 0.25.22
+
 ## [1.28.1](https://github.com/starship/starship/compare/v1.28.0...v1.28.1) - 2026-12-19
 
 **Security**: This release contains fixes for GHSA-m9f3-8c77-j6v5 and GHSA-2jjw-h2m9-gg6v.
