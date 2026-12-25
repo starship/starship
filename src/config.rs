@@ -142,7 +142,7 @@ impl StarshipConfig {
                 Some(parsed)
             }
             Err(error) => {
-                log::error!("Unable to parse the config file: {error}");
+                log::error!("Unable to parse the config file at {config_file_path:?}: {error}");
                 None
             }
         }
