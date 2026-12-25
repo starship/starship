@@ -10,7 +10,14 @@ $null = New-Module starship {
             # Resolve the actual/physical path
             # NOTE: ProviderPath is only a physical filesystem path for the "FileSystem" provider
             # E.g. `Dev:\` -> `C:\Users\Joe Bloggs\Dev\`
-            Path = $cwd.ProviderPath;
+            # Some providers (e.g. `Alias:` and `Function:`) have no physical path, so fall back
+            # to the logical path instead of passing an empty `--path` argument to starship.
+            Path =
+                if ($cwd.ProviderPath) {
+                    $cwd.ProviderPath
+                } else {
+                    $cwd.Path
+                };
             # Resolve the provider-logical path
             # NOTE: Attempt to trim any "provider prefix" from the path string.
             # E.g. `Microsoft.PowerShell.Core\FileSystem::Dev:\` -> `Dev:\`
@@ -115,10 +122,18 @@ $null = New-Module starship {
         $jobs = @(Get-Job | Where-Object { $_.State -eq 'Running' }).Count
 
         $cwd = Get-Cwd
-        $arguments = @(
-            "prompt"
-            "--path=$($cwd.Path)",
-            "--logical-path=$($cwd.LogicalPath)",
+        $arguments = @("prompt")
+
+        # Only forward paths that are present, since `--path=` with an empty value is rejected
+        if ($cwd.Path) {
+            $arguments += "--path=$($cwd.Path)"
+        }
+
+        if ($cwd.LogicalPath) {
+            $arguments += "--logical-path=$($cwd.LogicalPath)"
+        }
+
+        $arguments += @(
             "--terminal-width=$($Host.UI.RawUI.WindowSize.Width)",
             "--jobs=$($jobs)"
         )
