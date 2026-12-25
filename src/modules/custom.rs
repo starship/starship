@@ -10,8 +10,10 @@ use process_control::{ChildExt, Control, Output};
 use super::{Context, Module, ModuleConfig};
 
 use crate::{
-    config::Either, configs::custom::CustomConfig, formatter::StringFormatter,
-    utils::create_command,
+    config::Either,
+    configs::custom::CustomConfig,
+    formatter::StringFormatter,
+    utils::{self, create_command},
 };
 
 /// Creates a custom module with some configuration
@@ -190,7 +192,7 @@ fn shell_command(cmd: &str, config: &CustomConfig, context: &Context) -> Option<
         command.arg(cmd);
     }
 
-    let mut child = match command.spawn() {
+    let mut child = match utils::spawn(&mut command) {
         Ok(child) => child,
         Err(error) => {
             log::debug!(

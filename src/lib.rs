@@ -19,6 +19,7 @@ pub mod logger;
 pub mod module;
 mod modules;
 mod painted;
+mod parallel;
 pub mod print;
 mod segment;
 mod utils;
@@ -33,8 +34,8 @@ pub fn num_configured_starship_threads() -> Option<usize> {
         .and_then(|s| s.parse().ok())
 }
 
-/// Return the maximum number of threads for the global thread-pool.
-pub fn num_rayon_threads() -> usize {
+/// Return the maximum number of threads for the thread pool.
+pub fn num_threads() -> usize {
     num_configured_starship_threads()
         // Default to the number of logical cores,
         // but restrict the number of threads to 8

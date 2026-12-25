@@ -2518,6 +2518,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "paralight"
+version = "0.0.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1fd86670643194c05bc03b5bab6f2b2e6125f56dca1d7e84533478755c569b5"
+dependencies = [
+ "crossbeam-utils",
+ "nix 0.32.0",
+ "scopeguard",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2899,26 +2911,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60aa6af80be32871323012e02e6e65f8a7cc7890931ae421d217ad8fe0df2ccf"
 dependencies = [
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "rayon"
-version = "1.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d"
-dependencies = [
- "either",
- "rayon-core",
-]
-
-[[package]]
-name = "rayon-core"
-version = "1.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
-dependencies = [
- "crossbeam-deque",
- "crossbeam-utils",
 ]
 
 [[package]]
@@ -3378,6 +3370,7 @@ dependencies = [
  "nu-ansi-term",
  "open",
  "os_info",
+ "paralight",
  "parking_lot 0.13.0",
  "path-slash",
  "pest",
@@ -3386,7 +3379,6 @@ dependencies = [
  "proptest",
  "quick-xml 0.43.0",
  "rand 0.10.5",
- "rayon",
  "regex",
  "rust-ini",
  "same-file",

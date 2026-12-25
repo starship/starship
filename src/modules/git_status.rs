@@ -3,7 +3,7 @@ use super::{Context, Module, ModuleConfig};
 use crate::configs::git_status::GitStatusConfig;
 use crate::formatter::StringFormatter;
 use crate::segment::Segment;
-use crate::{context, num_configured_starship_threads, num_rayon_threads};
+use crate::{context, num_configured_starship_threads, num_threads};
 use gix::bstr::ByteSlice;
 use gix::status::Submodule;
 use regex::Regex;
@@ -61,7 +61,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 "style" => Some(Ok(config.style)),
                 _ => None,
             })
-            .map_variables_to_segments(|variable: &str| {
+            .par_map_variables_to_segments(|variable: &str| {
                 let segments = match variable {
                     "stashed" => info.get_stashed().and_then(|count| {
                         format::count(config.stashed, "git_status.stashed", context, count)
@@ -408,7 +408,7 @@ fn get_repo_status(
                 opts.thread_limit = if cfg!(target_os = "macos") {
                     num_configured_starship_threads()
                 } else {
-                    Some(num_rayon_threads())
+                    Some(num_threads())
                 };
                 if config.untracked.is_empty() {
                     opts.dirwalk_options.take();
@@ -1376,6 +1376,27 @@ pub mod tests {
             repo_dir.close()?;
         }
         Ok(())
+    }
+
+    #[test]
+    fn shows_stashed_with_status() -> io::Result<()> {
+        let repo_dir = fixture_repo(FixtureProvider::Git {
+            reftable: false,
+            bare: false,
+        })?;
+        create_stash(repo_dir.path())?;
+        create_untracked(repo_dir.path())?;
+
+        let actual = ModuleRenderer::new("git_status")
+            .config(toml::toml! {
+                [git_status]
+                format = "$stashed$untracked"
+            })
+            .path(repo_dir.path())
+            .collect();
+
+        assert_eq!(Some(String::from("$?")), actual);
+        repo_dir.close()
     }
 
     #[test]
