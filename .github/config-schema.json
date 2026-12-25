@@ -453,7 +453,8 @@
         "read_only_style": "red",
         "truncation_symbol": "",
         "home_symbol": "~",
-        "use_os_path_sep": true
+        "use_os_path_sep": true,
+        "keep_drive_letter": false
       }
     },
     "direnv": {
@@ -3203,6 +3204,10 @@
         "use_os_path_sep": {
           "type": "boolean",
           "default": true
+        },
+        "keep_drive_letter": {
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false

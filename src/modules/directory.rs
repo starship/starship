@@ -8,7 +8,7 @@ use path_slash::{PathBufExt, PathExt};
 use regex::{Error, Regex};
 use std::borrow::Cow;
 use std::iter::FromIterator;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::{Context, Module};
@@ -54,6 +54,18 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let highlight_repo_root =
         config.repo_root_style.is_some() || config.before_repo_root_style.is_some();
 
+    // The path with only the home directory contracted
+    let full_path = contract_path(display_dir, &home_dir, config.home_symbol).to_string();
+
+    #[cfg(windows)]
+    let full_path = remove_extended_path_prefix(full_path);
+
+    let drive = if config.keep_drive_letter {
+        drive_letter(&full_path)
+    } else {
+        None
+    };
+
     // Attempt repository path contraction (if we are in a git repository)
     // Otherwise use the logical path, automatically contracting
     let repo = if config.truncate_to_repo || highlight_repo_root {
@@ -65,6 +77,13 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         repo.and_then(|r| r.workdir.as_ref())
             .filter(|&root| root != &home_dir)
             .and_then(|root| contract_repo_path(display_dir, root))
+            // With the drive kept, contracting to a repo at the top of the drive hides nothing
+            .filter(|contracted| {
+                let below_drive = drive.and_then(|drive| full_path.strip_prefix(drive));
+                below_drive.is_none_or(|path| {
+                    path.trim_start_matches('/') != contracted.trim_start_matches(['/', '\\'])
+                })
+            })
     } else {
         None
     };
@@ -72,11 +91,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut is_truncated = dir_string.is_some();
 
     // the home directory if required.
-    let dir_string = dir_string
-        .unwrap_or_else(|| contract_path(display_dir, &home_dir, config.home_symbol).to_string());
-
-    #[cfg(windows)]
-    let dir_string = remove_extended_path_prefix(dir_string);
+    let dir_string = dir_string.unwrap_or_else(|| full_path.clone());
 
     // Apply path substitutions
     let dir_string = match substitute_path(dir_string.clone(), &config.substitutions) {
@@ -85,6 +100,14 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             log::warn!("Invalid regex in directory substitutions: {err}");
             dir_string
         }
+    };
+
+    // Set the drive aside so that it neither gets truncated nor counts towards the length
+    let (drive, dir_string) = match drive.and_then(|drive| dir_string.strip_prefix(drive)) {
+        Some(path) => (drive, path.to_string()),
+        // The drive is missing because of either the repo contraction or a substitution.
+        // Only the former should have it added back.
+        None => (drive.filter(|_| is_truncated), dir_string),
     };
 
     // Truncate the dir string to the maximum number of path components
@@ -101,17 +124,20 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         // fish-style path contraction together
         if config.fish_style_pwd_dir_length > 0 && config.substitutions_empty() {
             // If user is using fish style path, we need to add the segment first
-            let contracted_home_dir = contract_path(display_dir, &home_dir, config.home_symbol);
-            to_fish_style(
+            let drive = drive.unwrap_or_default();
+            let fish_path = to_fish_style(
                 config.fish_style_pwd_dir_length as usize,
-                &contracted_home_dir,
+                full_path.strip_prefix(drive).unwrap_or(&full_path),
                 &dir_string,
-            )
+            );
+            format!("{drive}{fish_path}")
+        } else if let Some(drive) = drive {
+            format!("{drive}/{}", config.truncation_symbol)
         } else {
             String::from(config.truncation_symbol)
         }
     } else {
-        String::new()
+        drive.unwrap_or_default().to_string()
     };
 
     // The path is only split around the repo root when there is a root to
@@ -210,6 +236,16 @@ fn remove_extended_path_prefix(path: String) -> String {
         return p.to_string();
     }
     path
+}
+
+/// Get the drive letter, including the colon, that a path starts with
+///
+/// Only Windows paths have one, this is always `None` on other platforms.
+fn drive_letter(path: &str) -> Option<&str> {
+    match Path::new(path).components().next()? {
+        Component::Prefix(prefix) if matches!(prefix.kind(), Prefix::Disk(_)) => path.get(..2),
+        _ => None,
+    }
 }
 
 fn is_readonly_dir(path: &Path) -> bool {
@@ -1666,6 +1702,184 @@ mod tests {
             Color::Cyan.bold().paint(convert_path_sep("…\\temp"))
         ));
         assert_eq!(expected, actual);
+    }
+
+    #[cfg(target_os = "windows")]
+    mod keep_drive_letter {
+        use super::*;
+
+        fn render(path: &str, config: toml::Table) -> Option<String> {
+            ModuleRenderer::new("directory")
+                .config(config)
+                .path(path)
+                .collect()
+        }
+
+        fn expected(path: &str) -> Option<String> {
+            Some(format!("{} ", Color::Cyan.bold().paint(path)))
+        }
+
+        #[test]
+        fn disabled_by_default() {
+            let actual = render(
+                r"D:\Projects\Web\App\src",
+                toml::toml! {
+                    [directory]
+                    truncation_length = 2
+                    truncation_symbol = "…/"
+                },
+            );
+            assert_eq!(expected(r"…\App\src"), actual);
+        }
+
+        #[test]
+        fn truncated() {
+            let config = toml::toml! {
+                [directory]
+                truncation_length = 2
+                truncation_symbol = "…/"
+                keep_drive_letter = true
+            };
+            for (path, rendered) in [
+                (r"D:\Projects\Web\App\src", r"D:\…\App\src"),
+                (r"c:\Projects\Web\App\src", r"c:\…\App\src"),
+                (r"\\?\D:\Projects\Web\App\src", r"D:\…\App\src"),
+            ] {
+                assert_eq!(expected(rendered), render(path, config.clone()));
+            }
+        }
+
+        #[test]
+        fn truncated_without_os_path_sep() {
+            let actual = render(
+                r"D:\Projects\Web\App\src",
+                toml::toml! {
+                    [directory]
+                    truncation_length = 2
+                    truncation_symbol = "…/"
+                    keep_drive_letter = true
+                    use_os_path_sep = false
+                },
+            );
+            assert_eq!(expected("D:/…/App/src"), actual);
+        }
+
+        #[test]
+        fn no_symbol_when_only_the_drive_precedes_the_path() {
+            let config = toml::toml! {
+                [directory]
+                truncation_length = 2
+                truncation_symbol = "…/"
+                keep_drive_letter = true
+            };
+            for path in [r"D:\", r"D:\App", r"D:\App\src"] {
+                assert_eq!(expected(path), render(path, config.clone()));
+            }
+        }
+
+        #[test]
+        fn paths_without_a_drive_are_unchanged() -> io::Result<()> {
+            let config = toml::toml! {
+                [directory]
+                truncation_length = 2
+                truncation_symbol = "…/"
+                keep_drive_letter = true
+            };
+            let unc = render(r"\\server\share\Web\App\src", config.clone());
+            assert_eq!(expected(r"…\App\src"), unc);
+
+            let (renderer, home) = ModuleRenderer::new_with_home("directory")?;
+            let dir = dunce::canonicalize(home.path())?.join(r"Web\App\src");
+            let in_home = renderer.config(config).path(dir).collect();
+            assert_eq!(expected(r"…\App\src"), in_home);
+            home.close()
+        }
+
+        #[test]
+        fn fish_style() {
+            let actual = render(
+                r"D:\Projects\Web\App\src",
+                toml::toml! {
+                    [directory]
+                    truncation_length = 2
+                    fish_style_pwd_dir_length = 1
+                    keep_drive_letter = true
+                },
+            );
+            assert_eq!(expected(r"D:\P\W\App\src"), actual);
+        }
+
+        #[test]
+        fn substitutions() {
+            let actual = render(
+                r"D:\Projects\Web\App\src",
+                toml::toml! {
+                    [directory]
+                    truncation_length = 2
+                    truncation_symbol = "…/"
+                    keep_drive_letter = true
+                    [directory.substitutions]
+                    "App" = "Site"
+                },
+            );
+            assert_eq!(expected(r"D:\…\Site\src"), actual);
+
+            // The drive is not brought back once it has been substituted away
+            let actual = render(
+                r"D:\Projects\Web\App\src",
+                toml::toml! {
+                    [directory]
+                    truncation_length = 2
+                    truncation_symbol = "…/"
+                    keep_drive_letter = true
+                    [directory.substitutions]
+                    "D:/Projects" = "work"
+                },
+            );
+            assert_eq!(expected(r"…\App\src"), actual);
+        }
+
+        #[test]
+        fn truncated_to_repo() -> io::Result<()> {
+            let tmp_dir = TempDir::new()?;
+            let repo_dir = tmp_dir.path().join("above").join("repo");
+            let dir = repo_dir.join("src");
+            fs::create_dir_all(&dir)?;
+            init_repo(&repo_dir)?;
+            let drive = &tmp_dir.path().to_str().unwrap()[..2];
+            let render = |config| {
+                ModuleRenderer::new("directory")
+                    // Keep the temporary directory from being contracted to `~`
+                    .env("HOME", r"C:\not\the\home\directory")
+                    .config(config)
+                    .path(&dir)
+                    .collect()
+            };
+
+            let actual = render(toml::toml! {
+                [directory]
+                truncation_symbol = "…/"
+                keep_drive_letter = true
+            });
+            assert_eq!(expected(&format!(r"{drive}\…\repo\src")), actual);
+
+            let actual = render(toml::toml! {
+                [directory]
+                truncation_symbol = "…/"
+                keep_drive_letter = true
+                repo_root_style = "bold red"
+                repo_root_format = "[$before_root_path](green)[$repo_root]($repo_root_style)[$path]($style)"
+            });
+            let highlighted = Some(format!(
+                r"{}{drive}\…\{}repo{}\src{}",
+                Color::Green.prefix(),
+                Color::Green.normal().infix(Color::Red.bold()),
+                Color::Red.bold().infix(Color::Cyan.bold()),
+                Color::Cyan.bold().suffix(),
+            ));
+            assert_eq!(highlighted, actual);
+            tmp_dir.close()
+        }
     }
 
     #[test]
