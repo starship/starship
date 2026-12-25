@@ -80,6 +80,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 serde_json = "1.0.157"
 sha1 = "0.11.0"
+sha2 = "0.11.3"
 shadow-rs = { version = "2.0.0", default-features = false, features = ["build"] }
 shell-words = "1.1.1"
 # battery is optional (on by default) because the crate doesn't currently build for Termux
@@ -110,14 +111,22 @@ deelevate = "0.2.0"
 version = "0.101.0"
 features = [
   "Win32_Foundation",
+  "Win32_Globalization",
   "Win32_UI_Shell",
   "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_System_JobObjects",
+  "Win32_System_Pipes",
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_Storage_FileSystem",
 ]
 
 [target.'cfg(not(windows))'.dependencies]
 nix = { version = "0.32.0", default-features = false, features = ["feature", "fs", "user"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = "0.4.8"
 
 [build-dependencies]
 shadow-rs = { version = "2.0.0", default-features = false, features = ["build"] }

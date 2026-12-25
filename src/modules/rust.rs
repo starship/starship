@@ -5,13 +5,12 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use guess_host_triple::guess_host_triple;
-use process_control::{ChildExt, Control};
 use serde::Deserialize;
 
 use super::{Context, Module, ModuleConfig};
 use crate::configs::rust::RustConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
-use crate::utils::{create_command, read_file};
+use crate::utils::read_file;
 
 /// Lazily shares toolchain selection and version detection within one module render.
 struct RustToolchainInfo {
@@ -397,20 +396,16 @@ fn rust_command(
     args: &[&str],
     toolchain: &str,
 ) -> std::io::Result<Output> {
-    let mut command = create_command(program)?;
+    let mut command = context.create_command(program)?;
     #[cfg(test)]
     command.envs(&context.env.env);
     command
         .args(args)
         .current_dir(&context.current_dir)
         .env("RUSTUP_TOOLCHAIN", toolchain)
-        .env("RUSTUP_AUTO_INSTALL", "0")
-        .spawn()?
-        .controlled_with_output()
-        .time_limit(Duration::from_millis(context.root_config.command_timeout))
-        .terminate_for_timeout()
-        .wait()?
-        .map(process_control::Output::into_std_lossy)
+        .env("RUSTUP_AUTO_INSTALL", "0");
+    command
+        .output_timeout(Duration::from_millis(context.root_config.command_timeout))?
         .ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::TimedOut,

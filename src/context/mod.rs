@@ -1,7 +1,10 @@
 use crate::config::{ModuleConfig, StarshipConfig};
 use crate::configs::StarshipRootConfig;
 use crate::module::Module;
-use crate::utils::{CommandOutput, PathExt, create_command, exec_timeout, read_file};
+use crate::utils::{
+    CommandOutput, PathExt, create_command, create_sandboxed_command, read_file,
+    sandbox::PromptCommand,
+};
 
 use crate::modules;
 use crate::utils;
@@ -446,6 +449,27 @@ impl<'a> Context<'a> {
             .and_then(|cd| cd.parse::<u64>().ok())
     }
 
+    /// Returns `true` if `experiment` is listed in the comma-separated `STARSHIP_EXPERIMENTS` env var.
+    pub fn is_experiment_enabled(&self, experiment: &str) -> bool {
+        self.get_env("STARSHIP_EXPERIMENTS").is_some_and(|val| {
+            val.split(',')
+                .any(|entry| entry.trim().eq_ignore_ascii_case(experiment))
+        })
+    }
+
+    /// Create an external command for prompt evaluation, sandboxing it when
+    /// `STARSHIP_EXPERIMENTS` includes `sandbox`.
+    pub fn create_command<T: AsRef<OsStr>>(
+        &self,
+        binary_name: T,
+    ) -> std::io::Result<PromptCommand> {
+        if self.is_experiment_enabled("sandbox") {
+            create_sandboxed_command(binary_name)
+        } else {
+            create_command(binary_name).map(PromptCommand::new)
+        }
+    }
+
     /// Execute a command and return the output on stdout and stderr if successful
     #[inline]
     pub fn exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
@@ -477,14 +501,11 @@ impl<'a> Context<'a> {
                 return output;
             }
         }
-        let mut cmd = create_command(cmd).ok()?;
+        let mut cmd = self.create_command(cmd).ok()?;
         #[cfg(test)]
         cmd.envs(&self.env.env);
         cmd.args(args).current_dir(dir);
-        exec_timeout(
-            &mut cmd,
-            Duration::from_millis(self.root_config.command_timeout),
-        )
+        cmd.exec_timeout(Duration::from_millis(self.root_config.command_timeout))
     }
 
     /// Execute a command in a fresh, empty temporary directory so it cannot load untrusted files
@@ -1526,5 +1547,30 @@ mod tests {
         assert!(!ran_dir.exists());
 
         project_dir.close()
+    }
+
+    #[test]
+    fn is_experiment_enabled_parses_comma_separated_list() {
+        let context_with = |val: Option<&str>| {
+            let mut env = Env::default();
+            if let Some(v) = val {
+                env.insert("STARSHIP_EXPERIMENTS", v.to_string());
+            }
+            Context::new_with_shell_and_path(
+                Properties::default(),
+                Shell::Unknown,
+                Target::Main,
+                PathBuf::new(),
+                PathBuf::new(),
+                env,
+            )
+        };
+
+        assert!(!context_with(None).is_experiment_enabled("sandbox"));
+        assert!(!context_with(Some("")).is_experiment_enabled("sandbox"));
+        assert!(!context_with(Some("sandboxing")).is_experiment_enabled("sandbox"));
+        assert!(context_with(Some("sandbox")).is_experiment_enabled("sandbox"));
+        assert!(context_with(Some("foo, sandbox, bar")).is_experiment_enabled("sandbox"));
+        assert!(context_with(Some("SANDBOX")).is_experiment_enabled("sandbox"));
     }
 }
