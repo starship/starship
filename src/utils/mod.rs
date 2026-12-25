@@ -816,15 +816,24 @@ pub fn run_command(
         cmd.stdin(Stdio::piped());
     }
     let mut process = cmd.spawn().map_err(io_error)?;
-    if let (Some(input), Some(pipe)) = (stdin, process.stdin.as_mut()) {
-        pipe.write_all(input).map_err(io_error)?;
-    }
+    let output = std::thread::scope(|scope| {
+        if let (Some(input), Some(mut pipe)) = (stdin, process.stdin.take()) {
+            let program = &program;
+            scope.spawn(move || {
+                if let Err(error) = pipe.write_all(input) {
+                    log::info!("Failed to write stdin to {program:?}: {error:?}");
+                }
+            });
+        }
 
-    let mut control = process.controlled_with_output();
-    if let Some(time_limit) = time_limit {
-        control = control.time_limit(time_limit).terminate_for_timeout();
-    }
-    let Some(output) = control.wait().map_err(io_error)? else {
+        let mut control = process.controlled_with_output();
+        if let Some(time_limit) = time_limit {
+            control = control.time_limit(time_limit).terminate_for_timeout();
+        }
+        control.wait().map_err(io_error)
+    })?;
+
+    let Some(output) = output else {
         log::warn!("Executing command {program:?} timed out.");
         log::warn!(
             "You can set command_timeout in your config to a higher value to allow longer-running commands to keep executing."

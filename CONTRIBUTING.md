@@ -73,6 +73,8 @@ It runs in the current directory and respects `command_timeout` unless told othe
 and its error tells you why there is no output:
 
 ```rust
+use crate::utils::CommandError;
+
 let result = context
     .command("my_command")
     .args(["--version"])
