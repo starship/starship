@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.0.0](https://github.com/starship/starship/compare/v1.28.0...v2.0.0) (2026-12-25)
+
+### Features
+
+* **cmd_duration:** **BREAKING:** allow adjusting duration format (#7933) ([f57d5e6](https://github.com/starship/starship/commit/f57d5e6eed101c4b1c5c4a1b90d7f7182c8ec071))
+* **env_var:** add unsafe_no_escape to avoid escaping env values (#7958) ([c112987](https://github.com/starship/starship/commit/c1129871f6adafcb33cf9102868abf9f3aa51478))
+* **git_metrics:** add setting for `unstaged` and `all` modes (#7019) ([9e5337a](https://github.com/starship/starship/commit/9e5337aee07278a0c7ec2d282c1de66cf9b03692))
+
+### Bug Fixes
+
+* **package:** read Gradle version from build files with CRLF line endings (#7959) ([31433e4](https://github.com/starship/starship/commit/31433e43ff2afd5a3cacf62944c9cf9a31f61f76))
+* **security:** isolate erlang/elixir probes and harden nimble parsing (#7991) ([0b9c6b0](https://github.com/starship/starship/commit/0b9c6b0643738603475aed2a887e0be8e620d217))
+* **status:** treat $symbol as content in conditional groups (#7960) ([adeae9b](https://github.com/starship/starship/commit/adeae9bdfd7a6b570f5b6b186a2c96717fa4f50f))
+* **windows:** clear HANDLE_FLAG_INHERIT on starship stdio handles (#7973) ([0bd58c7](https://github.com/starship/starship/commit/0bd58c793166997c94e0271f8dfc634930895280))
+* **hostname:** treat $ssh_symbol as content in conditional groups (#7982) ([566f346](https://github.com/starship/starship/commit/566f3465e2ba20206882e61453370f8fb0f81a95))
+* replace yaml-rust2 with serde-saphyr (#7945) ([4f6c71b](https://github.com/starship/starship/commit/4f6c71b0a2a9969ea2cc3ec35a7294c2442b4417))
+
+### Performance Improvements
+
+* **windows:** Improve exe lookup and resolve scoop shim paths (#7586) ([65728ed](https://github.com/starship/starship/commit/65728ed813f583f93f10de270fbb06b4b16ccd53))
+
+### Miscellaneous
+
+* consolidate registration of modules (#7938) ([91a1010](https://github.com/starship/starship/commit/91a1010f5c1de12b3df4c136bc33440431b406a0))
+* unignore lockfile in git (#7946) ([14a66c9](https://github.com/starship/starship/commit/14a66c9681b725b7f500be1f5d156d6829761c4d))
+
 ## [1.28.0](https://github.com/starship/starship/compare/v1.27.0...v1.28.0) (2026-12-06)
 
 
