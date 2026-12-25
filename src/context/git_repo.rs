@@ -1,11 +1,10 @@
 use std::ffi::OsStr;
 use std::fmt::Debug;
 use std::path::PathBuf;
-use std::time::Duration;
 
 use gix::{Repository, ThreadSafeRepository, state as git_state};
 
-use crate::utils::{CommandOutput, create_command, exec_timeout};
+use crate::utils::CommandOutput;
 use gix::sec::Trust as TrustLevel;
 
 use super::Context;
@@ -104,7 +103,7 @@ impl GitRepo {
             return None;
         }
 
-        let mut command = create_command("git").ok()?;
+        let mut command = context.command("git");
 
         // A value of `true` should not execute external commands.
         let fsm_config_value = if self.fs_monitor_value_is_true {
@@ -114,7 +113,9 @@ impl GitRepo {
         };
 
         // Block all transports even on Git versions that ignore GIT_NO_LAZY_FETCH.
+        // `-C` below selects the directory
         command
+            .inherit_dir()
             .env("GIT_OPTIONAL_LOCKS", "0")
             .env("GIT_NO_LAZY_FETCH", "1")
             .env("GIT_ALLOW_PROTOCOL", "")
@@ -133,11 +134,7 @@ impl GitRepo {
         }
 
         command.args(git_args);
-        log::trace!("Executing git command: {command:?}");
 
-        exec_timeout(
-            &mut command,
-            Duration::from_millis(context.root_config.command_timeout),
-        )
+        command.run().ok()
     }
 }
