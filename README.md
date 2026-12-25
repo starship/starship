@@ -285,6 +285,10 @@ Add the following to the end of your PowerShell configuration (find it by runnin
 Invoke-Expression (&starship init powershell)
 ```
 
+If PowerShell refuses to load your profile because running scripts is disabled,
+see Microsoft's [execution policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies)
+for how to check and change the policy for your user account.
+
 </details>
 
 <details>
