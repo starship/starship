@@ -871,6 +871,21 @@ pub fn home_dir() -> Option<PathBuf> {
     dirs::home_dir()
 }
 
+/// Parse an XDG base directory environment variable.
+/// Per the XDG Base Directory Specification, only absolute paths are valid;
+/// unset, empty, or relative values are ignored.
+pub fn xdg_dir_from_env_os(val: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let path = PathBuf::from(val?);
+    if path.is_absolute() {
+        Some(path)
+    } else {
+        if !path.as_os_str().is_empty() {
+            log::debug!("Ignoring relative XDG directory path: {path:?}");
+        }
+        None
+    }
+}
+
 const HEXTABLE: &[char] = &[
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
 ];
