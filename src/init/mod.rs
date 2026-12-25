@@ -282,6 +282,87 @@ const CMDEXE_INIT: &str = include_str!("starship.lua");
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "requires zsh"]
+    fn zsh_caches_successful_continuation_prompts_until_reinitialized() -> io::Result<()> {
+        use std::fs::{self, File, Permissions};
+        use std::io::Write as _;
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let dir = tempfile::tempdir()?;
+        let native_path = dir.path().join("starship test");
+        let mut executable = File::create(&native_path)?;
+        executable.write_all(
+            br#"#!/bin/sh
+printf '%s %s\n' "$*" "${STARSHIP_CONFIG-unset}" >> "$CALLS"
+printf '%s' "$RENDER"
+[ "$RENDER" != partial ]
+"#,
+        )?;
+        executable.sync_all()?;
+        drop(executable);
+        fs::set_permissions(&native_path, Permissions::from_mode(0o700))?;
+
+        let path = StarshipPath { native_path }.sprint_posix()?;
+        let init = ZSH_INIT.replace("::STARSHIP::", &path);
+        let script = r#"
+set -eu
+trap '(( ZSH_SUBSHELL )) || print -u2 "Failed in $0 at line $LINENO, calls: $(<"$CALLS")"' ZERR
+check_prompt() {
+    repeat 2; do
+        print -rP -v actual -- "$PROMPT2"
+        [[ $actual == "$1" ]]
+    done
+    [[ $(<"$CALLS") == "prompt --continuation $2" ]]
+    : > "$CALLS"
+}
+
+export STARSHIP_CONFIG='first config.toml' RENDER='  %%n $USER $(print expanded)  '
+expected=$PWD/$STARSHIP_CONFIG
+eval "$1"
+[[ ! -s $CALLS ]]
+cd /
+STARSHIP_CONFIG=/second.toml
+check_prompt '  %n $USER $(print expanded)  ' "$expected"
+
+RENDER=''
+eval "$1"
+[[ ! -s $CALLS ]]
+check_prompt '' /second.toml
+
+cd "$HOME"
+unset STARSHIP_CONFIG
+STARSHIP_CONFIG=/unexported.toml
+eval "$1"
+export STARSHIP_CONFIG=/later.toml
+check_prompt '' unset
+
+unset HOME STARSHIP_CONFIG
+RENDER=partial
+eval "$1"
+print -rP -v actual -- "$PROMPT2"
+[[ -z $actual && $(<"$CALLS") == 'prompt --continuation unset' ]]
+: > "$CALLS"
+RENDER=recovered
+check_prompt recovered unset
+
+typeset -rx STARSHIP_CONFIG=readonly.toml
+eval "$1"
+check_prompt recovered "$PWD/readonly.toml"
+"#;
+        let output = create_command("zsh")?
+            .current_dir(dir.path())
+            .env("HOME", dir.path())
+            .env("CALLS", dir.path().join("calls"))
+            .args(["-dfc", script, "zsh", &init])
+            .output()?;
+        assert!(output.status.success(), "{output:?}");
+        assert!(output.stderr.is_empty(), "{output:?}");
+        dir.close()
+    }
+
     #[test]
     fn escape_pwsh() -> io::Result<()> {
         let starship_path = StarshipPath {
