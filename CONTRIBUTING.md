@@ -68,7 +68,31 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 }
 ```
 
-If using `context.exec_cmd` isn't possible, please use `crate::utils::create_command` instead of `std::process::Command::new`.
+If you need more than that, use `context.command`, which is mockable in the same way.
+It runs in the current directory and respects `command_timeout` unless told otherwise,
+and its error tells you why there is no output:
+
+```rust
+use crate::utils::CommandError;
+
+let result = context
+    .command("my_command")
+    .args(["--version"])
+    .env("MY_VARIABLE", "value") // add an environment variable
+    .in_empty_dir() // don't let the command load files from the current directory
+    .run();
+
+match result {
+    Ok(output) => output.stdout,
+    Err(CommandError::TimedOut) => return None,
+    Err(CommandError::Failed { stderr, .. }) => stderr,
+    Err(_) => return None,
+}
+```
+
+There are also `.stdin()`, `.inherit_dir()`, `.no_timeout()` and `.lossy_output()`.
+
+If neither is possible, please use `crate::utils::create_command` instead of `std::process::Command::new`.
 
 ## Absolute Filenames
 

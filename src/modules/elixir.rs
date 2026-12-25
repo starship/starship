@@ -73,7 +73,11 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
 fn get_elixir_short_version(context: &Context) -> Option<String> {
     let output = context
-        .exec_cmd_in_empty_dir("elixir", &["--short-version"])?
+        .command("elixir")
+        .arg("--short-version")
+        .in_empty_dir()
+        .run()
+        .ok()?
         .stdout;
     let version = output.trim();
     if version.is_empty() || version.contains(char::is_whitespace) {
@@ -85,7 +89,11 @@ fn get_elixir_short_version(context: &Context) -> Option<String> {
 
 fn get_elixir_version(context: &Context) -> Option<(String, String)> {
     let output = context
-        .exec_cmd_in_empty_dir("elixir", &["--version"])?
+        .command("elixir")
+        .arg("--version")
+        .in_empty_dir()
+        .run()
+        .ok()?
         .stdout;
 
     parse_elixir_version(&output)
