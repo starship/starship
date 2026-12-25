@@ -345,6 +345,33 @@ Note: Continuation prompts are only available in the following shells:
 continuation_prompt = '▶▶ '
 ```
 
+## Statusline for tmux
+
+Starship can render a segment for the tmux status bar. For example, add this to
+`~/.tmux.conf` to show the active pane's directory and Git information on the left:
+
+```tmux
+set -g status-left-length 100
+set -g status-left '#(starship statusline tmux --path #{q:pane_current_path})'
+```
+
+Use `status-right` and `status-right-length` instead to place the segment on the
+right. The `q:` modifier quotes the pane path for the shell. tmux runs status
+commands asynchronously and refreshes them according to `status-interval`, so
+changes can take a moment to appear. tmux controls the window list and truncates
+segments to the configured length. Shell state such as the last command's exit
+status is not available automatically.
+Starship converts supported ANSI colors and text attributes in module output to
+tmux styles. Other terminal controls, including hyperlinks, are omitted.
+
+The built-in `tmux` profile is `$directory$git_branch$git_status`. Customize it
+in `starship.toml`, or select another profile with `--profile NAME`:
+
+```toml
+[profiles]
+tmux = '$directory$git_branch$git_status'
+```
+
 ## Statusline for Claude Code
 
 Starship supports displaying a custom statusline when running inside Claude Code, Anthropic's CLI tool for interactive coding with Claude. This statusline provides real-time information about your Claude session, including the model being used, context window usage, and session costs.

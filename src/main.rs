@@ -61,6 +61,7 @@ fn generate_completions(shell: CompletionShell) {
 enum Statuslines {
     #[clap(alias = "claude")]
     ClaudeCode,
+    Tmux,
 }
 
 #[derive(Subcommand, Debug)]
@@ -307,10 +308,14 @@ fn main() {
         } => {
             let profile = profile.unwrap_or_else(|| match provider {
                 Statuslines::ClaudeCode => "claude-code".to_string(),
+                Statuslines::Tmux => "tmux".to_string(),
             });
 
             let target = Target::Profile(profile);
-            print::prompt_with_claude_code(properties, target);
+            match provider {
+                Statuslines::ClaudeCode => print::prompt_with_claude_code(properties, target),
+                Statuslines::Tmux => print::prompt_for_tmux(properties, target),
+            }
         }
         #[cfg(feature = "config-schema")]
         Commands::ConfigSchema => print::print_schema(),
