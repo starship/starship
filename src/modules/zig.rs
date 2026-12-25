@@ -1,5 +1,6 @@
-use super::{Context, Module, ModuleConfig};
+use super::{Context, Module};
 
+use crate::config::ConfigFragment;
 use crate::configs::zig::ZigConfig;
 use crate::formatter::StringFormatter;
 use crate::formatter::VersionFormatter;
@@ -7,27 +8,20 @@ use crate::formatter::VersionFormatter;
 /// Creates a module with the current Zig version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("zig");
-    let config = ZigConfig::try_load(module.config);
+    let config = ZigConfig::try_load_cow(module.config);
 
-    let is_zig_project = context
-        .try_begin_scan()?
-        .set_files(&config.detect_files)
-        .set_extensions(&config.detect_extensions)
-        .set_folders(&config.detect_folders)
-        .is_match();
-
-    if !is_zig_project {
+    if !config.detect.is_match(context) {
         return None;
     }
 
-    let parsed = StringFormatter::new(config.format).and_then(|formatter| {
+    let parsed = StringFormatter::new(&config.format).and_then(|formatter| {
         formatter
             .map_meta(|variable, _| match variable {
-                "symbol" => Some(config.symbol),
+                "symbol" => Some(config.symbol.as_ref()),
                 _ => None,
             })
             .map_style(|variable| match variable {
-                "style" => Some(Ok(config.style)),
+                "style" => Some(Ok(config.style.as_ref())),
                 _ => None,
             })
             .map(|variable| match variable {
@@ -36,7 +30,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                     VersionFormatter::format_module_version(
                         module.get_name(),
                         zig_version.trim(),
-                        config.version_format,
+                        &config.version_format,
                     )
                     .map(Ok)
                 }

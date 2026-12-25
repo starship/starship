@@ -1,5 +1,6 @@
-use super::{Context, Module, ModuleConfig};
+use super::{Context, Module};
 
+use crate::config::ConfigFragment;
 use crate::configs::nodejs::NodejsConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
 
@@ -13,13 +14,8 @@ use std::sync::LazyLock;
 /// Creates a module with the current Node.js version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("nodejs");
-    let config = NodejsConfig::try_load(module.config);
-    let is_js_project = context
-        .try_begin_scan()?
-        .set_files(&config.detect_files)
-        .set_extensions(&config.detect_extensions)
-        .set_folders(&config.detect_folders)
-        .is_match();
+    let config = NodejsConfig::try_load_cow(module.config);
+    let is_js_project = config.detect.is_match(context);
 
     let is_esy_project = context
         .try_begin_scan()?
@@ -37,10 +33,10 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     });
     let engines_version = LazyLock::new(|| get_engines_version(context));
 
-    let parsed = StringFormatter::new(config.format).and_then(|formatter| {
+    let parsed = StringFormatter::new(&config.format).and_then(|formatter| {
         formatter
             .map_meta(|var, _| match var {
-                "symbol" => Some(config.symbol),
+                "symbol" => Some(config.symbol.as_ref()),
                 _ => None,
             })
             .map_style(|variable| match variable {
@@ -51,9 +47,9 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                     );
 
                     if in_engines_range {
-                        Some(Ok(config.style))
+                        Some(Ok(config.style.as_ref()))
                     } else {
-                        Some(Ok(config.not_capable_style))
+                        Some(Ok(config.not_capable_style.as_ref()))
                     }
                 }
                 _ => None,
@@ -69,7 +65,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                     VersionFormatter::format_module_version(
                         module.get_name(),
                         node_ver,
-                        config.version_format,
+                        &config.version_format,
                     )
                     .map(Ok)
                 }

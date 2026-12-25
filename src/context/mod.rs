@@ -260,17 +260,25 @@ impl<'a> Context<'a> {
     }
 
     /// Returns true when a negated environment variable is defined in `env_vars` and is present
-    fn has_negated_env_var(&self, env_vars: &'a [&'a str]) -> bool {
-        env_vars
-            .iter()
-            .filter_map(|env_var| env_var.strip_prefix('!'))
-            .any(|env_var| self.get_env(env_var).is_some())
+    fn has_negated_env_var<I>(&self, env_vars: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>>,
+    {
+        env_vars.into_iter().any(|env_var| {
+            env_var
+                .as_ref()
+                .strip_prefix('!')
+                .is_some_and(|env_var| self.get_env(env_var).is_some())
+        })
     }
 
     /// Returns true if `detect_env_vars` is empty,
     /// or if at least one environment variable is set and no negated environment variable is set
-    pub fn detect_env_vars(&'a self, env_vars: &'a [&'a str]) -> bool {
-        if env_vars.is_empty() {
+    pub fn detect_env_vars<I>(&self, env_vars: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>> + Copy,
+    {
+        if env_vars.into_iter().next().is_none() {
             return true;
         }
 
@@ -280,16 +288,19 @@ impl<'a> Context<'a> {
 
         // Returns true if at least one environment variable is set
         let mut iter = env_vars
-            .iter()
-            .filter(|env_var| !env_var.starts_with('!'))
+            .into_iter()
+            .filter(|env_var| !env_var.as_ref().starts_with('!'))
             .peekable();
 
-        iter.peek().is_none() || iter.any(|env_var| self.get_env(env_var).is_some())
+        iter.peek().is_none() || iter.any(|env_var| self.get_env(env_var.as_ref()).is_some())
     }
 
     /// Returns an enum indicating if `detect_env_vars` contains negated or non-negated variables
-    pub fn detect_env_vars2(&'a self, env_vars: &'a [&'a str]) -> Detected {
-        if env_vars.is_empty() {
+    pub fn detect_env_vars2<I>(&self, env_vars: I) -> Detected
+    where
+        I: IntoIterator<Item: AsRef<str>> + Copy,
+    {
+        if env_vars.into_iter().next().is_none() {
             return Detected::Empty;
         }
 
@@ -297,12 +308,10 @@ impl<'a> Context<'a> {
             return Detected::Negated;
         }
 
-        let mut iter = env_vars
-            .iter()
-            .filter(|env_var| !env_var.starts_with('!'))
-            .peekable();
-
-        if iter.any(|env_var| self.get_env(env_var).is_some()) {
+        if env_vars.into_iter().any(|env_var| {
+            let env_var = env_var.as_ref();
+            !env_var.starts_with('!') && self.get_env(env_var).is_some()
+        }) {
             Detected::Yes
         } else {
             Detected::No
@@ -499,10 +508,17 @@ impl<'a> Context<'a> {
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
-    pub fn exec_cmds_return_first(&self, commands: &[Vec<&str>]) -> Option<CommandOutput> {
-        commands
-            .iter()
-            .find_map(|attempt| self.exec_cmd(attempt[0], &attempt[1..]))
+    pub fn exec_cmds_return_first<C, S>(&self, commands: &[C]) -> Option<CommandOutput>
+    where
+        C: AsRef<[S]>,
+        S: AsRef<str>,
+    {
+        commands.iter().find_map(|attempt| {
+            let attempt = attempt.as_ref();
+            let cmd = attempt.first()?.as_ref();
+            let args: Vec<&str> = attempt[1..].iter().map(AsRef::as_ref).collect();
+            self.exec_cmd(cmd, &args)
+        })
     }
 
     /// Returns the string contents of a file from the current working directory
@@ -724,39 +740,83 @@ impl DirContents {
         self.extensions.contains(ext)
     }
 
-    pub fn has_any_positive_file_name(&self, names: &[&str]) -> bool {
-        names
-            .iter()
-            .any(|name| !name.starts_with('!') && self.has_file_name(name))
+    pub fn has_any_positive_file_name<I>(&self, names: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>>,
+    {
+        names.into_iter().any(|name| {
+            let name = name.as_ref();
+            !name.starts_with('!') && self.has_file_name(name)
+        })
     }
 
-    pub fn has_any_positive_folder(&self, paths: &[&str]) -> bool {
-        paths
-            .iter()
-            .any(|path| !path.starts_with('!') && self.has_folder(path))
+    pub fn has_any_positive_folder<I>(&self, paths: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>>,
+    {
+        paths.into_iter().any(|path| {
+            let path = path.as_ref();
+            !path.starts_with('!') && self.has_folder(path)
+        })
     }
 
-    pub fn has_any_positive_extension(&self, exts: &[&str]) -> bool {
-        exts.iter()
-            .any(|ext| !ext.starts_with('!') && self.has_extension(ext))
+    pub fn has_any_positive_extension<I>(&self, exts: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>>,
+    {
+        exts.into_iter().any(|ext| {
+            let ext = ext.as_ref();
+            !ext.starts_with('!') && self.has_extension(ext)
+        })
     }
 
-    pub fn has_no_negative_file_name(&self, names: &[&str]) -> bool {
-        !names
-            .iter()
-            .any(|name| name.starts_with('!') && self.has_file_name(&name[1..]))
+    pub fn has_no_negative_file_name<I>(&self, names: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>>,
+    {
+        !names.into_iter().any(|name| {
+            name.as_ref()
+                .strip_prefix('!')
+                .is_some_and(|name| self.has_file_name(name))
+        })
     }
 
-    pub fn has_no_negative_folder(&self, paths: &[&str]) -> bool {
-        !paths
-            .iter()
-            .any(|path| path.starts_with('!') && self.has_folder(&path[1..]))
+    pub fn has_no_negative_folder<I>(&self, paths: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>>,
+    {
+        !paths.into_iter().any(|path| {
+            path.as_ref()
+                .strip_prefix('!')
+                .is_some_and(|path| self.has_folder(path))
+        })
     }
 
-    pub fn has_no_negative_extension(&self, exts: &[&str]) -> bool {
-        !exts
-            .iter()
-            .any(|ext| ext.starts_with('!') && self.has_extension(&ext[1..]))
+    pub fn has_no_negative_extension<I>(&self, exts: I) -> bool
+    where
+        I: IntoIterator<Item: AsRef<str>>,
+    {
+        !exts.into_iter().any(|ext| {
+            ext.as_ref()
+                .strip_prefix('!')
+                .is_some_and(|ext| self.has_extension(ext))
+        })
+    }
+
+    /// Returns whether this directory matches the given extension, file, and folder rules.
+    pub fn matches<E, F, D>(&self, extensions: E, files: F, folders: D) -> bool
+    where
+        E: IntoIterator<Item: AsRef<str>> + Copy,
+        F: IntoIterator<Item: AsRef<str>> + Copy,
+        D: IntoIterator<Item: AsRef<str>> + Copy,
+    {
+        // If there exists a file/folder/ext we've said we don't want, fail the match straight away.
+        self.has_no_negative_extension(extensions)
+            && self.has_no_negative_file_name(files)
+            && self.has_no_negative_folder(folders)
+            && (self.has_any_positive_extension(extensions)
+                || self.has_any_positive_file_name(files)
+                || self.has_any_positive_folder(folders))
     }
 }
 
@@ -791,16 +851,8 @@ impl<'a> ScanDir<'a> {
     /// based on the current `PathBuf` check to see
     /// if any of this criteria match or exist and returning a boolean
     pub fn is_match(&self) -> bool {
-        // if there exists a file with a file/folder/ext we've said we don't want,
-        // fail the match straight away
-        self.dir_contents.has_no_negative_extension(self.extensions)
-            && self.dir_contents.has_no_negative_file_name(self.files)
-            && self.dir_contents.has_no_negative_folder(self.folders)
-            && (self
-                .dir_contents
-                .has_any_positive_extension(self.extensions)
-                || self.dir_contents.has_any_positive_file_name(self.files)
-                || self.dir_contents.has_any_positive_folder(self.folders))
+        self.dir_contents
+            .matches(self.extensions, self.files, self.folders)
     }
 }
 
