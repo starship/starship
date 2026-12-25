@@ -334,7 +334,7 @@ fn substitute_path(
         if substitution.regex {
             let re = Regex::new(substitution.from.as_str())?;
             substituted_dir = re
-                .replace(substituted_dir.as_str(), substitution.to)
+                .replace_all(substituted_dir.as_str(), substitution.to)
                 .to_string()
         } else {
             substituted_dir = substituted_dir.replace(substitution.from.as_str(), substitution.to)
