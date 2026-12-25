@@ -31,13 +31,22 @@ starship_preexec() {
 
 starship_precmd_pre() {
     # Save the status, because commands in this pipeline will change $?
-    export STARSHIP_CMD_STATUS=$? STARSHIP_PIPE_STATUS=("${PIPESTATUS[@]}")
+    local cmd_status=$? pipe_status=("${PIPESTATUS[@]}")
     if [[ ${BLE_ATTACHED-} && ${#BLE_PIPESTATUS[@]} -gt 0 ]]; then
-        STARSHIP_PIPE_STATUS=("${BLE_PIPESTATUS[@]}")
+        pipe_status=("${BLE_PIPESTATUS[@]}")
     fi
     if [[ -n "${BP_PIPESTATUS-}" ]] && [[ "${#BP_PIPESTATUS[@]}" -gt 0 ]]; then
-        STARSHIP_PIPE_STATUS=("${BP_PIPESTATUS[@]}")
+        pipe_status=("${BP_PIPESTATUS[@]}")
     fi
+
+    # If no command ran since the last prompt (for example Enter on an empty
+    # line), clear the status of the previous command.
+    if [[ -z "${STARSHIP_START_TIME-}" ]]; then
+        cmd_status=0
+        pipe_status=(0)
+    fi
+
+    export STARSHIP_CMD_STATUS=$cmd_status STARSHIP_PIPE_STATUS=("${pipe_status[@]}")
 
     # Due to a bug in certain Bash versions, any external process launched
     # inside $PROMPT_COMMAND will be reported by `jobs` as a background job:

@@ -320,4 +320,129 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn bash_clears_status_after_empty_command() {
+        use crate::utils::exec_cmd;
+        use std::time::Duration;
+
+        let init = BASH_INIT.replace("::STARSHIP::", "starship_fake");
+        let script = format!(
+            r#"
+# The test drives PS0 by hand, which only exists in bash 4.4 and newer.
+# Older bash (including macOS /bin/bash 3.2) uses the DEBUG trap path,
+# which fires on every command of this script and cannot be driven here.
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+    echo SKIP_OLD_BASH >&2
+    exit 0
+fi
+starship_fake() {{
+    if [[ "$1" == "time" ]]; then echo 1000; return; fi
+    printf 'ARGS:%s\n' "$*" >&2
+}}
+{init}
+# On Bash versions before 4.4 the init installed a DEBUG trap. Clear it so
+# the harness's own commands do not retrigger starship_preexec, then drive
+# preexec/precmd by hand in the same order the trap and PROMPT_COMMAND do.
+trap - DEBUG
+# Draw the first prompt.
+starship_precmd_pre
+starship_precmd_post
+# Run a failing command, then draw the prompt.
+eval "$PS0"
+false
+starship_precmd_pre
+starship_precmd_post
+# Press Enter on an empty line, then draw the prompt.
+starship_precmd_pre
+starship_precmd_post
+# Exit cleanly so the test also runs against the old script, where the
+# status from `false` is still set and the assertions below should fail.
+exit 0
+"#
+        );
+
+        let Some(output) = exec_cmd(
+            "bash",
+            &["--norc", "--noprofile", "-c", &script],
+            Duration::from_secs(10),
+        ) else {
+            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
+            return;
+        };
+
+        if output.stderr.contains("SKIP_OLD_BASH") {
+            eprintln!("bash is older than 4.4: skipped");
+            return;
+        }
+
+        let prompts: Vec<&str> = output
+            .stderr
+            .lines()
+            .filter_map(|line| line.strip_prefix("ARGS:prompt "))
+            .filter(|args| args.contains("--status="))
+            .collect();
+
+        assert_eq!(prompts.len(), 3, "{}", output.stderr);
+        assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
+        assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
+        assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
+    }
+
+    #[test]
+    fn bash_clears_status_after_empty_command_debug_trap() {
+        use crate::utils::exec_cmd;
+        use std::time::Duration;
+
+        let init = BASH_INIT.replace("::STARSHIP::", "starship_fake");
+        let script = format!(
+            r#"
+starship_fake() {{
+    if [[ "$1" == "time" ]]; then echo 1000; return; fi
+    printf 'ARGS:%s\n' "$*" >&2
+}}
+{init}
+# On Bash versions before 4.4 the init installed a DEBUG trap. Clear it so
+# the harness's own commands do not retrigger starship_preexec, then drive
+# preexec/precmd by hand in the same order the trap and PROMPT_COMMAND do.
+trap - DEBUG
+# Draw the first prompt.
+starship_precmd_pre
+starship_precmd_post
+# Run a failing command. Bash versions before 4.4 have no PS0; their DEBUG
+# trap runs starship_preexec before the command, so call it the same way.
+starship_preexec
+false
+starship_precmd_pre
+starship_precmd_post
+# Press Enter on an empty line, then draw the prompt.
+starship_precmd_pre
+starship_precmd_post
+# Exit cleanly so the test also runs against the old script, where the
+# status from `false` is still set and the assertions below should fail.
+exit 0
+"#
+        );
+
+        let Some(output) = exec_cmd(
+            "bash",
+            &["--norc", "--noprofile", "-c", &script],
+            Duration::from_secs(10),
+        ) else {
+            eprintln!("bash is not here, or is not a version these tests can ask: skipped");
+            return;
+        };
+
+        let prompts: Vec<&str> = output
+            .stderr
+            .lines()
+            .filter_map(|line| line.strip_prefix("ARGS:prompt "))
+            .filter(|args| args.contains("--status="))
+            .collect();
+
+        assert_eq!(prompts.len(), 3, "{}", output.stderr);
+        assert!(prompts[0].contains("--status=0"), "{}", prompts[0]);
+        assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
+        assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
+    }
 }
