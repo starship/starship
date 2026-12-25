@@ -9,7 +9,7 @@ struct FieldInfo {
     aliases: Vec<String>,
     is_flatten: bool,
     is_skip: bool,
-    is_deref: bool,
+    deref_span: Option<proc_macro2::Span>,
 }
 
 struct GenericsInfo {
@@ -58,7 +58,7 @@ impl GenericsInfo {
     }
 }
 
-#[proc_macro_derive(StarshipConfig, attributes(config))]
+#[proc_macro_derive(StarshipConfig, attributes(starship_config))]
 pub fn derive_starship_config(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match expand_starship_config(input) {
@@ -107,6 +107,7 @@ fn expand_starship_config(input: DeriveInput) -> syn::Result<TokenStream> {
         .into_iter()
         .map(parse_field)
         .collect::<syn::Result<Vec<_>>>()?;
+    validate_deref_fields(&fields)?;
 
     let mut own_field_names = Vec::new();
     let mut flattened_tys = Vec::new();
@@ -115,11 +116,7 @@ fn expand_starship_config(input: DeriveInput) -> syn::Result<TokenStream> {
     let mut deref_field: Option<(String, String)> = None;
 
     for field in &fields {
-        if field.is_deref {
-            assert!(
-                deref_field.is_none(),
-                "StarshipConfig: only one field may be marked with #[config(deref)]"
-            );
+        if field.deref_span.is_some() {
             deref_field = Some((field.ident.clone(), field.ty.clone()));
         }
         if field.is_skip {
@@ -257,6 +254,22 @@ fn expand_starship_config(input: DeriveInput) -> syn::Result<TokenStream> {
         .expect("Failed to parse generated StarshipConfig impl"))
 }
 
+fn validate_deref_fields(fields: &[FieldInfo]) -> syn::Result<()> {
+    let mut seen_deref = false;
+    for field in fields {
+        if let Some(span) = field.deref_span {
+            if seen_deref {
+                return Err(syn::Error::new(
+                    span,
+                    "StarshipConfig: only one field may be marked with #[starship_config(deref)]",
+                ));
+            }
+            seen_deref = true;
+        }
+    }
+    Ok(())
+}
+
 fn parse_field(field: syn::Field) -> syn::Result<FieldInfo> {
     let mut info = FieldInfo {
         ident: field.ident.expect("named field").to_string(),
@@ -265,17 +278,17 @@ fn parse_field(field: syn::Field) -> syn::Result<FieldInfo> {
         aliases: Vec::new(),
         is_flatten: false,
         is_skip: false,
-        is_deref: false,
+        deref_span: None,
     };
 
     for attr in field.attrs {
-        if attr.path().is_ident("config") {
+        if attr.path().is_ident("starship_config") {
             attr.parse_nested_meta(|meta| {
                 if meta.path.is_ident("deref") {
-                    info.is_deref = true;
+                    info.deref_span = Some(meta.path.segments[0].ident.span());
                     Ok(())
                 } else {
-                    Err(meta.error("unknown config attribute"))
+                    Err(meta.error("unknown starship_config attribute"))
                 }
             })?;
         } else if attr.path().is_ident("serde") {
@@ -300,4 +313,35 @@ fn parse_field(field: syn::Field) -> syn::Result<FieldInfo> {
         }
     }
     Ok(info)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duplicate_deref_fields_return_an_error() {
+        let input: DeriveInput = syn::parse_str(
+            "struct Example { #[starship_config(deref)] first: u8, #[starship_config(deref)] second: u8 }",
+        )
+        .unwrap();
+        let Data::Struct(data) = input.data else {
+            panic!("expected struct")
+        };
+        let Fields::Named(fields) = data.fields else {
+            panic!("expected named fields")
+        };
+        let fields = fields
+            .named
+            .into_iter()
+            .map(parse_field)
+            .collect::<syn::Result<Vec<_>>>()
+            .unwrap();
+
+        let error = validate_deref_fields(&fields).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "StarshipConfig: only one field may be marked with #[starship_config(deref)]"
+        );
+    }
 }

@@ -14,7 +14,7 @@ use std::borrow::Cow;
 #[serde(default)]
 pub struct GoConfig {
     #[serde(flatten)]
-    #[config(deref)]
+    #[starship_config(deref)]
     pub display: VersionDisplayConfig,
     pub not_capable_style: Cow<'static, str>,
     #[serde(flatten)]

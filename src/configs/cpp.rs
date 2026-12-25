@@ -14,7 +14,7 @@ use serde::Serialize;
 #[serde(default)]
 pub struct CppConfig {
     #[serde(flatten)]
-    #[config(deref)]
+    #[starship_config(deref)]
     pub cc: CcConfig,
 }
 

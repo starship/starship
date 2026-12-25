@@ -14,7 +14,7 @@ use serde::Serialize;
 #[serde(default)]
 pub struct FortranConfig {
     #[serde(flatten)]
-    #[config(deref)]
+    #[starship_config(deref)]
     pub cc: CcConfig,
 }
 

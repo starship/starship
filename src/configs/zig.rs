@@ -13,7 +13,7 @@ use serde::Serialize;
 #[serde(default)]
 pub struct ZigConfig {
     #[serde(flatten)]
-    #[config(deref)]
+    #[starship_config(deref)]
     pub display: VersionDisplayConfig,
     #[serde(flatten)]
     pub detect: DetectConfig,

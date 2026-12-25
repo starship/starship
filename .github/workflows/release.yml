@@ -429,9 +429,15 @@ jobs:
         id: auth
 
       - name: Build | Publish
+        shell: bash
         run: |
           excludes=()
           to_publish=0
+          metadata="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.publish == null or (.publish | length > 0)) | "\(.name)\t\(.version)"')"
+          if [[ -z "$metadata" ]]; then
+            echo "No publishable workspace packages found in cargo metadata" >&2
+            exit 1
+          fi
           while IFS=$'\t' read -r name version; do
             status="$(curl -sS --retry 5 -o /dev/null -w '%{http_code}' \
               -H 'User-Agent: starship-release-ci (https://github.com/starship/starship)' \
@@ -446,7 +452,7 @@ jobs:
               echo "Unexpected HTTP status ${status} checking ${name}@${version} on crates.io" >&2
               exit 1
             fi
-          done < <(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.publish == null or (.publish | length > 0)) | "\(.name)\t\(.version)"')
+          done <<< "$metadata"
 
           if (( to_publish == 0 )); then
             echo "All workspace packages are already published on crates.io"

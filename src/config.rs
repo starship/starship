@@ -390,7 +390,9 @@ impl DetectConfig {
         match context.detect_env_vars2(&self.detect_env_vars) {
             Detected::Negated => false,
             Detected::Yes => true,
-            Detected::Empty | Detected::No => self.is_dir_match(context),
+            Detected::Empty => self.is_dir_match(context),
+            Detected::No if self.detect_env_vars.iter().all(|env| env.starts_with('!')) => true,
+            Detected::No => self.is_dir_match(context),
         }
     }
 }
@@ -1456,7 +1458,7 @@ mod tests {
     fn test_starship_config_map_fields() {
         #[derive(Default, StarshipConfig)]
         struct MapConfig {
-            #[config(deref)]
+            #[starship_config(deref)]
             values: HashMap<String, HashMap<String, String>>,
             ordered: indexmap::IndexMap<String, String>,
             enabled: bool,
@@ -1734,8 +1736,18 @@ mod tests {
 
         // Negated env var suppresses match
         let neg_cfg = RustConfig::from_toml_str(r#"detect_env_vars = ["!NO_RUST"]"#).unwrap();
+        assert!(neg_cfg.detect.is_match(&context));
         context.env.insert("NO_RUST", "1".to_string());
         assert!(!neg_cfg.detect.is_match(&context));
+
+        let mixed_cfg =
+            RustConfig::from_toml_str(r#"detect_env_vars = ["MISSING_RUST", "!NO_RUST"]"#).unwrap();
+        let mut context = default_context();
+        assert!(!mixed_cfg.detect.is_match(&context));
+        context.env.insert("MISSING_RUST", "1".to_string());
+        assert!(mixed_cfg.detect.is_match(&context));
+        context.env.insert("NO_RUST", "1".to_string());
+        assert!(!mixed_cfg.detect.is_match(&context));
     }
 
     #[test]
@@ -1746,7 +1758,7 @@ mod tests {
             pub pyenv_prefix: &'a str,
             pub generic_venv_names: Vec<&'a str>,
             #[serde(flatten)]
-            #[config(deref)]
+            #[starship_config(deref)]
             pub display: VersionDisplayConfig,
             #[serde(flatten)]
             pub detect: DetectConfig,
