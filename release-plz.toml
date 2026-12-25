@@ -2,6 +2,7 @@
 git_only = true
 release_always = false
 semver_check = false
+custom_major_increment_regex = '^[\w-]+!\([^)]+\):'
 git_tag_name = "v{{ version }}"
 git_release_draft = true
 git_release_type = "auto"
@@ -20,6 +21,9 @@ body = """
 {% endfor %}{% endfor %}
 """
 protect_breaking_commits = true
+commit_preprocessors = [
+  { pattern = '^([\w-]+)!(\([^)]+\)):', replace = '${1}${2}!:' },
+]
 commit_parsers = [
   { message = "(?i)^feat", group = "<!-- 0 -->Features" },
   { message = "(?i)^fix", group = "<!-- 1 -->Bug Fixes" },
