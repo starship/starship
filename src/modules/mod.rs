@@ -57,6 +57,7 @@ mod jobs;
 mod julia;
 mod kotlin;
 mod kubernetes;
+mod lean;
 mod line_break;
 mod localip;
 mod lua;
@@ -209,6 +210,7 @@ builtin_modules! {
     julia: "The currently installed version of Julia",
     kotlin: "The currently installed version of Kotlin",
     kubernetes: "The current Kubernetes context name and, if set, the namespace",
+    lean: "The currently installed version of Lean",
     line_break: "Separates the prompt into two lines",
     localip: "The currently assigned ipv4 address",
     lua: "The currently installed version of Lua",
