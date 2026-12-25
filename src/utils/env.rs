@@ -46,4 +46,18 @@ impl<'a> Env<'a> {
     pub fn insert(&mut self, k: &'a str, v: String) -> Option<String> {
         self.env.insert(k, v)
     }
+
+    #[cfg(test)]
+    pub fn vars_os(&self) -> Vec<(OsString, OsString)> {
+        self.env
+            .iter()
+            .map(|(k, v)| (OsString::from(k), OsString::from(v)))
+            .collect()
+    }
+
+    #[cfg(not(test))]
+    #[inline]
+    pub fn vars_os(&self) -> Vec<(OsString, OsString)> {
+        env::vars_os().collect()
+    }
 }
