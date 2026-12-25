@@ -762,13 +762,30 @@ fn internal_exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
     exec_timeout(&mut cmd, time_limit)
 }
 
+/// Outcome of executing a command with a time limit, distinguishing a
+/// timeout (the command may still be healthy, it just did not finish)
+/// from a command that ran and failed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CommandResult {
+    Success(CommandOutput),
+    Failed,
+    TimedOut,
+}
+
 pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOutput> {
+    match exec_timeout_result(cmd, time_limit) {
+        CommandResult::Success(output) => Some(output),
+        CommandResult::Failed | CommandResult::TimedOut => None,
+    }
+}
+
+pub fn exec_timeout_result(cmd: &mut Command, time_limit: Duration) -> CommandResult {
     let start = Instant::now();
     let process = match cmd.spawn() {
         Ok(process) => process,
         Err(error) => {
             log::info!("Unable to run {:?}, {:?}", cmd.get_program(), error);
-            return None;
+            return CommandResult::Failed;
         }
     };
     match process
@@ -782,14 +799,14 @@ pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOu
                 Ok(stdout) => stdout,
                 Err(error) => {
                     log::warn!("Unable to decode stdout: {error:?}");
-                    return None;
+                    return CommandResult::Failed;
                 }
             };
             let stderr_string = match String::from_utf8(output.stderr) {
                 Ok(stderr) => stderr,
                 Err(error) => {
                     log::warn!("Unable to decode stderr: {error:?}");
-                    return None;
+                    return CommandResult::Failed;
                 }
             };
 
@@ -802,10 +819,10 @@ pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOu
             );
 
             if !output.status.success() {
-                return None;
+                return CommandResult::Failed;
             }
 
-            Some(CommandOutput {
+            CommandResult::Success(CommandOutput {
                 stdout: stdout_string,
                 stderr: stderr_string,
             })
@@ -815,7 +832,7 @@ pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOu
             log::warn!(
                 "You can set command_timeout in your config to a higher value to allow longer-running commands to keep executing."
             );
-            None
+            CommandResult::TimedOut
         }
         Err(error) => {
             log::info!(
@@ -823,7 +840,7 @@ pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOu
                 cmd.get_program(),
                 error
             );
-            None
+            CommandResult::Failed
         }
     }
 }
