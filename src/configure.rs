@@ -229,8 +229,18 @@ pub fn get_configuration(context: &Context) -> toml::Table {
 }
 
 fn get_configuration_edit_with_path(context: &Context) -> (Option<PathBuf>, DocumentMut) {
+    try_get_configuration_edit_with_path(context).unwrap_or_else(|error| {
+        eprintln!("Unable to read configuration: {error}");
+        process::exit(1);
+    })
+}
+
+fn try_get_configuration_edit_with_path(
+    context: &Context,
+) -> std::io::Result<(Option<PathBuf>, DocumentMut)> {
     let paths = context.get_config_paths();
-    let (config_path, toml_content) = match StarshipConfig::read_config_content_from_paths(&paths) {
+    let (config_path, toml_content) = match StarshipConfig::read_config_content_from_paths(&paths)?
+    {
         Some((path, content)) => (Some(path), content),
         None => {
             let default_path = paths.into_iter().next();
@@ -244,7 +254,7 @@ fn get_configuration_edit_with_path(context: &Context) -> (Option<PathBuf>, Docu
     let doc = toml_content
         .parse::<DocumentMut>()
         .expect("Failed to load starship config");
-    (config_path, doc)
+    Ok((config_path, doc))
 }
 
 pub fn get_configuration_edit(context: &Context) -> DocumentMut {
@@ -654,6 +664,20 @@ mod tests {
                 .join("config.toml")
                 .exists()
         );
+        dir.close()
+    }
+
+    #[test]
+    fn configuration_edit_rejects_unreadable_xdg_file() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let context = setup_config(&dir, true, StarshipConfigEnvScenario::NotSpecified)?;
+        let path = dir.path().join(".config/starship/config.toml");
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::write(&path, [0xff])?;
+
+        let error = try_get_configuration_edit_with_path(&context).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(std::fs::read(path)?, [0xff]);
         dir.close()
     }
 

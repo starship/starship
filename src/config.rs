@@ -133,7 +133,8 @@ impl StarshipConfig {
     /// Initialize the Config struct from an ordered list of candidate paths.
     /// Returns the loaded config and the path of the file that was read, if any.
     pub fn initialize_from_paths(paths: &[PathBuf]) -> (Self, Option<PathBuf>) {
-        let Some((path, toml_content)) = Self::read_config_content_from_paths(paths) else {
+        let Some((path, toml_content)) = Self::read_config_content_from_paths(paths).ok().flatten()
+        else {
             return (Self::default(), None);
         };
 
@@ -153,18 +154,23 @@ impl StarshipConfig {
 
     pub fn read_config_content_as_str(config_file_path: Option<&OsStr>) -> Option<String> {
         let paths: Vec<PathBuf> = config_file_path.map(PathBuf::from).into_iter().collect();
-        Self::read_config_content_from_paths(&paths).map(|(_, content)| content)
+        Self::read_config_content_from_paths(&paths)
+            .ok()
+            .flatten()
+            .map(|(_, content)| content)
     }
 
     /// Read the first existing config file from an ordered list of candidate paths.
     /// Attempts reading directly (avoiding TOCTOU existence checks), falling through
     /// to the next candidate only on `ErrorKind::NotFound`.
-    pub fn read_config_content_from_paths(paths: &[PathBuf]) -> Option<(PathBuf, String)> {
+    pub fn read_config_content_from_paths(
+        paths: &[PathBuf],
+    ) -> std::io::Result<Option<(PathBuf, String)>> {
         if paths.is_empty() {
             log::debug!(
                 "Unable to determine `config_file_path`. Perhaps `utils::home_dir` is not defined on your platform?"
             );
-            return None;
+            return Ok(None);
         }
 
         log::trace!("Searching config file candidates: {paths:?}");
@@ -174,7 +180,7 @@ impl StarshipConfig {
                 Ok(content) => {
                     log::debug!("Loaded config file from {config_file_path:?}");
                     log::trace!("Config file content: \"\n{content}\"");
-                    return Some((config_file_path.clone(), content));
+                    return Ok(Some((config_file_path.clone(), content)));
                 }
                 Err(e) if e.kind() == ErrorKind::NotFound => {
                     log::debug!("Config file not found at {config_file_path:?}: {e}");
@@ -183,13 +189,13 @@ impl StarshipConfig {
                     log::error!(
                         "Unable to read config file content from {config_file_path:?}: {e}"
                     );
-                    return None;
+                    return Err(e);
                 }
             }
         }
 
         log::debug!("No config file found in candidate paths: {paths:?}");
-        None
+        Ok(None)
     }
 
     /// Get the subset of the table for a module by its name
@@ -1088,7 +1094,7 @@ mod tests {
         let (found_path, content) = StarshipConfig::read_config_content_from_paths(&[
             xdg_path.clone(),
             legacy_path.clone(),
-        ])
+        ])?
         .expect("should read legacy config");
         assert_eq!(found_path, legacy_path);
         assert_eq!(content, "add_newline = false\n");
@@ -1099,7 +1105,7 @@ mod tests {
         let (found_path, content) = StarshipConfig::read_config_content_from_paths(&[
             xdg_path.clone(),
             legacy_path.clone(),
-        ])
+        ])?
         .expect("should read xdg config");
         assert_eq!(found_path, xdg_path);
         assert_eq!(content, "add_newline = true\n");
@@ -1116,10 +1122,9 @@ mod tests {
         let legacy_path = dir.path().join("starship.toml");
         std::fs::write(&legacy_path, "add_newline = false\n")?;
 
-        assert_eq!(
-            None,
-            StarshipConfig::read_config_content_from_paths(&[xdg_path, legacy_path])
-        );
+        let error =
+            StarshipConfig::read_config_content_from_paths(&[xdg_path, legacy_path]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
 
         dir.close()
     }
