@@ -1,0 +1,443 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+format = """
+[](color_red)\
+$os\
+$username\
+[](bg:color_yellow fg:color_red)\
+$directory\
+[](fg:color_yellow bg:color_bright_yellow)\
+$git_branch\
+$git_status\
+$git_metrics\
+[](fg:color_bright_yellow bg:color_green)\
+$c\
+$dotnet\
+$rust\
+$golang\
+$nodejs\
+$php\
+$java\
+$kotlin\
+$haskell\
+$python\
+$elixir\
+$elm\
+$gradle\
+$julia\
+$nim\
+$scala\
+$bun\
+$deno\
+$zig\
+$crystal\
+$dart\
+$erlang\
+$gleam\
+$haxe\
+$lua\
+$ocaml\
+$perl\
+$purescript\
+$ruby\
+$swift\
+$typst\
+$solidity\
+$cobol\
+$fennel\
+$fortran\
+$package\
+[](fg:color_green bg:color_cyan)\
+$docker_context\
+[ ](color_cyan)\
+$fill\
+([ ](mono5)\
+$cmd_duration\
+$time\
+$battery\
+[](mono5))\
+$line_break$character"""
+
+palette = 'one_dark'
+
+[palettes.one_dark]
+mono0 = '#d7dae0'
+mono1 = '#abb2bf'
+mono2 = '#828997'
+mono3 = '#5c6370'
+mono4 = '#4f5666'
+mono5 = '#3f4451'
+color_blue = "#4aa5f0"
+color_bright_blue = "#4dc4ff"
+color_bright_cyan = "#4cd1e0"
+color_bright_green = "#a5e075"
+color_bright_magenta = "#de73ff"
+color_bright_red = "#ff616e"
+color_bright_white = "#e6e6e6"
+color_bright_yellow = "#f0a45d"
+color_cyan = "#42b3c2"
+color_green = "#8cc265"
+color_magenta = "#c162de"
+color_red = "#e05561"
+color_white = "#d7dae0"
+color_yellow = "#d18f52"
+syntax_fg = '#abb2bf'
+syntax_bg = '#282c34'
+color_bg2 = '#2c313c'
+syntax_gutter = '#647382'
+syntax_accent = '#528bff'
+
+[os]
+disabled = false
+style = "bg:color_red fg:syntax_bg"
+format = '[ $symbol ]($style)'
+
+[os.symbols]
+AlmaLinux = ""
+Alpine = ""
+Amazon = ""
+Android = "󰀲"
+AOSC = ""
+Arch = ""
+Artix = ""
+Bazzite = ""
+CachyOS = ""
+CentOS = ""
+Debian = "󰣚"
+Elementary = ""
+EndeavourOS = ""
+Fedora = "󰣛"
+FreeBSD = "󰣠"
+Garuda = ""
+Gentoo = "󰣨"
+Illumos = ""
+Kali = ""
+KDENeon = ""
+Linux = "󰌽"
+Macos = "󰀵"
+Manjaro = "󱘊"
+Mint = "󰣭"
+NixOS = "󱄅"
+Nobara = ""
+OpenBSD = ""
+openSUSE = ""
+Pop = ""
+Raspbian = ""
+Redhat = "󱄛"
+RedHatEnterprise = "󱄛"
+Redox = "R"
+RockyLinux = ""
+Solus = ""
+SUSE = ""
+Ubuntu = "󰕈"
+Uos = ""
+Void = ""
+Windows = "󰍲"
+Zorin = ""
+Unknown = ""
+
+[username]
+show_always = true
+style_user = "bold bg:color_red fg:syntax_bg"
+style_root = "bold italic bg:color_red fg:syntax_bg"
+format = '[ $user ]($style)'
+
+[directory]
+style = "italic fg:syntax_bg bg:color_yellow"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "󰈙"
+"Downloads" = ""
+"Music" = "󰝚"
+"Pictures" = ""
+"Developer" = "󰲋"
+"Dev" = "󰲋"
+
+[git_branch]
+symbol = ""
+style = "bg:color_bright_yellow"
+format = '[[ $symbol $branch ](fg:syntax_bg bg:color_bright_yellow)]($style)'
+
+[git_status]
+style = "bg:color_bright_yellow"
+format = '[[($all_status$ahead_behind )](fg:syntax_bg bg:color_bright_yellow)]($style)'
+
+[git_metrics]
+disabled = false
+added_style = "bold fg:syntax_bg bg:color_bright_yellow"
+deleted_style = "bold fg:syntax_bg bg:color_bright_yellow"
+format = '([+$added ]($added_style))([-$deleted ]($deleted_style))'
+
+[nodejs]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[c]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[dotnet]
+symbol = "󰪮"
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[rust]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[golang]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[php]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[java]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[kotlin]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[haskell]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[python]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[elixir]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol ($version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[elm]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol ($version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[gradle]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol ($version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[julia]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol ($version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[nim]
+symbol = "󰆥"
+style = "bg:color_green"
+format = '[[ $symbol ($version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[scala]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol ($version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[bun]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[deno]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[zig]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[crystal]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[dart]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[erlang]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[gleam]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[haxe]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[lua]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[ocaml]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[perl]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[purescript]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[ruby]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[swift]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[typst]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[solidity]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[cobol]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[fennel]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[fortran]
+symbol = ""
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[package]
+symbol = "󰏓"
+style = "bg:color_green"
+format = '[[ $symbol( $version) ](fg:syntax_bg bg:color_green)]($style)'
+
+[docker_context]
+symbol = ""
+style = "bg:color_cyan"
+format = '[[ $symbol( $context) ](fg:syntax_bg bg:color_cyan)]($style)'
+
+[fill]
+symbol = " "
+
+[cmd_duration]
+min_time = 2000 # Only show for commands slower than this (ms)
+style = "bg:mono5"
+format = '[[  $duration ](fg:color_bright_yellow bg:mono5)]($style)'
+
+# Module that displays the time.
+[time]
+disabled = false
+use_12hr = false # Enable for 12h format
+style = "bg:mono5"
+format = '[[ 󰥔 $time ](fg:syntax_fg bg:mono5)]($style)'
+
+[battery]
+format = '[$symbol $percentage ]($style)'
+
+[[battery.display]]
+threshold = 10
+style = "bold bg:mono5 fg:color_bright_red"
+discharging_symbol = "󰁺"
+charging_symbol = "󰢜"
+
+[[battery.display]]
+threshold = 20
+style = "bold bg:mono5 fg:color_red"
+discharging_symbol = "󰁻"
+charging_symbol = "󰂆"
+
+[[battery.display]]
+threshold = 30
+style = "bold bg:mono5 fg:color_bright_yellow"
+discharging_symbol = "󰁼"
+charging_symbol = "󰂇"
+
+[[battery.display]]
+threshold = 40
+style = "bold bg:mono5 fg:color_bright_yellow"
+discharging_symbol = "󰁽"
+charging_symbol = "󰂈"
+
+[[battery.display]]
+threshold = 50
+style = "bold bg:mono5 fg:color_bright_yellow"
+discharging_symbol = "󰁾"
+charging_symbol = "󰢝"
+
+[[battery.display]]
+threshold = 60
+style = "bold bg:mono5 fg:color_green"
+discharging_symbol = "󰁿"
+charging_symbol = "󰂉"
+
+[[battery.display]]
+threshold = 70
+style = "bold bg:mono5 fg:color_green"
+discharging_symbol = "󰂀"
+charging_symbol = "󰢞"
+
+[[battery.display]]
+threshold = 80
+style = "bold bg:mono5 fg:color_green"
+discharging_symbol = "󰂁"
+charging_symbol = "󰂊"
+
+[[battery.display]]
+threshold = 90
+style = "bold bg:mono5 fg:color_green"
+discharging_symbol = "󰂂"
+charging_symbol = "󰂋"
+
+[[battery.display]]
+style = "bold bg:mono5 fg:color_green"
+discharging_symbol = "󰁹"
+charging_symbol = "󰂅"
+threshold = 100
+
+[character]
+success_symbol = '[󰅂](bold fg:syntax_accent)'
+error_symbol = '[](bold fg:color_bright_red)'
+vimcmd_symbol = '[󰅁](bold fg:syntax_accent)'
+vimcmd_replace_one_symbol = '[󰅁](bold fg:color_magenta)'
+vimcmd_replace_symbol = '[󰅁](bold fg:color_magenta)'
+vimcmd_visual_symbol = '[󰅁](bold fg:color_bright_yellow)'
