@@ -4432,7 +4432,7 @@ any of the following conditions are met:
 - The current directory contains a file with the `.Rmd` extension.
 - The current directory contains a file with the `.Rproj` extension.
 - The current directory contains a file with the `.Rsx` extension.
-- The current directory contains a `.Rprofile` file
+- The current directory contains a `DESCRIPTION` file
 - The current directory contains a `.Rproj.user` folder
 
 ### Options
@@ -4444,7 +4444,7 @@ any of the following conditions are met:
 | `symbol`            | `'📐'`                               | A format string representing the symbol of R.                             |
 | `style`             | `'blue bold'`                        | The style for the module.                                                 |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Which extensions should trigger this module                               |
-| `detect_files`      | `['.Rprofile']`                      | Which filenames should trigger this module                                |
+| `detect_files`      | `['DESCRIPTION']`                    | Which filenames should trigger this module                                |
 | `detect_folders`    | `['.Rproj.user']`                    | Which folders should trigger this module                                  |
 | `disabled`          | `false`                              | Disables the `r` module.                                                  |
 
