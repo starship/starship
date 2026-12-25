@@ -1,3 +1,4 @@
+use crate::config::LazyConfig;
 use indexmap::IndexMap;
 use serde::{self, Deserialize, Serialize};
 
@@ -142,8 +143,7 @@ pub struct FullConfig<'a> {
     buf: buf::BufConfig<'a>,
     #[serde(borrow)]
     bun: bun::BunConfig<'a>,
-    #[serde(borrow)]
-    c: c::CConfig<'a>,
+    c: LazyConfig<c::CConfig>,
     #[serde(borrow)]
     character: character::CharacterConfig<'a>,
     #[serde(borrow)]
@@ -162,8 +162,7 @@ pub struct FullConfig<'a> {
     conda: conda::CondaConfig<'a>,
     #[serde(borrow)]
     container: container::ContainerConfig<'a>,
-    #[serde(borrow)]
-    cpp: cpp::CppConfig<'a>,
+    cpp: LazyConfig<cpp::CppConfig>,
     #[serde(borrow)]
     crystal: crystal::CrystalConfig<'a>,
     #[serde(borrow)]
@@ -192,8 +191,7 @@ pub struct FullConfig<'a> {
     fennel: fennel::FennelConfig<'a>,
     #[serde(borrow)]
     fill: fill::FillConfig<'a>,
-    #[serde(borrow)]
-    fortran: fortran::FortranConfig<'a>,
+    fortran: LazyConfig<fortran::FortranConfig>,
     #[serde(borrow)]
     fossil_branch: fossil_branch::FossilBranchConfig<'a>,
     #[serde(borrow)]
@@ -212,8 +210,7 @@ pub struct FullConfig<'a> {
     git_status: git_status::GitStatusConfig<'a>,
     #[serde(borrow)]
     gleam: gleam::GleamConfig<'a>,
-    #[serde(borrow)]
-    golang: go::GoConfig<'a>,
+    golang: LazyConfig<go::GoConfig>,
     #[serde(borrow)]
     gradle: gradle::GradleConfig<'a>,
     #[serde(borrow)]
@@ -271,8 +268,7 @@ pub struct FullConfig<'a> {
     nim: nim::NimConfig<'a>,
     #[serde(borrow)]
     nix_shell: nix_shell::NixShellConfig<'a>,
-    #[serde(borrow)]
-    nodejs: nodejs::NodejsConfig<'a>,
+    nodejs: LazyConfig<nodejs::NodejsConfig>,
     #[serde(borrow)]
     ocaml: ocaml::OCamlConfig<'a>,
     #[serde(borrow)]
@@ -309,8 +305,7 @@ pub struct FullConfig<'a> {
     rlang: rlang::RLangConfig<'a>,
     #[serde(borrow)]
     ruby: ruby::RubyConfig<'a>,
-    #[serde(borrow)]
-    rust: rust::RustConfig<'a>,
+    rust: LazyConfig<rust::RustConfig>,
     #[serde(borrow)]
     scala: scala::ScalaConfig<'a>,
     #[serde(borrow)]
@@ -349,8 +344,7 @@ pub struct FullConfig<'a> {
     vlang: v::VConfig<'a>,
     #[serde(borrow)]
     xmake: xmake::XMakeConfig<'a>,
-    #[serde(borrow)]
-    zig: zig::ZigConfig<'a>,
+    zig: LazyConfig<zig::ZigConfig>,
     #[serde(borrow)]
     custom: IndexMap<String, custom::CustomConfig<'a>>,
 }

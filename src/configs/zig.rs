@@ -1,34 +1,29 @@
-use serde::{Deserialize, Serialize};
+use crate::config::{DetectConfig, StarshipConfig, VersionDisplayConfig};
+use serde::Serialize;
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, StarshipConfig)]
 #[cfg_attr(
     feature = "config-schema",
     derive(schemars::JsonSchema),
-    schemars(deny_unknown_fields)
+    schemars(
+        deny_unknown_fields,
+        transform = crate::config::populate_flattened_defaults::<Self>
+    )
 )]
 #[serde(default)]
-pub struct ZigConfig<'a> {
-    pub format: &'a str,
-    pub version_format: &'a str,
-    pub symbol: &'a str,
-    pub style: &'a str,
-    pub disabled: bool,
-    pub detect_extensions: Vec<&'a str>,
-    pub detect_files: Vec<&'a str>,
-    pub detect_folders: Vec<&'a str>,
+pub struct ZigConfig {
+    #[serde(flatten)]
+    #[config(deref)]
+    pub display: VersionDisplayConfig,
+    #[serde(flatten)]
+    pub detect: DetectConfig,
 }
 
-impl Default for ZigConfig<'_> {
+impl Default for ZigConfig {
     fn default() -> Self {
         Self {
-            format: "via [$symbol($version )]($style)",
-            version_format: "v${raw}",
-            symbol: "↯ ",
-            style: "bold yellow",
-            disabled: false,
-            detect_extensions: vec!["zig"],
-            detect_files: vec![],
-            detect_folders: vec![],
+            display: VersionDisplayConfig::new("↯ ", "bold yellow"),
+            detect: DetectConfig::new(&["zig"], &[], &[]),
         }
     }
 }

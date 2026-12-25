@@ -6,7 +6,7 @@ git_tag_name = "v{{ version }}"
 git_release_draft = true
 git_release_type = "auto"
 pr_branch_prefix = "release-plz-main-"
-pr_name = "chore(main): release v{{ version }}"
+pr_name = "chore(main): release{% if version %} v{{ version }}{% endif %}"
 
 [changelog]
 header = "# Changelog\n"
@@ -30,3 +30,16 @@ commit_parsers = [
   { message = "(?i)^(chore|test|refactor)", group = "<!-- 4 -->Miscellaneous" },
   { message = ".*", group = "<!-- 5 -->Other", skip = true },
 ]
+
+[[package]]
+name = "starship"
+changelog_include = ["starship_module_config_derive"]
+
+[[package]]
+name = "starship_module_config_derive"
+git_only = false
+publish = false
+git_tag_enable = false
+git_release_enable = false
+git_tag_name = "starship_module_config_derive-v{{ version }}"
+changelog_update = false
