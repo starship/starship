@@ -1236,7 +1236,7 @@
       "$ref": "#/$defs/NixShellConfig",
       "default": {
         "format": "via [$symbol$state( \\($name\\))]($style) ",
-        "symbol": "❄️  ",
+        "symbol": "❄️ ",
         "style": "bold blue",
         "impure_msg": "impure",
         "pure_msg": "pure",
@@ -5439,7 +5439,7 @@
         },
         "symbol": {
           "type": "string",
-          "default": "❄️  "
+          "default": "❄️ "
         },
         "style": {
           "type": "string",
