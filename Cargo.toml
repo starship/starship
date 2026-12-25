@@ -1,6 +1,6 @@
 [package]
 name = "starship"
-version = "1.28.0"
+version = "2.0.0"
 authors = ["Starship Contributors"]
 build = "build.rs"
 categories = ["command-line-utilities"]
