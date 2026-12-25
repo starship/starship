@@ -14,6 +14,7 @@ pub struct GitMetricsConfig<'a> {
     pub format: &'a str,
     pub disabled: bool,
     pub ignore_submodules: bool,
+    pub show_repo_size: bool,
     pub mode: GitMetricsMode,
 }
 
@@ -26,6 +27,7 @@ impl Default for GitMetricsConfig<'_> {
             format: "([+$added]($added_style) )([-$deleted]($deleted_style) )",
             disabled: true,
             ignore_submodules: false,
+            show_repo_size: false,
             mode: GitMetricsMode::All,
         }
     }

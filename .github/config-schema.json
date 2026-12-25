@@ -721,6 +721,7 @@
         "format": "([+$added]($added_style) )([-$deleted]($deleted_style) )",
         "disabled": true,
         "ignore_submodules": false,
+        "show_repo_size": false,
         "mode": "all"
       }
     },
@@ -3842,6 +3843,10 @@
           "default": true
         },
         "ignore_submodules": {
+          "type": "boolean",
+          "default": false
+        },
+        "show_repo_size": {
           "type": "boolean",
           "default": false
         },
