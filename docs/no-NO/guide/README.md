@@ -99,7 +99,7 @@ align="right"
 
 ### Nødvendig forutsetninger
 
-- A [Nerd Font](https://www.nerdfonts.com/) installed and enabled in your terminal (for example, try the [FiraCode Nerd Font](https://www.nerdfonts.com/font-downloads)).
+- En [Nerd Font](https://www.nerdfonts.com/) installert og aktivert i terminalen din (prøv for eksempel [FiraCode Nerd Font](https://www.nerdfonts.com/font-downloads)).
 
 ### Steg 1. Installer Starship
 
@@ -135,7 +135,7 @@ Install the latest version for your system:
 curl -sS https://starship.rs/install.sh | sh
 ```
 
-Alternatively, install Starship using any of the following package managers:
+Alternativt, installer Starship med en av de følgende pakkebehandlerne:
 
 | Distribusjonen                     | Repository              | Instruksjoner                                                 |
 | ---------------------------------- | ----------------------- | ------------------------------------------------------------- |
@@ -164,7 +164,7 @@ Install the latest version for your system:
 curl -sS https://starship.rs/install.sh | sh
 ```
 
-Alternatively, install Starship using any of the following package managers:
+Alternativt, installer Starship med en av de følgende pakkebehandlerne:
 
 | Repository      | Instruksjoner                           |
 | --------------- | --------------------------------------- |

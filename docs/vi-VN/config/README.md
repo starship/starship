@@ -911,12 +911,38 @@ running `eval $(starship init $0)`, and then proceed as normal.
 | ---------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `min_time`             | `2_000`                       | Khoảng thời gian ngắn nhất để hiện thời gian (tính bằng milliseconds).                                                                                                                            |
 | `show_milliseconds`    | `false`                       | Hiện milliseconds.                                                                                                                                                                                                   |
+| `duration_format`      | `'default'`                   | Duration rendering preset (`'default'`, `'legacy'`, `'clock'`) or a `[cmd_duration.duration_format]` table exposing `jiff`'s friendly formatter options.                                          |
 | `format`               | `'took [$duration]($style) '` | Định dạng cho module.                                                                                                                                                                                                |
 | `style`                | `'bold yellow'`               | Kiểu cho module.                                                                                                                                                                                                     |
 | `disabled`             | `false`                       | Vô hiệu module `cmd_duration`.                                                                                                                                                                                       |
 | `show_notifications`   | `false`                       | Hiện thông báo desktop khi câu lệnh hoàn thành.                                                                                                                                                                      |
 | `min_time_to_notify`   | `45_000`                      | Khoảng thời gian ngắn nhất để thông báo (tính bằng milliseconds).                                                                                                                                 |
 | `notification_timeout` |                               | Duration to show notification for (in milliseconds). If unset, notification timeout will be determined by daemon. Not all notification daemons honor this option. |
+
+#### `duration_format` Presets
+
+- `'default'`: Compact `jiff` friendly format with no spaces and zero-valued units omitted (e.g. `1m30s`, `1d`, `10s500ms`).
+- `'legacy'`: Legacy Starship format that keeps intermediate and trailing zero units (e.g. `1d0h0m0s`, `10s0ms`).
+- `'clock'`: Adaptive clock format: `MM:SS` under 1 hour (e.g. `01:30`), `HH:MM:SS` at 1 hour or more (e.g. `02:48:30`), with `.mmm` appended when `show_milliseconds = true`.
+
+#### `[cmd_duration.duration_format]` Options
+
+Instead of a preset name, `duration_format` can be a table exposing `jiff::fmt::friendly::SpanPrinter` and `jiff::SpanRound` options:
+
+| Tuỳ chọn                 | Mặc định        | Mô tả                                                                                                                                                                                                                                                |
+| ------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `designator`             | `'compact'`     | Unit label style: `'verbose'`, `'short'`, `'compact'`, or `'human_time'`.                                                                                                                                            |
+| `spacing`                | `'none'`        | Whitespace between units and designators: `'none'`, `'between_units'`, or `'between_units_and_designators'`.                                                                                                         |
+| `direction`              | `'auto'`        | Sign/direction formatting: `'auto'`, `'sign'`, `'force_sign'`, or `'suffix'`.                                                                                                                                        |
+| `comma_after_designator` | `false`         | Print a comma after each unit designator.                                                                                                                                                                                            |
+| `hours_minutes_seconds`  | `false`         | Format hours, minutes, and seconds in `HH:MM:SS` style.                                                                                                                                                                              |
+| `fractional`             |                 | Render a unit fractionally: `'hour'`, `'minute'`, `'second'`, `'millisecond'`, or `'microsecond'`.                                                                                                                   |
+| `precision`              |                 | Fixed number of fractional digits (`0`–`9`) when `fractional` or `hours_minutes_seconds` is enabled.                                                                                                              |
+| `padding`                |                 | Minimum digit width for unit values (zero-padded).                                                                                                                                                                |
+| `zero_unit`              |                 | Unit to display when the duration is zero: `'week'`, `'day'`, `'hour'`, `'minute'`, `'second'`, or `'millisecond'`. Defaults to `smallest_unit` / `show_milliseconds`.                               |
+| `largest_unit`           | `'day'`         | Largest unit to balance durations into: `'week'`, `'day'`, `'hour'`, `'minute'`, `'second'`, or `'millisecond'`.                                                                                                     |
+| `smallest_unit`          |                 | Smallest unit to round to: `'week'`, `'day'`, `'hour'`, `'minute'`, `'second'`, or `'millisecond'`. Defaults to `'millisecond'` if `show_milliseconds` or `fractional` is set, otherwise `'second'`. |
+| `round_mode`             | `'half_expand'` | Rounding mode: `'trunc'`, `'ceil'`, `'floor'`, `'expand'`, `'half_ceil'`, `'half_floor'`, `'half_trunc'`, `'half_expand'`, or `'half_even'`.                                                                         |
 
 ### Các biến
 
@@ -935,6 +961,20 @@ running `eval $(starship init $0)`, and then proceed as normal.
 [cmd_duration]
 min_time = 500
 format = 'underwent [$duration](bold yellow)'
+duration_format = 'clock'
+```
+
+```toml
+# ~/.config/starship.toml
+
+[cmd_duration]
+min_time = 500
+
+[cmd_duration.duration_format]
+designator = 'short'
+spacing = 'between_units'
+fractional = 'second'
+precision = 2
 ```
 
 ## Conda
@@ -1429,16 +1469,16 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn            | Mặc định                                                    | Mô tả                                                                                                         |
-| ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | Định dạng cho module elixir.                                                                  |
-| `version_format`    | `'v${raw}'`                                                 | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'💧 '`                                                     | Kí hiệu sử dụng trước phiên bản hiển thị của Elixir/Erlang.                                   |
-| `detect_extensions` | `[]`                                                        | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
-| `detect_files`      | `['mix.exs']`                                               | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
-| `detect_folders`    | `[]`                                                        | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
-| `style`             | `'bold purple'`                                             | Kiểu cho module.                                                                              |
-| `disabled`          | `false`                                                     | Vô hiệu mô đun `elixir`.                                                                      |
+| Tuỳ chọn            | Mặc định                             | Mô tả                                                                                                         |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `format`            | `'via [$symbol($version )]($style)'` | Định dạng cho module elixir.                                                                  |
+| `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `symbol`            | `'💧 '`                              | Kí hiệu sử dụng trước phiên bản hiển thị của Elixir/Erlang.                                   |
+| `detect_extensions` | `[]`                                 | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                                           |
+| `detect_files`      | `['mix.exs']`                        | Những tên tệp nào sẽ kích hoạt mô-đun này.                                                    |
+| `detect_folders`    | `[]`                                 | Những thư mục nào sẽ kích hoạt mô-đun này.                                                    |
+| `style`             | `'bold purple'`                      | Kiểu cho module.                                                                              |
+| `disabled`          | `false`                              | Vô hiệu mô đun `elixir`.                                                                      |
 
 ### Các biến
 
@@ -1531,15 +1571,16 @@ Mô đun sẽ được hiển thị chỉ khi bất kì điều kiện nào sau 
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn   | Mặc định                              | Mô tả                                                                                        |
-| ---------- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `symbol`   | `""`                                  | Biểu tượng sử dụng để hiển thị trước giá trị của biến.                       |
-| `biến`     |                                       | Biến môi trường được hiển thị.                                               |
-| `ví dụ`    |                                       | Giá trị mặc định được hiển thị khi biến được chọn không được định nghĩa.     |
-| `format`   | `"with [$symbol$env_value]($style) "` | Định dạng cho module.                                                        |
-| `mô tả`    | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`. |
-| `disabled` | `false`                               | Vô hiệu `env_var`.                                                           |
-| `style`    | `"black bold dimmed"`                 | Kiểu cho module.                                                             |
+| Tuỳ chọn           | Mặc định                              | Mô tả                                                                                                       |
+| ------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `symbol`           | `""`                                  | Biểu tượng sử dụng để hiển thị trước giá trị của biến.                                      |
+| `biến`             |                                       | Biến môi trường được hiển thị.                                                              |
+| `ví dụ`            |                                       | Giá trị mặc định được hiển thị khi biến được chọn không được định nghĩa.                    |
+| `format`           | `"with [$symbol$env_value]($style) "` | Định dạng cho module.                                                                       |
+| `mô tả`            | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`.                |
+| `disabled`         | `false`                               | Vô hiệu `env_var`.                                                                          |
+| `style`            | `"black bold dimmed"`                 | Kiểu cho module.                                                                            |
+| `unsafe_no_escape` | `false`                               | When set, the variable value is printed unescaped, so shell prompt codes in it take effect. |
 
 ### Các biến
 
@@ -2011,14 +2052,15 @@ The `git_metrics` module will show the number of added and deleted lines in the 
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn             | Mặc định                                                     | Mô tả                                                 |
-| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
-| `added_style`        | `'bold green'`                                               | The style for the added count.        |
-| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.      |
-| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items. |
-| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Định dạng cho module.                 |
-| `disabled`           | `true`                                                       | Disables the `git_metrics` module.    |
-| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                          |
+| Tuỳ chọn             | Mặc định                                                     | Mô tả                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | The style for the added count.                                                                                                                |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.                                                                                                              |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items.                                                                                                         |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Định dạng cho module.                                                                                                                         |
+| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                                            |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                                                                                                                                  |
+| `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Các biến
 
@@ -2039,6 +2081,7 @@ The `git_metrics` module will show the number of added and deleted lines in the 
 [git_metrics]
 added_style = 'bold blue'
 format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+mode = "all"
 ```
 
 ## Git Status
@@ -3170,11 +3213,11 @@ If you use an alternate POM syntax (for example `pom.hocon`), add its filename t
 
 ### Các biến
 
-| Biến    | Ví dụ    | Mô tả                            |
-| ------- | -------- | -------------------------------- |
-| version | `v3.2.0` | The version of `maven`           |
-| symbol  |          | Giá trị ghi đè tuỳ chọn `symbol` |
-| style\* |          | Giá trị ghi đè của `style`       |
+| Biến    | Ví dụ    | Mô tả                      |
+| ------- | -------- | -------------------------- |
+| version | `v3.2.0` | The version of `maven`     |
+| symbol  |          | Giá trị ghi đè của `style` |
+| style\* |          | Giá trị ghi đè của `style` |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -3677,11 +3720,11 @@ The `odin` module shows the currently installed version of [Odin](https://odin-l
 
 ### Các biến
 
-| Biến    | Ví dụ         | Mô tả                            |
-| ------- | ------------- | -------------------------------- |
-| version | `dev-2024-03` | The version of `odin`            |
-| symbol  |               | Giá trị ghi đè tuỳ chọn `symbol` |
-| style\* |               | Giá trị ghi đè của `style`       |
+| Biến    | Ví dụ         | Mô tả                      |
+| ------- | ------------- | -------------------------- |
+| version | `dev-2024-03` | The version of `odin`      |
+| symbol  |               | Giá trị ghi đè của `style` |
+| style\* |               | Giá trị ghi đè của `style` |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 
@@ -3899,7 +3942,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
 - [**npm**](https://docs.npmjs.com/cli/commands/npm) – The `npm` package version is extracted from the `package.json` present in the current directory
 - [**JSR**](https://jsr.io/) – The `jsr` package version is extracted from the `jsr.json`/`jsr.jsonc` or `deno.json`/`deno.jsonc` present in the current directory
 - [**Cargo**](https://doc.rust-lang.org/cargo/) – The `cargo` package version is extracted from the `Cargo.toml` present in the current directory
-- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory with the `nimble dump` command
+- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory
 - [**Poetry**](https://python-poetry.org/) – The `poetry` package version is extracted from the `pyproject.toml` present in the current directory
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory
 - [**Composer**](https://getcomposer.org/) – The `composer` package version is extracted from the `composer.json` present in the current directory
@@ -4041,7 +4084,7 @@ The `pijul_channel` module shows the active channel of the repo in your current 
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn            | Mặc định                          | Mô tả                                                                                                |
+| Biến                | Ví dụ                             | Mô tả                                                                                                |
 | ------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `symbol`            | `' '`                            | The symbol used before the pijul channel name of the repo in your current directory. |
 | `style`             | `'bold purple'`                   | Kiểu cho module.                                                                     |
@@ -4341,7 +4384,7 @@ any of the following conditions are met:
 - The current directory contains a file with the `.Rmd` extension.
 - The current directory contains a file with the `.Rproj` extension.
 - The current directory contains a file with the `.Rsx` extension.
-- The current directory contains a `.Rprofile` file
+- The current directory contains a `DESCRIPTION` file
 - The current directory contains a `.Rproj.user` folder
 
 ### Các tuỳ chọn
@@ -4353,7 +4396,7 @@ any of the following conditions are met:
 | `symbol`            | `'📐'`                               | A format string representing the symbol of R.                                                 |
 | `style`             | `'blue bold'`                        | Kiểu cho module.                                                                              |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này                                                            |
-| `detect_files`      | `['.Rprofile']`                      | Tên tệp nào sẽ kích hoạt mô-đun này                                                                           |
+| `detect_files`      | `['DESCRIPTION']`                    | Tên tệp nào sẽ kích hoạt mô-đun này                                                                           |
 | `detect_folders`    | `['.Rproj.user']`                    | Thư mục nào sẽ kích hoạt mô-đun này                                                                           |
 | `disabled`          | `false`                              | Disables the `r` module.                                                                      |
 
@@ -4384,7 +4427,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                                            | Mô tả                                                                                                         |
+| Biến                | Mặc định                                         | Mô tả                                                                                                         |
 | ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version-$vm_version )]($style)'` | The format string for the module.                                                             |
 | `version_format`    | `'${raw}'`                                       | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4466,7 +4509,7 @@ Starship gets the current Ruby version by running `ruby -v`.
 
 ### Các tuỳ chọn
 
-| Biến                | Mặc định                             | Mô tả                                                                                                         |
+| Biến                | Ví dụ                                | Mô tả                                                                                                         |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
@@ -4803,7 +4846,7 @@ The module will be shown if any of the following conditions are met:
 
 ### Các tuỳ chọn
 
-| Biến                | Ví dụ                               | Mô tả                                                                                                         |
+| Tuỳ chọn            | Mặc định                            | Mô tả                                                                                                         |
 | ------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version)]($style)'` | Định dạng cho module.                                                                         |
 | `version_format`    | `'v${major}.${minor}.${patch}'`     | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
