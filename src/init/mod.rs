@@ -320,4 +320,35 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn init_scripts_pass_redraw_count_with_cmd_duration() {
+        // Ion's PROMPT function cannot persist redraw state across draws, so it
+        // omits --redraw-count and falls back to the CLI default of 1.
+        let scripts = [
+            ("bash", BASH_INIT),
+            ("zsh", ZSH_INIT),
+            ("fish", FISH_INIT),
+            ("powershell", PWSH_INIT),
+            ("elvish", ELVISH_INIT),
+            ("tcsh", TCSH_INIT),
+            ("nu", NU_INIT),
+            ("xonsh", XONSH_INIT),
+            ("cmd", CMDEXE_INIT),
+        ];
+
+        for (shell, script) in scripts {
+            if script.contains("cmd-duration") || script.contains("cmd_duration") {
+                assert!(
+                    script.contains("redraw-count") || script.contains("redraw_count"),
+                    "{shell} init passes command duration but not redraw-count"
+                );
+            }
+        }
+
+        assert!(
+            ION_INIT.contains("cmd-duration") && !ION_INIT.contains("redraw-count"),
+            "ion init should keep passing command duration without redraw-count"
+        );
+    }
 }

@@ -27,6 +27,11 @@ fi
 # for compatibility with Zsh's prompt system. See
 # https://github.com/zsh-users/zsh/blob/2876c25a28b8052d6683027998cc118fc9b50157/Functions/Prompts/promptinit#L155
 
+# Count prompt redraws so cmd_duration notifications fire only once per command.
+# Empty ENTER does not run preexec, so the count is left alone and later draws
+# are treated as redraws. `preexec` resets the count when a real command starts.
+STARSHIP_REDRAW_COUNT=0
+
 # Runs before each new command line.
 prompt_starship_precmd() {
     # Save the status, because subsequent commands in this function will change $?
@@ -57,6 +62,7 @@ prompt_starship_precmd() {
 # only if there's an actual command to run
 prompt_starship_preexec() {
     __starship_get_time && STARSHIP_START_TIME=$STARSHIP_CAPTURED_TIME
+    STARSHIP_REDRAW_COUNT=0
 }
 
 # Add hook functions
@@ -97,6 +103,8 @@ VIRTUAL_ENV_DISABLE_PROMPT=1
 
 setopt promptsubst
 
-PROMPT='$('::STARSHIP::' prompt --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT")'
-RPROMPT='$('::STARSHIP::' prompt --right --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT")'
+# Increment in the parent shell: PROMPT is expanded on every redraw, including
+# zle reset-prompt, without running precmd. `${$((...)):+}` hides the count.
+PROMPT='${$((STARSHIP_REDRAW_COUNT+=1)):+}$('::STARSHIP::' prompt --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT" --redraw-count="${STARSHIP_REDRAW_COUNT}")'
+RPROMPT='$('::STARSHIP::' prompt --right --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}" --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT" --redraw-count="${STARSHIP_REDRAW_COUNT}")'
 PROMPT2="$(::STARSHIP:: prompt --continuation)"

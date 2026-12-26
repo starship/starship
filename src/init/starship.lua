@@ -8,11 +8,15 @@ start_time = os.clock()
 end_time = 0
 curr_duration = 0
 is_line_empty = true
+redraw_count = 0
 
 clink.onbeginedit(function ()
   end_time = os.clock()
   if not is_line_empty then
     curr_duration = end_time - start_time
+    redraw_count = 1
+  else
+    redraw_count = redraw_count + 1
   end
 end)
 
@@ -35,6 +39,7 @@ function starship_prompt:filter(prompt)
   return io.popen([[::STARSHIP::]].." prompt"
     .." --status="..os.geterrorlevel()
     .." --cmd-duration="..math.floor(curr_duration*1000)
+    .." --redraw-count="..redraw_count
     .." --terminal-width="..console.getwidth()
     .." --keymap="..rl.getvariable('keymap')
   ):read("*a")
@@ -44,6 +49,7 @@ function starship_prompt:rightfilter(prompt)
   return io.popen([[::STARSHIP::]].." prompt --right"
     .." --status="..os.geterrorlevel()
     .." --cmd-duration="..math.floor(curr_duration*1000)
+    .." --redraw-count="..redraw_count
     .." --terminal-width="..console.getwidth()
     .." --keymap="..rl.getvariable('keymap')
   ):read("*a")

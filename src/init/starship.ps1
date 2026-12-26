@@ -125,6 +125,7 @@ $null = New-Module starship {
 
         # We start from the premise that the command executed correctly, which covers also the fresh console.
         $lastExitCodeForPrompt = 0
+        $redrawCount = 2
         if ($lastCmd = Get-History -Count 1) {
             # In case we have a False on the Dollar hook, we know there's an error.
             if (-not $origDollarQuestion) {
@@ -137,7 +138,14 @@ $null = New-Module starship {
             $duration = [math]::Round(($lastCmd.EndExecutionTime - $lastCmd.StartExecutionTime).TotalMilliseconds)
 
             $arguments += "--cmd-duration=$($duration)"
+
+            # Empty ENTER and prompt redraws reuse the same history entry.
+            if ($lastCmd.Id -ne $script:LastHistoryId) {
+                $redrawCount = 1
+                $script:LastHistoryId = $lastCmd.Id
+            }
         }
+        $arguments += "--redraw-count=$($redrawCount)"
 
         $arguments += "--status=$($lastExitCodeForPrompt)"
 
@@ -191,6 +199,7 @@ $null = New-Module starship {
     $ENV:VIRTUAL_ENV_DISABLE_PROMPT=1
 
     $script:TransientPrompt = $false
+    $script:LastHistoryId = $null
     $script:DoesUseLists = (Get-PSReadLineOption).PredictionViewStyle -eq 'ListView'
 
     if ($PSVersionTable.PSVersion.Major -gt 5) {

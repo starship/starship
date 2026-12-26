@@ -1005,6 +1005,9 @@ pub struct Properties {
     /// The number of currently running jobs
     #[clap(short, long, default_value_t, value_parser=parse_i64)]
     pub jobs: i64,
+    /// How many times the prompt has been drawn since the last command finished
+    #[clap(long, default_value_t = 1, value_parser=parse_i64)]
+    pub redraw_count: i64,
     /// The current value of SHLVL, for shells that mis-handle it in $()
     #[clap(long, value_parser=parse_i64)]
     pub shlvl: Option<i64>,
@@ -1021,6 +1024,7 @@ impl Default for Properties {
             cmd_duration: None,
             keymap: "viins".to_string(),
             jobs: 0,
+            redraw_count: 1,
             shlvl: None,
         }
     }
@@ -1072,6 +1076,14 @@ mod tests {
             assert!(Properties::try_parse_from(["starship", flag, "--jobs"]).is_err());
             assert!(Properties::try_parse_from(["starship", flag, "--not-a-number"]).is_err());
         }
+    }
+
+    #[test]
+    fn properties_default_redraw_count_is_first_draw() {
+        assert_eq!(Properties::default().redraw_count, 1);
+
+        let parsed = Properties::try_parse_from(["starship", "--redraw-count", "3"]).unwrap();
+        assert_eq!(parsed.redraw_count, 3);
     }
 
     #[test]
