@@ -143,6 +143,9 @@ fn format_exit_code<'a>(
         None
     };
 
+    // The raw exit code number, but only when the command failed
+    let failure_exit_code_number = (exit_code_int != 0).then_some(exit_code);
+
     let symbol = match exit_code_int {
         0 => config.success_symbol,
         126 if config.map_symbol => config.not_executable_symbol,
@@ -164,6 +167,7 @@ fn format_exit_code<'a>(
         "status" | "int" => Some(exit_code),
         "hex_status" => Some(hex_status.as_str()),
         "maybe_int" => maybe_exit_code_number,
+        "error_int" => failure_exit_code_number,
         "common_meaning" => common_meaning,
         "signal_number" => signal_number.as_deref(),
         "signal_name" => signal_name,
@@ -557,6 +561,56 @@ mod tests {
                 .config(toml::toml! {
                     [status]
                     format = "$maybe_int"
+                    disabled = false
+                })
+                .status(*status)
+                .collect();
+            assert_eq!(expected, actual);
+        }
+    }
+
+    #[test]
+    fn error_exit_code_number() {
+        let exit_values = [0, 1, 2, 126, 127, 130, 101, 6, -3];
+        let exit_values_name = [
+            None,
+            Some("1"),
+            Some("2"),
+            Some("126"),
+            Some("127"),
+            Some("130"),
+            Some("101"),
+            Some("6"),
+            Some("-3"),
+        ];
+
+        for (status, name) in exit_values.iter().zip(&exit_values_name) {
+            let expected = name.map(std::string::ToString::to_string);
+            let actual = ModuleRenderer::new("status")
+                .config(toml::toml! {
+                    [status]
+                    format = "$error_int"
+                    disabled = false
+                })
+                .status(*status)
+                .collect();
+            assert_eq!(expected, actual);
+        }
+    }
+
+    #[test]
+    fn error_exit_code_number_in_conditional_groups() {
+        let exit_values = [0, 1, 130];
+        let exit_values_name = ["[OK]", "[FAIL 1]", "[FAIL 130]"];
+
+        for (status, name) in exit_values.iter().zip(&exit_values_name) {
+            let expected = Some((*name).to_string());
+            let actual = ModuleRenderer::new("status")
+                .config(toml::toml! {
+                    [status]
+                    format = "(\\[$symbol\\])(\\[FAIL $error_int\\])"
+                    success_symbol = "OK"
+                    symbol = ""
                     disabled = false
                 })
                 .status(*status)

@@ -41,6 +41,7 @@ The status code will cast to a signed 32-bit integer.
 | signal_number  | `9`     | Signal number corresponding to the exit code, only if signalled                              |
 | signal_name    | `KILL`  | Name of the signal corresponding to the exit code, only if signalled                         |
 | maybe_int      | `7`     | Contains the exit code number when no meaning has been found                                 |
+| error_int      | `127`   | Contains the exit code number when the command failed (empty on success)                     |
 | pipestatus     |         | Rendering of in pipeline programs' exit codes, this is only available in pipestatus_format   |
 | symbol         |         | Mirrors the value of option `symbol`                                                         |
 | style\*        |         | Mirrors the value of option `success_style` on program success and `failure_style` otherwise |
