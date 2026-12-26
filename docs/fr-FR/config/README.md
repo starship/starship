@@ -920,12 +920,38 @@ running `eval $(starship init $0)`, and then proceed as normal.
 | ---------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `min_time`             | `2_000`                       | Durée la plus courte quand afficher le temps (en millisecondes).                                                                                                                                             |
 | `show_milliseconds`    | `false`                       | Afficher les millisecondes en plus des secondes pendant la durée.                                                                                                                                                               |
+| `duration_format`      | `'default'`                   | Duration rendering preset (`'default'`, `'legacy'`, `'clock'`) or a `[cmd_duration.duration_format]` table exposing `jiff`'s friendly formatter options.                                                     |
 | `format`               | `'took [$duration]($style) '` | Format du module.                                                                                                                                                                                                               |
 | `style`                | `'bold yellow'`               | Le style pour le module.                                                                                                                                                                                                        |
 | `disabled`             | `false`                       | Disables the `cmd_duration` module.                                                                                                                                                                                             |
 | `show_notifications`   | `false`                       | Afficher les notifications du bureau lorsque la commande est terminée.                                                                                                                                                          |
 | `min_time_to_notify`   | `45_000`                      | Durée minimale après laquelle activer la notification (en millisecondes).                                                                                                                                    |
 | `notification_timeout` |                               | Durée d’affichage des notifications (en milisecondes). Si non défini, la durée sera déterminée par le démon. Tous les démons de notification ne respectent pas cette option. |
+
+#### `duration_format` Presets
+
+- `'default'`: Compact `jiff` friendly format with no spaces and zero-valued units omitted (e.g. `1m30s`, `1d`, `10s500ms`).
+- `'legacy'`: Legacy Starship format that keeps intermediate and trailing zero units (e.g. `1d0h0m0s`, `10s0ms`).
+- `'clock'`: Adaptive clock format: `MM:SS` under 1 hour (e.g. `01:30`), `HH:MM:SS` at 1 hour or more (e.g. `02:48:30`), with `.mmm` appended when `show_milliseconds = true`.
+
+#### `[cmd_duration.duration_format]` Options
+
+Instead of a preset name, `duration_format` can be a table exposing `jiff::fmt::friendly::SpanPrinter` and `jiff::SpanRound` options:
+
+| Option                   | Défaut          | Description                                                                                                                                                                                                                                          |
+| ------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `designator`             | `'compact'`     | Unit label style: `'verbose'`, `'short'`, `'compact'`, or `'human_time'`.                                                                                                                                            |
+| `spacing`                | `'none'`        | Whitespace between units and designators: `'none'`, `'between_units'`, or `'between_units_and_designators'`.                                                                                                         |
+| `direction`              | `'auto'`        | Sign/direction formatting: `'auto'`, `'sign'`, `'force_sign'`, or `'suffix'`.                                                                                                                                        |
+| `comma_after_designator` | `false`         | Print a comma after each unit designator.                                                                                                                                                                                            |
+| `hours_minutes_seconds`  | `false`         | Format hours, minutes, and seconds in `HH:MM:SS` style.                                                                                                                                                                              |
+| `fractional`             |                 | Render a unit fractionally: `'hour'`, `'minute'`, `'second'`, `'millisecond'`, or `'microsecond'`.                                                                                                                   |
+| `precision`              |                 | Fixed number of fractional digits (`0`–`9`) when `fractional` or `hours_minutes_seconds` is enabled.                                                                                                              |
+| `padding`                |                 | Minimum digit width for unit values (zero-padded).                                                                                                                                                                |
+| `zero_unit`              |                 | Unit to display when the duration is zero: `'week'`, `'day'`, `'hour'`, `'minute'`, `'second'`, or `'millisecond'`. Defaults to `smallest_unit` / `show_milliseconds`.                               |
+| `largest_unit`           | `'day'`         | Largest unit to balance durations into: `'week'`, `'day'`, `'hour'`, `'minute'`, `'second'`, or `'millisecond'`.                                                                                                     |
+| `smallest_unit`          |                 | Smallest unit to round to: `'week'`, `'day'`, `'hour'`, `'minute'`, `'second'`, or `'millisecond'`. Defaults to `'millisecond'` if `show_milliseconds` or `fractional` is set, otherwise `'second'`. |
+| `round_mode`             | `'half_expand'` | Rounding mode: `'trunc'`, `'ceil'`, `'floor'`, `'expand'`, `'half_ceil'`, `'half_floor'`, `'half_trunc'`, `'half_expand'`, or `'half_even'`.                                                                         |
 
 ### Variables
 
@@ -944,6 +970,20 @@ running `eval $(starship init $0)`, and then proceed as normal.
 [cmd_duration]
 min_time = 500
 format = 'underwent [$duration](bold yellow)'
+duration_format = 'clock'
+```
+
+```toml
+# ~/.config/starship.toml
+
+[cmd_duration]
+min_time = 500
+
+[cmd_duration.duration_format]
+designator = 'short'
+spacing = 'between_units'
+fractional = 'second'
+precision = 2
 ```
 
 ## Conda
@@ -1446,16 +1486,16 @@ Par défaut, le module sera affiché si l’une de ces conditions est remplie:
 
 ### Options
 
-| Option              | Défaut                                                      | Description                                                                                                        |
-| ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `format`            | `'via [$symbol($version \(OTP $otp_version\) )]($style)'` | Format du module elixir.                                                                           |
-| `version_format`    | `'v${raw}'`                                                 | Le format de la version. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbole`           | `'💧 '`                                                     | Le symbole utilisé avant d'afficher la version d'Elixir/Erlang.                                    |
-| `detect_extensions` | `[]`                                                        | Les extensions qui déclenchent ce module.                                                          |
-| `detect_files`      | `['mix.exs']`                                               | Les fichiers qui activent ce module.                                                               |
-| `detect_folders`    | `[]`                                                        | Les dossiers qui activent ce module.                                                               |
-| `style`             | `'bold purple'`                                             | Le style pour le module.                                                                           |
-| `disabled`          | `false`                                                     | Disables the `elixir` module.                                                                      |
+| Option              | Défaut                               | Description                                                                                                        |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `format`            | `'via [$symbol($version )]($style)'` | Format du module elixir.                                                                           |
+| `version_format`    | `'v${raw}'`                          | Le format de la version. Available vars are `raw`, `major`, `minor`, & `patch` |
+| `symbole`           | `'💧 '`                              | Le symbole utilisé avant d'afficher la version d'Elixir/Erlang.                                    |
+| `detect_extensions` | `[]`                                 | Les extensions qui déclenchent ce module.                                                          |
+| `detect_files`      | `['mix.exs']`                        | Les fichiers qui activent ce module.                                                               |
+| `detect_folders`    | `[]`                                 | Les dossiers qui activent ce module.                                                               |
+| `style`             | `'bold purple'`                      | Le style pour le module.                                                                           |
+| `disabled`          | `false`                              | Disables the `elixir` module.                                                                      |
 
 ### Variables
 
@@ -1548,15 +1588,16 @@ Le module sera affiché si l'une de ces conditions est remplie:
 
 ### Options
 
-| Option        | Défaut                                | Description                                                                                         |
-| ------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `symbole`     | `""`                                  | Le symbole utilisé avant d'afficher la valeur de la variable.                       |
-| `variable`    |                                       | La variable d'environnement à afficher.                                             |
-| `défaut`      |                                       | La valeur par défaut à afficher lorsque la variable sélectionnée n'est pas définie. |
-| `format`      | `"with [$symbol$env_value]($style) "` | Format du module.                                                                   |
-| `description` | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`.        |
-| `disabled`    | `false`                               | Disables the `env_var` module.                                                      |
-| `style`       | `"black bold dimmed"`                 | Le style pour le module.                                                            |
+| Option             | Défaut                                | Description                                                                                                 |
+| ------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `symbole`          | `""`                                  | Le symbole utilisé avant d'afficher la valeur de la variable.                               |
+| `variable`         |                                       | La variable d'environnement à afficher.                                                     |
+| `défaut`           |                                       | La valeur par défaut à afficher lorsque la variable sélectionnée n'est pas définie.         |
+| `format`           | `"with [$symbol$env_value]($style) "` | Format du module.                                                                           |
+| `description`      | `"<env_var module>"`                  | The description of the module that is shown when running `starship explain`.                |
+| `disabled`         | `false`                               | Disables the `env_var` module.                                                              |
+| `style`            | `"black bold dimmed"`                 | Le style pour le module.                                                                    |
+| `unsafe_no_escape` | `false`                               | When set, the variable value is printed unescaped, so shell prompt codes in it take effect. |
 
 ### Variables
 
@@ -2030,14 +2071,15 @@ the current git repository.
 
 ### Options
 
-| Option               | Défaut                                                       | Description                                                           |
-| -------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `added_style`        | `'bold green'`                                               | Le style pour le compte des ajouts.                   |
-| `deleted_style`      | `'bold red'`                                                 | Le style pour le compte des suppressions.             |
-| `only_nonzero_diffs` | `true`                                                       | Afficher le statut seulement pour les items modifiés. |
-| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Format du module.                                     |
-| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                    |
-| `ignore_submodules`  | `false`                                                      | Ignorer les changements des sous-modules                              |
+| Option               | Défaut                                                       | Description                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `added_style`        | `'bold green'`                                               | Le style pour le compte des ajouts.                                                                                                           |
+| `deleted_style`      | `'bold red'`                                                 | Le style pour le compte des suppressions.                                                                                                     |
+| `only_nonzero_diffs` | `true`                                                       | Afficher le statut seulement pour les items modifiés.                                                                                         |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Format du module.                                                                                                                             |
+| `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                                            |
+| `ignore_submodules`  | `false`                                                      | Ignorer les changements des sous-modules                                                                                                                      |
+| `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Variables
 
@@ -2058,6 +2100,7 @@ the current git repository.
 [git_metrics]
 added_style = 'bold blue'
 format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+mode = "all"
 ```
 
 ## Statut Git
@@ -3931,7 +3974,7 @@ package, and shows its current version. The module currently supports `npm`, `ni
   in the current directory
 - [**JSR**](https://jsr.io/) – The `jsr` package version is extracted from the `jsr.json`/`jsr.jsonc` or `deno.json`/`deno.jsonc` present in the current directory
 - [**Cargo**](https://doc.rust-lang.org/cargo/) – The `cargo` package version is extracted from the `Cargo.toml` present in the current directory
-- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory with the `nimble dump` command
+- [**Nimble**](https://github.com/nim-lang/nimble) - The `nimble` package version is extracted from the `*.nimble` file present in the current directory
 - [**Poetry**](https://python-poetry.org/) – The `poetry` package version is extracted from the `pyproject.toml` present
   in the current directory
 - [**Python**](https://www.python.org) - The `python` package version is extracted from a [PEP 621](https://peps.python.org/pep-0621/) compliant `pyproject.toml` or a `setup.cfg` present in the current directory
@@ -4378,7 +4421,7 @@ The `rlang` module shows the currently installed version of [R](https://www.r-pr
 - The current directory contains a file with the `.Rmd` extension.
 - The current directory contains a file with the `.Rproj` extension.
 - The current directory contains a file with the `.Rsx` extension.
-- The current directory contains a `.Rprofile` file
+- The current directory contains a `DESCRIPTION` file
 - The current directory contains a `.Rproj.user` folder
 
 ### Options
@@ -4390,7 +4433,7 @@ The `rlang` module shows the currently installed version of [R](https://www.r-pr
 | `symbole`           | `'📐'`                               | Une chaîne de caractères représentant le symbole de R.                                             |
 | `style`             | `'blue bold'`                        | Le style pour le module.                                                                           |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Les extensions qui déclenchent ce module                                                                           |
-| `detect_files`      | `['.Rprofile']`                      | Quels fichiers devraient activer ce module                                                                         |
+| `detect_files`      | `['DESCRIPTION']`                    | Quels fichiers devraient activer ce module                                                                         |
 | `detect_folders`    | `['.Rproj.user']`                    | Quels dossiers devraient activer ce module                                                                         |
 | `disabled`          | `false`                              | Disables the `r` module.                                                                           |
 
