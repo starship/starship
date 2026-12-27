@@ -17,14 +17,14 @@ const STD_EDITOR: &str = "vi";
 const STD_EDITOR: &str = "notepad.exe";
 
 pub fn update_configuration(context: &Context, name: &str, value: &str) {
-    let mut doc = get_configuration_edit(context);
+    let (config_path, mut doc) = get_configuration_edit_with_path(context);
 
     match handle_update_configuration(&mut doc, name, value) {
         Err(e) => {
             eprintln!("{e}");
             process::exit(1);
         }
-        _ => write_configuration(context, &doc),
+        _ => write_configuration_to_path(config_path, &doc),
     }
 }
 
@@ -182,14 +182,14 @@ fn extract_toml_paths(mut config: toml::Value, paths: &[String]) -> toml::Value 
 }
 
 pub fn toggle_configuration(context: &Context, name: &str, key: &str) {
-    let mut doc = get_configuration_edit(context);
+    let (config_path, mut doc) = get_configuration_edit_with_path(context);
 
     match handle_toggle_configuration(&mut doc, name, key) {
         Err(e) => {
             eprintln!("{e}");
             process::exit(1);
         }
-        _ => write_configuration(context, &doc),
+        _ => write_configuration_to_path(config_path, &doc),
     }
 }
 
@@ -223,33 +223,79 @@ fn handle_toggle_configuration(doc: &mut DocumentMut, name: &str, key: &str) -> 
 }
 
 pub fn get_configuration(context: &Context) -> toml::Table {
-    let starship_config = StarshipConfig::initialize(context.get_config_path_os().as_deref());
+    let (starship_config, _) = StarshipConfig::initialize_from_paths(&context.get_config_paths());
 
     starship_config.config.unwrap_or_default()
 }
 
-pub fn get_configuration_edit(context: &Context) -> DocumentMut {
-    let config_file_path = context.get_config_path_os();
-    let toml_content = StarshipConfig::read_config_content_as_str(config_file_path.as_deref());
-
-    toml_content
-        .unwrap_or_default()
-        .parse::<DocumentMut>()
-        .expect("Failed to load starship config")
+fn get_configuration_edit_with_path(context: &Context) -> (Option<PathBuf>, DocumentMut) {
+    try_get_configuration_edit_with_path(context).unwrap_or_else(|error| {
+        eprintln!("Unable to read configuration: {error}");
+        process::exit(1);
+    })
 }
 
-pub fn write_configuration(context: &Context, doc: &DocumentMut) {
-    let Some(config_path) = context.get_config_path_os() else {
+fn try_get_configuration_edit_with_path(
+    context: &Context,
+) -> std::io::Result<(Option<PathBuf>, DocumentMut)> {
+    let paths = context.get_config_paths();
+    let (config_path, toml_content) = match StarshipConfig::read_config_content_from_paths(&paths)?
+    {
+        Some((path, content)) => (Some(path), content),
+        None => {
+            let default_path = paths.into_iter().next();
+            log::debug!(
+                "No existing config file found; defaulting write target to {default_path:?}"
+            );
+            (default_path, String::new())
+        }
+    };
+
+    let doc = toml_content
+        .parse::<DocumentMut>()
+        .expect("Failed to load starship config");
+    Ok((config_path, doc))
+}
+
+pub fn get_configuration_edit(context: &Context) -> DocumentMut {
+    get_configuration_edit_with_path(context).1
+}
+
+fn resolve_config_write_path(paths: &[PathBuf]) -> Option<PathBuf> {
+    if paths.len() <= 1 {
+        return paths.first().cloned();
+    }
+    paths
+        .iter()
+        .find(|p| std::fs::metadata(p).is_ok())
+        .or_else(|| paths.first())
+        .cloned()
+}
+
+fn write_configuration_to_path(config_path: Option<PathBuf>, doc: &DocumentMut) {
+    let Some(config_path) = config_path else {
         eprintln!("config path required to write configuration");
         process::exit(1);
     };
 
-    let config_path = PathBuf::from(config_path);
+    if let Some(parent) = config_path.parent()
+        && !parent.as_os_str().is_empty()
+        && let Err(e) = std::fs::create_dir_all(parent)
+    {
+        eprintln!("Unable to create configuration directory: {e}");
+        process::exit(1);
+    }
 
+    log::debug!("Writing configuration to {config_path:?}");
     if let Err(e) = crate::utils::write_file_atomic(config_path, doc.to_string(), true) {
         eprintln!("Unable to write configuration: {e}");
         process::exit(1);
     }
+}
+
+pub fn write_configuration(context: &Context, doc: &DocumentMut) {
+    let config_path = resolve_config_write_path(&context.get_config_paths());
+    write_configuration_to_path(config_path, doc);
 }
 
 pub fn edit_configuration(
@@ -258,11 +304,20 @@ pub fn edit_configuration(
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Argument currently only used for testing, but could be used to specify
     // an editor override on the command line.
-    let config_path = context.get_config_path_os().unwrap_or_else(|| {
+    let config_path = resolve_config_write_path(&context.get_config_paths()).unwrap_or_else(|| {
         eprintln!("config path required to edit configuration");
         process::exit(1);
     });
 
+    if let Some(parent) = config_path.parent()
+        && !parent.as_os_str().is_empty()
+        && let Err(e) = std::fs::create_dir_all(parent)
+    {
+        eprintln!("Unable to create configuration directory: {e}");
+        return Err(Box::new(e));
+    }
+
+    log::debug!("Opening configuration file {config_path:?} in editor");
     let editor_cmd = shell_words::split(&get_editor(editor_override))?;
     let mut command = match utils::create_command(&editor_cmd[0]) {
         Ok(cmd) => cmd,
@@ -600,6 +655,86 @@ mod tests {
             "myformat",
             doc_reloaded["directory"]["format"].as_str().unwrap()
         );
+        // Existing legacy config should be edited in-place rather than creating a second file
+        assert!(dir.path().join(".config").join("starship.toml").exists());
+        assert!(
+            !dir.path()
+                .join(".config")
+                .join("starship")
+                .join("config.toml")
+                .exists()
+        );
+        dir.close()
+    }
+
+    #[test]
+    fn configuration_edit_rejects_unreadable_xdg_file() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let context = setup_config(&dir, true, StarshipConfigEnvScenario::NotSpecified)?;
+        let path = dir.path().join(".config/starship/config.toml");
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::write(&path, [0xff])?;
+
+        let error = try_get_configuration_edit_with_path(&context).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(std::fs::read(path)?, [0xff]);
+        dir.close()
+    }
+
+    #[test]
+    fn write_new_configuration_creates_xdg_path() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let context = setup_config(&dir, false, StarshipConfigEnvScenario::NotSpecified)?;
+        update_configuration(&context, "directory.format", "myformat");
+
+        let xdg_file = dir
+            .path()
+            .join(".config")
+            .join("starship")
+            .join("config.toml");
+        assert!(xdg_file.exists(), "should create new XDG config file");
+        assert!(
+            !dir.path().join(".config").join("starship.toml").exists(),
+            "should not create legacy config file"
+        );
+        let doc_reloaded = get_configuration_edit(&context);
+        assert_eq!(
+            "myformat",
+            doc_reloaded["directory"]["format"].as_str().unwrap()
+        );
+        dir.close()
+    }
+
+    #[test]
+    fn print_configuration_prefers_xdg_over_legacy() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let config_dir = dir.path().join(".config");
+        create_dir(&config_dir)?;
+        std::fs::write(config_dir.join("starship.toml"), PRINT_CONFIG_HOME)?;
+
+        let xdg_dir = dir.path().join("custom_xdg");
+        std::fs::create_dir_all(xdg_dir.join("starship"))?;
+        std::fs::write(
+            xdg_dir.join("starship").join("config.toml"),
+            "[custom.xdg]\n",
+        )?;
+
+        let mut env = Env::default();
+        env.insert("HOME", dir.path().to_string_lossy().into_owned());
+        env.insert("XDG_CONFIG_HOME", xdg_dir.to_string_lossy().into_owned());
+
+        let context = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            PathBuf::default(),
+            PathBuf::default(),
+            env,
+        );
+
+        let config = print_configuration(&context, false, &["custom".to_string()]);
+        let first_line = config.split('\n').next().unwrap();
+        assert_eq!("[custom.xdg]", first_line);
         dir.close()
     }
 

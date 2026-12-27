@@ -173,10 +173,7 @@ fn main() {
     init_global_threadpool();
 
     // Delete old log files
-    rayon::spawn(|| {
-        let log_dir = logger::get_log_dir();
-        logger::cleanup_log_files(log_dir);
-    });
+    rayon::spawn(logger::cleanup_log_dirs);
 
     let args = match Cli::try_parse() {
         Ok(args) => args,
