@@ -41,7 +41,7 @@ onMounted(() => {
   <source src="/demo.mp4" type="video/mp4">
 </video>
 
-### Prerequisites
+### Pré-requisitos
 
 - A [Nerd Font](https://www.nerdfonts.com/) installed and enabled in your terminal.
 

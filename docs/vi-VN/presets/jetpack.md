@@ -1,14 +1,14 @@
-[Return to Presets](./#jetpack)
+[Trở lại Mẫu thiết lập](./#jetpack)
 
 # Jetpack Preset
 
 This is a pseudo minimalist preset inspired by the [geometry](https://github.com/geometry-zsh/geometry) and [spaceship](https://github.com/spaceship-prompt/spaceship-prompt) prompts.
 
-> Jetpack uses the terminal's color theme.
+> Jetpack sử dụng chủ đề màu sắc của terminal.
 
 ![Screenshot of Jetpack preset](/presets/img/jetpack.png)
 
-### Prerequisite
+### Yêu cầu
 
 - Requires a shell with [`right-prompt`](https://starship.rs/advanced-config/#enable-right-prompt) support.
 - [Jetbrains Mono](https://www.jetbrains.com/lp/mono/) is recommended.

@@ -226,7 +226,7 @@ function Invoke-Starship-PreCommand {
 Invoke-Expression (&starship init powershell)
 ```
 
-## Включить Правый Промпт
+## Enable Right Prompt {#enable-right-prompt}
 
 Некоторые оболочки поддерживают правый промпт, который отображается в той же строке, что и входные данные. Starship может задать содержание правого промпта, используя опцию `right_format`. Любой модуль, который может быть использован в `format`, также поддерживается в `right_format`. Переменная `$all` будет содержать только модули, явно не используемые ни в `format`, ни в `right_format`.
 
@@ -234,7 +234,7 @@ Invoke-Expression (&starship init powershell)
 
 `right_format` в настоящее время поддерживается для следующих оболочек: elvish, fish, zsh, xonsh, cmd, nutshell, bash.
 
-Примечание: [Ble.sh ](https://github.com/akinomyoga/ble.sh) используя правый промпт в bash необходимо установить фреймворк версии 0.4 или выше.
+Note: Either the [Ble.sh](https://github.com/akinomyoga/ble.sh) framework (v0.4 or higher) or [Flyline](https://github.com/HalFrgrd/Flyline) (v1.7.1 or higher) should be installed in order to use right prompt in bash.
 
 ### Пример
 
@@ -273,6 +273,7 @@ Starship может настроить промпт на продолжение,
 - `bash`
 - `zsh`
 - `PowerShell`
+- `nushell`
 
 ### Пример
 
@@ -323,7 +324,7 @@ The default profile format is:
 claude-code = "$claude_model$git_branch$claude_context$claude_cost"
 ```
 
-### Конфигурация
+### Configuration {#configuration}
 
 You can customize the Claude Code statusline by modifying the `claude-code` profile and individual module configurations in your `~/.config/starship.toml`:
 
@@ -365,12 +366,13 @@ The `claude_model` module displays the current Claude model being used in the se
 
 #### Переменные
 
-| Переменная                    | Пример              | Описание                              |
-| ----------------------------- | ------------------- | ------------------------------------- |
-| model                         | `Claude 3.5 Sonnet` | The display name of the current model |
-| model_id | `claude-3-5-sonnet` | The model ID                          |
-| symbol                        |                     | Отражает значение параметра `symbol`  |
-| style\*                       |                     | Отражает значение параметра `style`   |
+| Переменная                    | Пример              | Описание                                |
+| ----------------------------- | ------------------- | --------------------------------------- |
+| model                         | `Claude 3.5 Sonnet` | The display name of the current model   |
+| model_id | `claude-3-5-sonnet` | The model ID                            |
+| effort                        | `high`              | The reasoning effort level, if reported |
+| symbol                        |                     | Отражает значение параметра `symbol`    |
+| style\*                       |                     | Отражает значение параметра `style`     |
 
 \*: Эта переменная может использоваться только в качестве части строки style
 
@@ -587,13 +589,17 @@ style = "bold yellow"
 [[claude_cost.display]]
 threshold = 2.0
 style = "bold red"
+```
+
+```toml
+# ~/.config/starship.toml
 
 # Show duration information
 [claude_cost]
 format = "[$symbol$cost ($duration)]($style) "
 ```
 
-## Строки стиля
+## Style Strings {#style-strings}
 
 Строки стиля - это список слов, разделенных пробелами. Слова не чувствительны к регистру (то есть `bold` и `BoLd` считаются одной строкой). Каждое слово может быть одним из следующих:
 
@@ -611,7 +617,7 @@ format = "[$symbol$cost ($duration)]($style) "
 - `none`
 
 где `<color>` является цветовым спецификатором (обсуждается ниже). `fg:<color>` и `<color>` в настоящее время выполняет то же самое, хотя в будущем это может измениться.
-`<color>` также может быть установлено значение `prev_fg` или `prev_bg`, которое соответствует цвету переднего плана или фона предыдущего элемента соответственно, если доступно, или `none` в противном случае.
+`<color>` также может быть установлено значение `prev_fg` или `prev_bg`, которое соответствует цвету переднего плана или фона предыдущего элемента соответственно, если доступно, или `none` в противном случае. In a `fill`, each symbol takes its colors from the symbol before it, so `fg:prev_bg bg:prev_fg` draws stripes.
 `inverted` меняет местами цвета фона и переднего плана. Порядок слов в строке не имеет значения.
 
 Токен `none` переопределяет все остальные токены в строке, если он не является частью спецификатора `bg:` так, например, `fg:red none fg:blue` все равно создаст строку без стиля. `bg:none` устанавливает цвет по умолчанию на цвет `fg:red bg:none` эквивалентно `red` или `fg:red` и `bg:green fg:red bg:none` также эквивалентно `fg:red` или `red`. Использование `none` в сочетании с другими токенами может стать ошибкой в будущем.

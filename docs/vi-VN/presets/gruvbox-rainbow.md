@@ -1,4 +1,4 @@
-[Return to Presets](./#gruvbox-rainbow)
+[Trở lại Mẫu thiết lập](./#gruvbox-rainbow)
 
 # Gruvbox Rainbow Preset
 

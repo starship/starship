@@ -6,10 +6,7 @@ use crate::utils::{CommandOutput, PathExt, create_command, exec_timeout, read_fi
 use crate::modules;
 use crate::utils;
 use clap::Parser;
-use gix::{
-    Repository, ThreadSafeRepository,
-    sec::{self as git_sec, trust::DefaultForLevel},
-};
+use gix::{Repository, ThreadSafeRepository};
 #[cfg(test)]
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -62,7 +59,7 @@ pub struct Context<'a> {
     pub properties: Properties,
 
     /// Private field to store Git information for modules who need it
-    git_repo: OnceLock<Result<GitRepo, Box<gix::discover::Error>>>,
+    git_repo: OnceLock<Result<GitRepo, gix::Error>>,
 
     /// Private field to store JJ information for modules who need it
     jj_repo: OnceLock<Option<JJRepo>>,
@@ -334,36 +331,15 @@ impl<'a> Context<'a> {
     }
 
     /// Will lazily get repo root and branch when a module requests it.
-    pub fn get_git_repo(&self) -> Result<&GitRepo, &gix::discover::Error> {
+    pub fn get_git_repo(&self) -> Result<&GitRepo, &gix::Error> {
         self.git_repo
-            .get_or_init(|| -> Result<GitRepo, Box<gix::discover::Error>> {
-                // custom open options
-                let mut git_open_opts_map =
-                    git_sec::trust::Mapping::<gix::open::Options>::default();
-
+            .get_or_init(|| -> Result<GitRepo, gix::Error> {
                 // Load all the configuration as it affects aspects of the
                 // `git_status` and `git_metrics` modules.
                 let config = gix::open::permissions::Config {
                     git_binary: true,
-                    system: true,
-                    git: true,
-                    user: true,
-                    env: true,
-                    includes: true,
+                    ..gix::open::permissions::Config::all()
                 };
-                // change options for config permissions without touching anything else
-                git_open_opts_map.reduced =
-                    git_open_opts_map
-                        .reduced
-                        .permissions(gix::open::Permissions {
-                            config,
-                            ..gix::open::Permissions::default_for_level(git_sec::Trust::Reduced)
-                        });
-                git_open_opts_map.full =
-                    git_open_opts_map.full.permissions(gix::open::Permissions {
-                        config,
-                        ..gix::open::Permissions::default_for_level(git_sec::Trust::Full)
-                    });
 
                 let shared_repo =
                     match ThreadSafeRepository::discover_with_environment_overrides_opts(
@@ -372,20 +348,23 @@ impl<'a> Context<'a> {
                             match_ceiling_dir_or_error: false,
                             ..Default::default()
                         },
-                        git_open_opts_map,
+                        |options, trust| {
+                            options.permissions(gix::open::Permissions {
+                                config,
+                                ..gix::open::Permissions::default_for_level(trust)
+                            })
+                        },
                     ) {
                         Ok(repo) => repo,
                         Err(e) => {
                             log::debug!("Failed to find git repo: {e}");
-                            return Err(Box::new(e));
+                            return Err(e);
                         }
                     };
 
                 let repository = shared_repo.to_thread_local();
-                log::trace!(
-                    "Found git repo: {repository:?}, (trust: {:?})",
-                    repository.git_dir_trust()
-                );
+                let trust = repository.git_dir_trust();
+                log::trace!("Found git repo: {repository:?}, (trust: {trust:?})");
 
                 let branch = get_current_branch(&repository);
                 let remote =
@@ -405,15 +384,22 @@ impl<'a> Context<'a> {
                     state: repository.state(),
                     remote,
                     fs_monitor_value_is_true,
+                    trust,
                 })
             })
             .as_ref()
-            .map_err(std::convert::AsRef::as_ref)
     }
 
     /// Will lazily discover Jujutsu repo root when a module requests it.
     pub fn get_jj_repo(&self) -> Option<&JJRepo> {
         self.jj_repo.get_or_init(|| JJRepo::discover(self)).as_ref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_git_trust(&mut self, trust: gix::sec::Trust) {
+        // Override only Starship's command policy, leaving discovery and gix permissions intact.
+        self.get_git_repo().expect("test repository must open");
+        self.git_repo.get_mut().unwrap().as_mut().unwrap().trust = trust;
     }
 
     #[cfg(test)]
@@ -453,11 +439,11 @@ impl<'a> Context<'a> {
     }
 
     // TODO: This should be used directly by clap parse
-    pub fn get_cmd_duration(&self) -> Option<u128> {
+    pub fn get_cmd_duration(&self) -> Option<u64> {
         self.properties
             .cmd_duration
             .as_deref()
-            .and_then(|cd| cd.parse::<u128>().ok())
+            .and_then(|cd| cd.parse::<u64>().ok())
     }
 
     /// Execute a command and return the output on stdout and stderr if successful
@@ -466,6 +452,17 @@ impl<'a> Context<'a> {
         &self,
         cmd: T,
         args: &[U],
+    ) -> Option<CommandOutput> {
+        self.exec_cmd_in_dir(cmd, args, &self.current_dir)
+    }
+
+    /// Execute a command in a specific working directory and return the output on stdout and stderr if successful
+    #[inline]
+    pub fn exec_cmd_in_dir<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug, P: AsRef<Path>>(
+        &self,
+        cmd: T,
+        args: &[U],
+        dir: P,
     ) -> Option<CommandOutput> {
         log::trace!("Executing command {cmd:?} with args {args:?} from context");
         #[cfg(test)]
@@ -481,11 +478,24 @@ impl<'a> Context<'a> {
             }
         }
         let mut cmd = create_command(cmd).ok()?;
-        cmd.args(args).current_dir(&self.current_dir);
+        #[cfg(test)]
+        cmd.envs(&self.env.env);
+        cmd.args(args).current_dir(dir);
         exec_timeout(
             &mut cmd,
             Duration::from_millis(self.root_config.command_timeout),
         )
+    }
+
+    /// Execute a command in a fresh, empty temporary directory so it cannot load untrusted files
+    /// from `current_dir`
+    pub fn exec_cmd_in_empty_dir<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
+        &self,
+        cmd: T,
+        args: &[U],
+    ) -> Option<CommandOutput> {
+        let dir = tempfile::tempdir().ok()?;
+        self.exec_cmd_in_dir(cmd, args, dir.path())
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
@@ -509,6 +519,13 @@ impl<'a> Context<'a> {
 
     pub fn get_config_path_os(&self) -> Option<OsString> {
         get_config_path_os(&self.env)
+    }
+
+    /// Checks if it is a SSH session
+    pub fn is_ssh_session(&self) -> bool {
+        ["SSH_CONNECTION", "SSH_TTY", "SSH_CLIENT"]
+            .iter()
+            .any(|s| self.get_env_os(s).is_some())
     }
 }
 
@@ -539,7 +556,14 @@ fn home_dir(env: &Env) -> Option<PathBuf> {
     utils::home_dir()
 }
 
+/// The configuration file a new context reads.
+///
+/// In-crate unit tests read only explicitly mocked configuration. Integration
+/// tests compile the library normally and must isolate their own environment.
 fn get_config_path_os(env: &Env) -> Option<OsString> {
+    if cfg!(test) && env.get_env_os("STARSHIP_CONFIG").is_none() && env.get_env("HOME").is_none() {
+        return None;
+    }
     if let Some(config_path) = env.get_env_os("STARSHIP_CONFIG") {
         return Some(config_path);
     }
@@ -572,18 +596,11 @@ impl DirContents {
         let _ = fs::read_dir(base)?; // Early return if invalid base
 
         let start = Instant::now();
-        let mut remaining_time = timeout;
 
-        let mut folders: HashSet<PathBuf> = HashSet::new();
-        let mut files: HashSet<PathBuf> = HashSet::new();
-        let mut file_names: HashSet<String> = HashSet::new();
-        let mut extensions: HashSet<String> = HashSet::new();
-
-        let base_path = base;
-        let base = Arc::from(base);
         let (tx, rx) = mpsc::channel();
 
         {
+            let base = Arc::from(base);
             let worker = move || {
                 let dir_iter = fs::read_dir(base).unwrap();
                 let _ = dir_iter
@@ -596,18 +613,36 @@ impl DirContents {
                 .spawn(worker)?;
         }
 
+        let timeout = (!cfg!(test)).then_some(timeout);
+        Ok(Self::from_entries(
+            base,
+            rx,
+            start,
+            timeout,
+            follow_symlinks,
+        ))
+    }
+
+    fn from_entries(
+        base: &Path,
+        rx: mpsc::Receiver<fs::DirEntry>,
+        start: Instant,
+        timeout: Option<Duration>,
+        follow_symlinks: bool,
+    ) -> Self {
+        let mut folders: HashSet<PathBuf> = HashSet::new();
+        let mut files: HashSet<PathBuf> = HashSet::new();
+        let mut file_names: HashSet<String> = HashSet::new();
+        let mut extensions: HashSet<String> = HashSet::new();
+
         loop {
-            // TODO: use `recv_deadline` instead once stable
-            let msg = if cfg!(test) {
-                // recv() errors out only when the corresponding sender closes.
-                // See mpsc::RecvError.
-                rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
-            } else {
-                rx.recv_timeout(remaining_time)
+            let msg = match timeout {
+                Some(timeout) => rx.recv_timeout(timeout.saturating_sub(start.elapsed())),
+                None => rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected),
             };
             match msg {
                 Ok(entry) => {
-                    let path = PathBuf::from(entry.path().strip_prefix(base_path).unwrap());
+                    let path = PathBuf::from(entry.path().strip_prefix(base).unwrap());
 
                     let is_dir = if follow_symlinks {
                         entry.path().is_dir()
@@ -644,23 +679,13 @@ impl DirContents {
                         }
                         files.insert(path);
                     }
-
-                    if remaining_time <= Duration::from_millis(0) && rx.try_recv().is_err() {
-                        // Timed-out, and rx has been drained.
-                        log::warn!("Scanning current directory timed out.");
-                        log::warn!(
-                            "You can set scan_timeout in your config to a higher value to allow longer-running scans to keep executing."
-                        );
-                        break;
-                    }
-
-                    // recv_deadline is nightly: calculate the remaining time instead.
-                    // after loop break to give chance to drain rx
-                    remaining_time =
-                        timeout.saturating_sub(Instant::now().saturating_duration_since(start));
                 }
-                Err(_) => {
-                    // Timeout or Disconnected occurred
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    log::warn!("Scanning current directory timed out.");
+                    log::warn!(
+                        "You can set scan_timeout in your config to a higher value to allow longer-running scans to keep executing."
+                    );
                     break;
                 }
             }
@@ -671,12 +696,12 @@ impl DirContents {
             start.elapsed()
         );
 
-        Ok(Self {
+        Self {
             files,
             file_names,
             folders,
             extensions,
-        })
+        }
     }
 
     pub fn files(&self) -> impl Iterator<Item = &PathBuf> {
@@ -904,7 +929,7 @@ pub enum Target {
 #[derive(Parser, Debug)]
 pub struct Properties {
     /// The status code of the previously run command as an unsigned or signed 32bit integer
-    #[clap(short = 's', long = "status")]
+    #[clap(short = 's', long = "status", allow_negative_numbers = true)]
     pub status_code: Option<String>,
     /// Bash, Fish and Zsh support returning codes for each process in a pipeline.
     #[clap(long, value_delimiter = ' ')]
@@ -975,6 +1000,152 @@ mod tests {
     use super::*;
     use crate::test::default_context;
     use std::io;
+
+    #[test]
+    fn properties_accept_signed_and_unsigned_status_codes() {
+        for status in ["-1", "-2147483648", "0", "4294967295"] {
+            for flag in ["-s", "--status"] {
+                let properties =
+                    Properties::try_parse_from(["starship", flag, status, "--jobs", "2"]).unwrap();
+
+                assert_eq!(properties.status_code.as_deref(), Some(status));
+                assert_eq!(properties.jobs, 2);
+            }
+        }
+    }
+
+    #[test]
+    fn properties_require_a_status_value() {
+        for flag in ["-s", "--status"] {
+            assert!(Properties::try_parse_from(["starship", flag, "--jobs"]).is_err());
+            assert!(Properties::try_parse_from(["starship", flag, "--not-a-number"]).is_err());
+        }
+    }
+
+    #[test]
+    fn git_executable_preference_requires_full_trust() -> io::Result<()> {
+        use crate::test::{COMMON_GIT_PROVIDERS, fixture_repo};
+        use gix::sec::Trust;
+
+        let repo_dir = fixture_repo(COMMON_GIT_PROVIDERS[0])?;
+        let mut context: Context = crate::test::ModuleRenderer::new("git_status")
+            .path(repo_dir.path())
+            .into();
+
+        for (trust, enabled, expected) in [
+            (Trust::Full, false, false),
+            (Trust::Full, true, true),
+            (Trust::Reduced, false, false),
+            (Trust::Reduced, true, false),
+        ] {
+            context.set_git_trust(trust);
+            assert_eq!(
+                context.get_git_repo().unwrap().use_git_executable(enabled),
+                Some(expected),
+            );
+        }
+        repo_dir.close()
+    }
+
+    #[test]
+    fn git_executable_handles_backend_requirements() -> io::Result<()> {
+        use crate::test::{FixtureProvider, ModuleRenderer, fixture_repo};
+        use gix::sec::Trust;
+
+        for (reftable, fsmonitor, sparse) in [
+            (false, true, false),
+            (true, false, false),
+            (false, false, true),
+        ] {
+            let repo_dir = fixture_repo(FixtureProvider::Git {
+                reftable,
+                bare: false,
+            })?;
+            if sparse {
+                crate::modules::git_status::tests::make_sparse(repo_dir.path())?;
+            }
+            let mut context: Context = ModuleRenderer::new("git_status")
+                .path(repo_dir.path())
+                .into();
+
+            for (trust, expected) in [(Trust::Full, true), (Trust::Reduced, false)] {
+                context.set_git_trust(trust);
+                context
+                    .git_repo
+                    .get_mut()
+                    .unwrap()
+                    .as_mut()
+                    .unwrap()
+                    .fs_monitor_value_is_true = fsmonitor;
+                assert_eq!(
+                    context.get_git_repo().unwrap().use_git_executable(false),
+                    Some(expected),
+                    "reftable={reftable}, fsmonitor={fsmonitor}, sparse={sparse}, trust={trust:?}",
+                );
+            }
+            repo_dir.close()?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn git_commands_require_full_trust_by_default() -> io::Result<()> {
+        use crate::test::{COMMON_GIT_PROVIDERS, fixture_repo};
+        use gix::sec::Trust;
+
+        let repo_dir = fixture_repo(COMMON_GIT_PROVIDERS[0])?;
+        let mut context: Context = crate::test::ModuleRenderer::new("git_status")
+            .path(repo_dir.path())
+            .into();
+
+        for (trust, allowed) in [(Trust::Full, true), (Trust::Reduced, false)] {
+            context.set_git_trust(trust);
+            let output = context
+                .get_git_repo()
+                .unwrap()
+                .exec_git(&context, ["rev-parse", "--is-inside-work-tree"]);
+            if allowed {
+                assert_eq!(output.unwrap().stdout.trim(), "true");
+            } else {
+                assert!(output.is_none());
+            }
+        }
+        repo_dir.close()
+    }
+
+    #[test]
+    fn git_commands_honor_explicit_required_trust() -> io::Result<()> {
+        use crate::test::{COMMON_GIT_PROVIDERS, fixture_repo};
+        use gix::sec::Trust;
+
+        let repo_dir = fixture_repo(COMMON_GIT_PROVIDERS[0])?;
+        let mut context: Context = crate::test::ModuleRenderer::new("git_status")
+            .path(repo_dir.path())
+            .into();
+
+        for (trust, required, allowed) in [
+            (Trust::Full, Trust::Full, true),
+            (Trust::Full, Trust::Reduced, true),
+            (Trust::Reduced, Trust::Reduced, true),
+            (Trust::Reduced, Trust::Full, false),
+        ] {
+            context.set_git_trust(trust);
+            let output = context
+                .get_git_repo()
+                .unwrap()
+                .exec_git_with_required_trust(
+                    &context,
+                    required,
+                    ["for-each-ref", "--format=%(refname)", "refs/heads/master"],
+                );
+            if allowed {
+                assert_eq!(output.unwrap().stdout.trim(), "refs/heads/master");
+            } else {
+                assert!(output.is_none());
+            }
+        }
+        repo_dir.close()
+    }
 
     fn testdir(paths: &[&str]) -> Result<tempfile::TempDir, std::io::Error> {
         let dir = tempfile::tempdir()?;
@@ -1161,37 +1332,35 @@ mod tests {
     }
 
     #[test]
-    fn test_scan_dir_timeout() -> io::Result<()> {
-        let empty = testdir(&[])?;
-        let follow_symlinks = true;
-        let timeout = Duration::new(0, 0);
-        let empty_dc = DirContents::from_path_with_timeout(empty.path(), timeout, follow_symlinks)?;
+    fn test_scan_dir_drains_queued_entries() -> io::Result<()> {
+        let dir = testdir(&["README.md", "Cargo.toml", "src/main.rs"])?;
+        let (tx, rx) = mpsc::channel();
+        for entry in fs::read_dir(dir.path())? {
+            tx.send(entry?).unwrap();
+        }
+        drop(tx);
 
-        assert!(
-            !ScanDir {
-                dir_contents: &empty_dc,
-                files: &["package.json"],
-                extensions: &["js"],
-                folders: &["node_modules"],
-            }
-            .is_match()
+        let contents =
+            DirContents::from_entries(dir.path(), rx, Instant::now(), Some(Duration::ZERO), true);
+        assert!(contents.has_file("README.md"));
+        assert!(contents.has_file("Cargo.toml"));
+        assert!(contents.has_folder("src"));
+        dir.close()
+    }
+
+    #[test]
+    fn test_scan_dir_stalled_sender() {
+        let (tx, rx) = mpsc::channel();
+
+        let contents = DirContents::from_entries(
+            Path::new("."),
+            rx,
+            Instant::now(),
+            Some(Duration::ZERO),
+            true,
         );
-        empty.close()?;
-
-        let rust = testdir(&["README.md", "Cargo.toml", "src/main.rs"])?;
-        let rust_dc = DirContents::from_path_with_timeout(rust.path(), timeout, follow_symlinks)?;
-        assert!(
-            !ScanDir {
-                dir_contents: &rust_dc,
-                files: &["package.json"],
-                extensions: &["js"],
-                folders: &["node_modules"],
-            }
-            .is_match()
-        );
-        rust.close()?;
-
-        Ok(())
+        assert!(contents.files.is_empty());
+        drop(tx);
     }
 
     #[test]
@@ -1287,6 +1456,29 @@ mod tests {
         assert_ne!(context.config.config, mod_context.config.config);
     }
 
+    #[test]
+    fn unit_test_configuration_requires_an_explicit_config_or_home() {
+        let mut environment = Env::default();
+        assert_eq!(None, super::get_config_path_os(&environment));
+
+        environment.insert("HOME", "/test-home".to_owned());
+        assert_eq!(
+            Some(
+                PathBuf::from("/test-home")
+                    .join(".config")
+                    .join("starship.toml")
+                    .into_os_string()
+            ),
+            super::get_config_path_os(&environment),
+        );
+
+        environment.insert("STARSHIP_CONFIG", "/explicit/starship.toml".to_owned());
+        assert_eq!(
+            Some(PathBuf::from("/explicit/starship.toml").into_os_string()),
+            super::get_config_path_os(&environment),
+        );
+    }
+
     #[cfg(windows)]
     #[test]
     fn strip_extended_path_prefix() {
@@ -1303,5 +1495,36 @@ mod tests {
         let expected_path = Path::new(r"C:\");
 
         assert_eq!(&context.current_dir, expected_path);
+    }
+
+    #[test]
+    fn exec_cmd_in_empty_dir_does_not_use_current_dir() -> io::Result<()> {
+        let project_dir = tempfile::tempdir()?;
+        let context = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            project_dir.path().to_path_buf(),
+            project_dir.path().to_path_buf(),
+            Default::default(),
+        );
+
+        #[cfg(windows)]
+        let output = context
+            .exec_cmd_in_empty_dir("cmd", &["/C", "cd"])
+            .expect("cmd /C cd should succeed");
+        #[cfg(not(windows))]
+        let output = context
+            .exec_cmd_in_empty_dir("pwd", &[] as &[&str])
+            .expect("pwd should succeed");
+
+        let ran_dir = PathBuf::from(output.stdout.trim());
+        assert_ne!(
+            dunce::canonicalize(&ran_dir).unwrap_or_else(|_| ran_dir.clone()),
+            context.current_dir
+        );
+        assert!(!ran_dir.exists());
+
+        project_dir.close()
     }
 }

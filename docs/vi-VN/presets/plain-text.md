@@ -1,9 +1,8 @@
-[Return to Presets](./#plain-text-symbols)
+[Trở lại Mẫu thiết lập](./#plain-text-symbols)
 
 ## Plain Text Symbols Preset
 
-This preset changes the symbols for each module into plain text. Great if you
-don't have access to Unicode.
+Preset này chuyển đổi các symbol của từng mô-đun thành văn bản thuần. Rất hữu ích nếu bạn không thể sử dụng Unicode.
 
 ![Screenshot of Plain Text Symbols preset](/presets/img/plain-text-symbols.png)
 

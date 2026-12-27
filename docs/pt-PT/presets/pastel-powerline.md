@@ -7,7 +7,7 @@ It also shows how path substitution works in starship.
 
 ![Screenshot of Pastel Powerline preset](/presets/img/pastel-powerline.png)
 
-### Prerequisites
+### Pré-requisitos
 
 - A [Nerd Font](https://www.nerdfonts.com/) installed and enabled in your terminal (the example uses Caskaydia Cove Nerd Font)
 

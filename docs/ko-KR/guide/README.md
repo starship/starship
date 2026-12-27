@@ -6,36 +6,12 @@
   />
 </p>
 
-<p align="center"><a href="https://github.com/starship/starship/actions"
-    ><img
-      src="https://img.shields.io/github/actions/workflow/status/starship/starship/workflow.yml?branch=master&label=workflow&style=flat-square"
-      alt="GitHub Actions 워크플로 상태"
- /></a>
-  <a href="https://crates.io/crates/starship"
-    ><img
-      src="https://img.shields.io/crates/v/starship?style=flat-square"
-      alt="Crates.io 버전"
- /></a>
-  <a href="https://repology.org/project/starship/versions"
-    ><img
-      src="https://img.shields.io/repology/repositories/starship?label=in%20repositories&style=flat-square"
-      alt="패키징 상태" /></a
-><br />
-  <a href="https://discord.gg/starship"
-    ><img
-      src="https://img.shields.io/discord/567163873606500352?label=discord&logoColor=white&style=flat-square"
-      alt="Discord 채팅 참여하기"
- /></a>
-  <a href="https://twitter.com/StarshipPrompt"
-    ><img
-      src="https://img.shields.io/badge/twitter-@StarshipPrompt-1DA1F3?style=flat-square"
-      alt="X에서 @StarshipPrompt 팔로우하기"
- /></a>
-  <a href="https://stand-with-ukraine.pp.ua"
-    ><img
-      src="https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraineFlat.svg"
-      alt="Stand With Ukraine"
- /></a>
+<p align="center"><a href="https://github.com/starship/starship/actions"><img src="https://img.shields.io/github/actions/workflow/status/starship/starship/workflow.yml?branch=main&label=workflow&style=flat-square" alt="GitHub Actions workflow status" /></a>
+  <a href="https://crates.io/crates/starship"><img src="https://img.shields.io/crates/v/starship?style=flat-square" alt="Crates.io version" /></a>
+  <a href="https://repology.org/project/starship/versions"><img src="https://img.shields.io/repology/repositories/starship?label=in%20repositories&style=flat-square" alt="Packaging status" /></a><br />
+  <a href="https://discord.gg/starship"><img src="https://img.shields.io/discord/567163873606500352?label=discord&logoColor=white&style=flat-square" alt="Chat on Discord" /></a>
+  <a href="https://twitter.com/StarshipPrompt"><img src="https://img.shields.io/badge/twitter-@StarshipPrompt-1DA1F3?style=flat-square" alt="Follow @StarshipPrompt on Twitter" /></a>
+  <a href="https://stand-with-ukraine.pp.ua"><img src="https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraineFlat.svg" alt="Stand With Ukraine" /></a>
 </p>
 
 <p align="center"><a href="https://starship.rs">웹사이트</a>
@@ -45,125 +21,61 @@
   <a href="https://starship.rs/config/">설정</a>
 </p>
 
-<p align="center"><a href="https://github.com/starship/starship/blob/main/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-us.png"
-      alt="English"
- /></a>
+<p align="center"><a href="https://github.com/starship/starship/blob/main/README.md"><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-us.png" alt="English" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/de-DE/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-de.png"
-      alt="Deutsch"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-de.png" alt="Deutsch" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/es-ES/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-es.png"
-      alt="Español"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-es.png" alt="Español" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/fr-FR/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-fr.png"
-      alt="Français"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-fr.png" alt="Français" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/id-ID/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-id.png"
-      alt="Bahasa Indonesia"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-id.png" alt="Bahasa Indonesia" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/it-IT/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-it.png"
-      alt="Italiano"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-it.png" alt="Italiano" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/ja-JP/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-jp.png"
-      alt="日本語"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-jp.png" alt="日本語" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/pt-BR/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-br.png"
-      alt="Português do Brasil"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-br.png" alt="Português do Brasil" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/ru-RU/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ru.png"
-      alt="Русский"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ru.png" alt="Русский" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/uk-UA/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ua.png"
-      alt="Українська"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ua.png" alt="Українська" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/vi-VN/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-vn.png"
-      alt="Tiếng Việt"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-vn.png" alt="Tiếng Việt" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/zh-CN/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-cn.png"
-      alt="简体中文"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-cn.png" alt="简体中文" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/zh-TW/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-tw.png"
-      alt="繁體中文"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-tw.png" alt="繁體中文" /></a>
 </p>
 
 <h1></h1>
 
-> [!WARNING]
-> **The default branch has been renamed from `master` to `main`.**
-> If you have a local clone, update it by running:
->
-> ```sh
-> git branch -m master main
-> git fetch origin
-> git branch -u origin/main main
-> git remote set-head origin -a
-> ```
-
 <img
-src="https://raw.githubusercontent.com/starship/starship/main/media/demo.gif"
+src="https://raw.githubusercontent.com/starship/starship/master/media/demo.gif"
 alt="ITerm2, Snazzy 테마가 포함된 Starship"
 width="50%"
 align="right"
@@ -171,8 +83,8 @@ align="right"
 
 **아무 셸에나 적용할 수 있는 간결하고, 매우 빠르며, 무한히 커스텀 가능한 프롬프트입니다!**
 
-- \*\* 빠름:\*\* 빠릅니다. – _정말_ 빠릅니다. 🚀
-- \*\* 커스텀 가능:\*\* 프롬프트의 모든 부분을 커스텀 할 수 있습니다.
+- **빠름:** 빠릅니다. – _정말_ 빠릅니다! 🚀
+- **커스텀 가능:** 프롬프트의 모든 부분을 커스텀 할 수 있습니다.
 - **범용적:** 어떤 셸 위에서도, 어떤 운영체제 위에서도 동작합니다.
 - **지능적:** 관련 정보를 한눈에 보여줍니다.
 - **다기능:** 원하는 모든 도구를 지원합니다.
@@ -211,7 +123,7 @@ align="right"
 | -------- | -------------------------------------------------- | --------------------------------- |
 | **_전체_** | **[crates.io](https://crates.io/crates/starship)** | `cargo install starship --locked` |
 | FreeBSD  | [FreshPorts]                                       | `pkg install starship`            |
-| NetBSD   | 설명                                                 | `pkgin install starship`          |
+| NetBSD   | [pkgsrc]                                           | `pkgin install starship`          |
 
 </details>
 
@@ -227,20 +139,20 @@ curl -sS https://starship.rs/install.sh | sh
 
 | 배포판                                | 리포지토리                                                                   | 설명                                                            |
 | ---------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **_전체_**                           | 설명                                                                      | `cargo install starship --locked`                             |
+| **_전체_**                           | **[crates.io]**                                                         | `cargo install starship --locked`                             |
 | _전체_                               | [conda-forge](https://anaconda.org/conda-forge/starship)                | `conda install -c conda-forge starship`                       |
 | _전체_                               | [Linuxbrew]                                                             | `brew install starship`                                       |
 | Alpine Linux 3.13+ | [Alpine Linux 패키지](https://pkgs.alpinelinux.org/packages?name=starship) | `apk add starship`                                            |
 | Arch Linux                         | [Arch Linux Extra]                                                      | `pacman -S starship`                                          |
 | CentOS 7+                          | [Copr]                                                                  | `dnf copr enable atim/starship` <br /> `dnf install starship` |
-| Debian 13+                         | 설명                                                                      | `apt install starship`                                        |
+| Debian 13+                         | [Debian Main]                                                           | `apt install starship`                                        |
 | Fedora 40+                         | [Copr]                                                                  | `dnf copr enable atim/starship` <br /> `dnf install starship` |
-| Gentoo                             | 준비 사항                                                                   | `emerge app-shells/starship`                                  |
+| Gentoo                             | [Gentoo Packages]                                                       | `emerge app-shells/starship`                                  |
 | Manjaro                            |                                                                         | `pacman -S starship`                                          |
 | NixOS                              | [nixpkgs]                                                               | `nix-env -iA nixpkgs.starship`                                |
 | openSUSE                           | [OSS]                                                                   | `zypper in starship`                                          |
-| Ubuntu 25.04+      | 설명                                                                      | `apt install starship`                                        |
-| Void Linux                         | [Void Linux Packages]                                                   | `xbps-install -S starship`                                    |
+| Ubuntu 25.04+      | [Ubuntu Universe]                                                       | `apt install starship`                                        |
+| Void Linux                         | \[Void Linux 패키지]                                                       | `xbps-install -S starship`                                    |
 
 </details>
 
@@ -259,7 +171,7 @@ curl -sS https://starship.rs/install.sh | sh
 | **[crates.io](https://crates.io/crates/starship)**       | `cargo install starship --locked`       |
 | [conda-forge](https://anaconda.org/conda-forge/starship) | `conda install -c conda-forge starship` |
 | [Homebrew]                                               | `brew install starship`                 |
-| 설명                                                       | `port install starship`                 |
+| [MacPorts]                                               | `port install starship`                 |
 
 </details>
 
@@ -273,7 +185,7 @@ curl -sS https://starship.rs/install.sh | sh
 | -------------------------------------------------- | --------------------------------------- |
 | **[crates.io](https://crates.io/crates/starship)** | `cargo install starship --locked`       |
 | [Chocolatey]                                       | `choco install starship`                |
-| 📝라이선스                                             | `conda install -c conda-forge starship` |
+| [conda-forge]                                      | `conda install -c conda-forge starship` |
 | [Scoop]                                            | `scoop install starship`                |
 | [winget]                                           | `winget install --id Starship.Starship` |
 
@@ -306,13 +218,13 @@ load(io.popen('starship init cmd'):read("*a"))()
 
 <details><summary>Elvish</summary>
 
-Add the following to the end of `~/.config/elvish/rc.elv` (`%AppData%\elvish\rc.elv` on Windows):
+`~/.config/elvish/rc.elv`(Windows에서는 `%AppData%\elvish\rc.elv`) 끝에 다음 내용을 추가하세요.
 
 ```sh
 eval (starship init elvish)
 ```
 
-Note: Only Elvish v0.18+ is supported. For elvish versions prior to v0.21.0 the config file might instead be `~/.elvish/rc.elv`
+참고: Elvish v0.18 이상만 지원합니다. v0.21.0 이전 Elvish 버전에서는 설정 파일이 `~/.elvish/rc.elv`일 수 있습니다
 
 </details>
 
@@ -338,7 +250,7 @@ eval $(starship init ion)
 
 <details><summary>Nushell</summary>
 
-Add the following to the end of your Nushell configuration (find it by running `$nu.config-path` in Nushell):
+Nushell 설정 끝에 다음 내용을 추가하세요(Nushell에서 `$nu.config-path`를 실행하면 위치를 확인할 수 있습니다).
 
 ```sh
 mkdir ($nu.data-dir | path join "vendor/autoload")
@@ -402,11 +314,11 @@ Starship을 추가로 커스터마이징 하고싶다면:
 
 ## 🤝 기여하기
 
-우리는 언제나 **기술 수준에 관계없이** 기여자를 찾고 있습니다! If you're looking to ease your way into the project, try out a [good first issue](https://github.com/starship/starship/issues?q=state%3Aopen%20label%3A%22%F0%9F%8C%B1%20good%20first%20issue%22).
+우리는 언제나 **기술 수준에 관계없이** 기여자를 찾고 있습니다! 프로젝트에 쉽게 참여할 방법을 찾고 있다면 [처음 기여하기 좋은 이슈](https://github.com/starship/starship/issues?q=state%3Aopen%20label%3A%22%F0%9F%8C%B1%20good%20first%20issue%22)를 살펴보세요.
 
 영어 이외의 언어에 유창하시다면, 저희 문서를 다른 언어로 최신화하는 데 도움을 주시면 대단히 감사하겠습니다. 번역에 도움을 주고자 한다면, [Starship Crowdin](https://translate.starship.rs/) 에서 기여할 수 있습니다.
 
-Starship에 기여하는데 관심이 있으시다면, [기여 가이드](https://github.com/starship/starship/blob/main/CONTRIBUTING.md)를 읽어주세요. 그리고 부담갖지 말고 [Discord 서버](https://discord.gg/8Jzqu3T) 에 들러 인사 한 마디 남겨보세요 👋 👋
+Starship에 기여하는데 관심이 있으시다면, [기여 가이드](https://github.com/starship/starship/blob/master/CONTRIBUTING.md)를 읽어주세요. 그리고 부담갖지 말고 [Discord 서버](https://discord.gg/8Jzqu3T) 에 들러 인사 한 마디 남겨보세요 👋 👋
 
 ## 💭 영감받은 곳
 
@@ -422,25 +334,29 @@ Starship 을 만드는 데에 영감이 되었던 이전 작업들도 살펴보�
 
 이 [프로젝트를 후원](https://github.com/sponsors/starship)하여 프로젝트를 지원해 주세요. 여러분의 웹사이트로 이동하는 링크가 걸린 이름 혹은 로고가 여기에 걸립니다.
 
-## 🔒 Code Signing Policy
+## 🔒 코드 서명 정책
 
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-Code Signing Roles:
+코드 서명 규칙:
 
 - Reviewers: [Astronauts](https://github.com/orgs/starship/teams/astronauts)
 - Approvers and Authors: [Mission Control](https://github.com/orgs/starship/teams/mission-control)
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+이 프로그램은 사용자나 설치 및 운영자가 명시적으로 요청하지 않는 한, 다른 네트워크 시스템으로 어떠한 정보도 전송하지 않습니다.
 
 <p align="center"><br>
-    <img width="100" src="https://raw.githubusercontent.com/starship/starship/main/media/icon.png" alt="Starship rocket icon">
+  <img
+    width="100"
+    src="https://raw.githubusercontent.com/starship/starship/main/media/icon.png"
+    alt="Starship rocket icon"
+  >
 </p>
 
 ## 📝라이선스
 
 Copyright © 2019-present, [Starship Contributors](https://github.com/starship/starship/graphs/contributors).<br>
-이 프로젝트는 [ISC](https://github.com/starship/starship/blob/main/LICENSE) 라이선스입니다.
+이 프로젝트는 [ISC](https://github.com/starship/starship/blob/master/LICENSE) 라이선스입니다.
 
 [alpine linux packages]: https://pkgs.alpinelinux.org/packages?name=starship
 [arch linux extra]: https://archlinux.org/packages/extra/x86_64/starship

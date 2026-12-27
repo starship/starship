@@ -1,6 +1,6 @@
 [Retornar para Personalizações](./#tokyo-night)
 
-# Predifinição Tokyo Night
+# Predefinição Tokyo Night
 
 Esta predefinição é inspirado por [tokyo-night-vscode-theme](https://github.com/enkia/tokyo-night-vscode-theme).
 

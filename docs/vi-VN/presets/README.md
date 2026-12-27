@@ -3,11 +3,11 @@
 Đây là một bộ sưu tập các cấu hình được gửi tới từ cộng đồng cho Starship.
 If you have a preset to share, please [submit a PR](https://github.com/starship/starship/edit/main/docs/presets/README.md) updating this file! 😊
 
-To get details on how to use a preset, simply click on the image.
+Để biết chi tiết về cách sử dụng preset, bạn chỉ cần nhấp vào ảnh.
 
 ## [Những kí tự Nerd Font](./nerd-font.md)
 
-This preset changes the symbols for each module to use Nerd Font symbols.
+Preset này thay đổi các symbol của từng mô-đun để sử dụng symbol Nerd Font.
 
 [![Bản chụp màn hình của Nerd Font Symbols preset](/presets/img/nerd-font-symbols.png "Click to view Nerd Font Symbols preset")](./nerd-font)
 
@@ -27,20 +27,19 @@ This preset changes the format of all the built-in modules to show their segment
 
 ## [Plain Text Symbols](./plain-text.md)
 
-This preset changes the symbols for each module into plain text. Great if you
-don't have access to Unicode.
+Preset này chuyển đổi các symbol của từng mô-đun thành văn bản thuần. Rất hữu ích nếu bạn không thể sử dụng Unicode.
 
 [![Screenshot of Plain Text Symbols preset](/presets/img/plain-text-symbols.png "Click to view Plain Text Symbols preset")](./plain-text)
 
 ## [No Runtime Versions](./no-runtimes.md)
 
-This preset hides the version of language runtimes. If you work in containers or virtualized environments, this one is for you!
+Preset này ẩn đi phiên bản của các runtime ngôn ngữ. Nếu bạn làm việc với container hoặc môi trường ảo hóa, thì đây chính là lựa chọn dành cho bạn!
 
 [![Screenshot of Hide Runtime Versions preset](/presets/img/no-runtime-versions.png "Click to view No Runtime Versions preset")](./no-runtimes)
 
 ## [No Empty Icons](./no-empty-icons.md)
 
-This preset does not show icons if the toolset is not found.
+Preset này sẽ không hiển thị biểu tượng nếu không tìm thấy bộ công cụ.
 
 [![Screenshot of No Empty Icons preset](/presets/img/no-empty-icons.png "Click to view No Runtime Versions preset")](./no-empty-icons.md)
 
@@ -53,7 +52,7 @@ This preset emulates the look and behavior of [Pure](https://github.com/sindreso
 ## [Pastel Powerline](./pastel-powerline.md)
 
 This preset is inspired by [M365Princess](https://github.com/JanDeDobbeleer/oh-my-posh/blob/main/themes/M365Princess.omp.json).
-It also shows how path substitution works in starship.
+Nó cũng minh họa cách thức hoạt động của tính năng thay thế đường dẫn (path substitution) trong Starship.
 
 [![Screenshot of Pastel Powerline preset](/presets/img/pastel-powerline.png "Click to view Pure Prompt preset")](./pastel-powerline)
 
@@ -77,6 +76,6 @@ This is a pseudo minimalist preset inspired by the [geometry](https://github.com
 
 ## [Catppuccin Powerline](./catppuccin-powerline.md)
 
-This preset is a minimally modified version of [Gruvbox Rainbow](./gruvbox-rainbow.md) using the [Catppuccin](https://github.com/catppuccin/catppuccin) theme palette.
+Preset này là phiên bản được chỉnh sửa tối giản từ [Gruvbox Rainbow](./gruvbox-rainbow.md), sử dụng bảng màu của chủ đề [Catppuccin](https://github.com/catppuccin/catppuccin) .
 
 [![Screenshot of Catppuccin Powerline preset](/presets/img/catppuccin-powerline.png "Click to view Catppuccin Powerline preset")](./catppuccin-powerline)

@@ -1,3 +1,4 @@
+use super::utils::format;
 use super::{Context, Module};
 
 use crate::config::ModuleConfig;
@@ -10,17 +11,14 @@ use whoami::hostname;
 ///
 /// Will display the hostname if all of the following criteria are met:
 ///     - `hostname.disabled` is absent or false
-///     - `hostname.ssh_only` is false OR the user is currently connected as an SSH session (`$SSH_CONNECTION`)
+///     - `hostname.ssh_only` is false OR the user is currently connected as an SSH session (`$SSH_CONNECTION`, `$SSH_CLIENT`, `$SSH_TTY`)
 ///     - `hostname.ssh_only` is false AND `hostname.detect_env_vars` is either empty or contains a defined environment variable
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("hostname");
     let config: HostnameConfig = HostnameConfig::try_load(module.config);
 
-    let ssh_connection = context.get_env("SSH_CONNECTION");
-
-    if (config.ssh_only && ssh_connection.is_none())
-        || !context.detect_env_vars(&config.detect_env_vars)
-    {
+    let is_ssh = context.is_ssh_session();
+    if (config.ssh_only && !is_ssh) || !context.detect_env_vars(&config.detect_env_vars) {
         return None;
     }
 
@@ -42,22 +40,21 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
-            .map_meta(|var, _| match var {
-                "ssh_symbol" => {
-                    if ssh_connection.is_some() {
-                        Some(config.ssh_symbol)
-                    } else {
-                        None
-                    }
-                }
-                _ => None,
-            })
             .map_style(|variable| match variable {
                 "style" => Some(Ok(config.style)),
                 _ => None,
             })
             .map(|variable| match variable {
                 "hostname" => Some(Ok(host)),
+                _ => None,
+            })
+            .map_variables_to_segments(|variable| match variable {
+                "ssh_symbol" if is_ssh => Some(format::styled(
+                    config.ssh_symbol,
+                    config.style,
+                    context,
+                    |variable| (variable == "hostname").then(|| host.to_owned()),
+                )),
                 _ => None,
             })
             .parse(None, Some(context))
@@ -204,7 +201,45 @@ mod tests {
     }
 
     #[test]
-    fn ssh() {
+    fn conditional_ssh_symbol() {
+        let hostname = get_hostname!();
+        for (ssh, expected) in [
+            (true, format!("via SSH {hostname}")),
+            (false, hostname.clone()),
+        ] {
+            let mut renderer = ModuleRenderer::new("hostname").config(toml::toml! {
+                [hostname]
+                ssh_only = false
+                trim_at = ""
+                ssh_symbol = "SSH"
+                format = "(via $ssh_symbol )$hostname"
+            });
+            if ssh {
+                renderer = renderer.env("SSH_CONNECTION", "something");
+            }
+            assert_eq!(Some(expected), renderer.collect(), "ssh: {ssh}");
+        }
+    }
+
+    #[test]
+    fn conditional_ssh_symbol_with_variable() {
+        let hostname = get_hostname!();
+        let expected = Some(format!("@{hostname} "));
+        let actual = ModuleRenderer::new("hostname")
+            .config(toml::toml! {
+                [hostname]
+                ssh_only = true
+                trim_at = ""
+                ssh_symbol = "@$hostname"
+                format = "($ssh_symbol) "
+            })
+            .env("SSH_CONNECTION", "something")
+            .collect();
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn ssh_connection() {
         let hostname = get_hostname!();
         let actual = ModuleRenderer::new("hostname")
             .config(toml::toml! {
@@ -213,6 +248,44 @@ mod tests {
                 trim_at = ""
             })
             .env("SSH_CONNECTION", "something")
+            .collect();
+        let expected = Some(format!(
+            "{} in ",
+            style().paint("🌐 ".to_owned() + hostname.as_str())
+        ));
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn ssh_client() {
+        let hostname = get_hostname!();
+        let actual = ModuleRenderer::new("hostname")
+            .config(toml::toml! {
+                [hostname]
+                ssh_only = true
+                trim_at = ""
+            })
+            .env("SSH_CLIENT", "192.168.0.50 12345 67")
+            .collect();
+        let expected = Some(format!(
+            "{} in ",
+            style().paint("🌐 ".to_owned() + hostname.as_str())
+        ));
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn ssh_tty() {
+        let hostname = get_hostname!();
+        let actual = ModuleRenderer::new("hostname")
+            .config(toml::toml! {
+                [hostname]
+                ssh_only = true
+                trim_at = ""
+            })
+            .env("SSH_TTY", "dev/pts/0")
             .collect();
         let expected = Some(format!(
             "{} in ",

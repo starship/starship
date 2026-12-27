@@ -6,12 +6,16 @@ symbol = " "
 [azure]
 symbol = " "
 
+[scaleway]
+symbol = " "
+
 [battery]
 full_symbol = "󰁹 "
 charging_symbol = "󰂄 "
 discharging_symbol = "󰂃 "
 unknown_symbol = "󰂑 "
 empty_symbol = "󰂎 "
+paused_symbol = "󱞜 "
 
 [buf]
 symbol = " "

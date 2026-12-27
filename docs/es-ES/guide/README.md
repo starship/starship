@@ -6,36 +6,12 @@
   />
 </p>
 
-<p align="center"><a href="https://github.com/starship/starship/actions"
-    ><img
-      src="https://img.shields.io/github/actions/workflow/status/starship/starship/workflow.yml?branch=master&label=workflow&style=flat-square"
-      alt="Estado del flujo de trabajo de GitHub Actions"
- /></a>
-  <a href="https://crates.io/crates/starship"
-    ><img
-      src="https://img.shields.io/crates/v/starship?style=flat-square"
-      alt="Versión de Crates.io"
- /></a>
-  <a href="https://repology.org/project/starship/versions"
-    ><img
-      src="https://img.shields.io/repology/repositories/starship?label=in%20repositories&style=flat-square"
-      alt="Estado de empaquetado" /></a
-><br />
-  <a href="https://discord.gg/starship"
-    ><img
-      src="https://img.shields.io/discord/567163873606500352?label=discord&logoColor=white&style=flat-square"
-      alt="Chat en Discord"
- /></a>
-  <a href="https://twitter.com/StarshipPrompt"
-    ><img
-      src="https://img.shields.io/badge/twitter-@StarshipPrompt-1DA1F3?style=flat-square"
-      alt="Sigue a @StarshipPrompt en Twitter"
- /></a>
-  <a href="https://stand-with-ukraine.pp.ua"
-    ><img
-      src="https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraineFlat.svg"
-      alt="Quedarse con Ukraniano"
- /></a>
+<p align="center"><a href="https://github.com/starship/starship/actions"><img src="https://img.shields.io/github/actions/workflow/status/starship/starship/workflow.yml?branch=main&label=workflow&style=flat-square" alt="GitHub Actions workflow status" /></a>
+  <a href="https://crates.io/crates/starship"><img src="https://img.shields.io/crates/v/starship?style=flat-square" alt="Crates.io version" /></a>
+  <a href="https://repology.org/project/starship/versions"><img src="https://img.shields.io/repology/repositories/starship?label=in%20repositories&style=flat-square" alt="Packaging status" /></a><br />
+  <a href="https://discord.gg/starship"><img src="https://img.shields.io/discord/567163873606500352?label=discord&logoColor=white&style=flat-square" alt="Chat on Discord" /></a>
+  <a href="https://twitter.com/StarshipPrompt"><img src="https://img.shields.io/badge/twitter-@StarshipPrompt-1DA1F3?style=flat-square" alt="Follow @StarshipPrompt on Twitter" /></a>
+  <a href="https://stand-with-ukraine.pp.ua"><img src="https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraineFlat.svg" alt="Stand With Ukraine" /></a>
 </p>
 
 <p align="center"><a href="https://starship.rs">Website</a>
@@ -45,125 +21,61 @@
   <a href="https://starship.rs/config/">Configuration</a>
 </p>
 
-<p align="center"><a href="https://github.com/starship/starship/blob/main/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-us.png"
-      alt="English"
- /></a>
+<p align="center"><a href="https://github.com/starship/starship/blob/main/README.md"><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-us.png" alt="English" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/de-DE/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-de.png"
-      alt="Deutsch"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-de.png" alt="Deutsch" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/es-ES/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-es.png"
-      alt="Español"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-es.png" alt="Español" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/fr-FR/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-fr.png"
-      alt="Francés"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-fr.png" alt="Français" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/id-ID/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-id.png"
-      alt="Bahasa indonesio"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-id.png" alt="Bahasa Indonesia" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/it-IT/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-it.png"
-      alt="Italiano"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-it.png" alt="Italiano" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/ja-JP/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-jp.png"
-      alt="日本語"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-jp.png" alt="日本語" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/pt-BR/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-br.png"
-      alt="Português do Brasil"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-br.png" alt="Português do Brasil" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/ru-RU/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ru.png"
-      alt="Русский"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ru.png" alt="Русский" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/uk-UA/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ua.png"
-      alt=""
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-ua.png" alt="Українська" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/vi-VN/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-vn.png"
-      alt="Vietnamita"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-vn.png" alt="Tiếng Việt" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/zh-CN/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-cn.png"
-      alt="Chino Mandarín"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-cn.png" alt="简体中文" /></a>
   &nbsp;
   <a
     href="https://github.com/starship/starship/blob/main/docs/zh-TW/guide/README.md"
-    ><img
-      height="20"
-      src="https://raw.githubusercontent.com/starship/starship/main/media/flag-tw.png"
-      alt="Chino Tradicional"
- /></a>
+  ><img height="20" src="https://raw.githubusercontent.com/starship/starship/main/media/flag-tw.png" alt="繁體中文" /></a>
 </p>
 
 <h1></h1>
 
-> [!WARNING]
-> **The default branch has been renamed from `master` to `main`.**
-> If you have a local clone, update it by running:
->
-> ```sh
-> git branch -m master main
-> git fetch origin
-> git branch -u origin/main main
-> git remote set-head origin -a
-> ```
-
 <img
-src="https://raw.githubusercontent.com/starship/starship/main/media/demo.gif"
+src="https://raw.githubusercontent.com/starship/starship/master/media/demo.gif"
 alt="Starship con iTerm 2 y el tema Snazzy"
 width="50%"
 align="right"
@@ -231,11 +143,11 @@ Alternativamente, instale Starship usando cualquiera de los siguientes gestores 
 | _Cualquiera_                             | [conda-forge](https://anaconda.org/conda-forge/starship)                                 | `conda install -c conda-forge starship`                       |
 | _Cualquiera_                             | [Linuxbrew]                                                                              | `brew install starship`                                       |
 | Alpine Linux 3.13+       | For elvish versions prior to v0.21.0 the config file might instead be `~/.elvish/rc.elv` | `apk add starship`                                            |
-| Arch Linux                               | [Arch Linux Extra]                                                                       | `pacman -S starship`                                          |
+| Arch Linux                               | \[Extra de Archi Linux]                                                                  | `pacman -S starship`                                          |
 | CentOS 7+                                | [Copr]                                                                                   | `dnf copr enable atim/starship` <br /> `dnf install starship` |
 | Debian 13+                               | [Debian Main]                                                                            | `apt install starship`                                        |
 | Fedora 40+                               | [Copr]                                                                                   | `dnf copr enable atim/starship` <br /> `dnf install starship` |
-| Gentoo                                   | [Gentoo Packages]                                                                        | `emerge app-shells/starship`                                  |
+| Gentoo                                   | \[Paquetes Gentoo]                                                                       | `emerge app-shells/starship`                                  |
 | Manjaro                                  |                                                                                          | `pacman -S starship`                                          |
 | NixOS                                    | [nixpkgs]                                                                                | `nix-env -iA nixpkgs.starship`                                |
 | openSUSE                                 | [OSS]                                                                                    | `zypper in starship`                                          |
@@ -407,7 +319,7 @@ Si estás buscando personalizar Starship:
 
 Si habla con fluidez en un idioma que no es inglés, agradecemos mucho cualquier ayuda para mantener nuestros documentos traducidos y actualizados en otros idiomas. Si quieres ayudar, puedes contribuir con las traducciones en el [Crowdin de Starship](https://translate.starship.rs/).
 
-Si estás interesado en ayudar contribuyendo a Starship, por favor échale un vistazo a nuestra [Guía de Colaboración](https://github.com/starship/starship/blob/main/CONTRIBUTING.md). Además, siéntete libre de entrar en nuestro [servidor de Discord](https://discord.gg/8Jzqu3T) y di "¡Hola!". 👋
+Si estás interesado en ayudar contribuyendo a Starship, por favor échale un vistazo a nuestra [Guía de Colaboración](https://github.com/starship/starship/blob/master/CONTRIBUTING.md). Además, siéntete libre de entrar en nuestro [servidor de Discord](https://discord.gg/8Jzqu3T) y di "¡Hola!". 👋
 
 ## 💭 Inspirado por
 
@@ -435,13 +347,17 @@ Roles de Firmado de Código:
 Este programa no transferirá ninguna información a otros sistemas en red a menos que lo solicite específicamente el usuario o la persona que lo instale u opere.
 
 <p align="center"><br>
-    <img width="100" src="https://raw.githubusercontent.com/starship/starship/main/media/icon.png" alt="Starship rocket icon">
+  <img
+    width="100"
+    src="https://raw.githubusercontent.com/starship/starship/main/media/icon.png"
+    alt="Starship rocket icon"
+  >
 </p>
 
 ## 📝 Licencia
 
 Copyright © 2019-present, [Starship Contributors](https://github.com/starship/starship/graphs/contributors).<br>
-Este proyecto está bajo una licencia [ISC](https://github.com/starship/starship/blob/main/LICENSE).
+Este proyecto está bajo una licencia [ISC](https://github.com/starship/starship/blob/master/LICENSE).
 
 [alpine linux packages]: https://pkgs.alpinelinux.org/packages?name=starship
 [arch linux extra]: https://archlinux.org/packages/extra/x86_64/starship

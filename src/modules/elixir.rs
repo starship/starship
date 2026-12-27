@@ -23,7 +23,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    let versions = LazyLock::new(|| get_elixir_version(context));
+    let full_versions = LazyLock::new(|| get_elixir_version(context));
 
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
@@ -36,19 +36,21 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 _ => None,
             })
             .map(|variable| match variable {
-                "version" => versions
-                    .deref()
-                    .as_ref()
-                    .map(|(_, elixir_version)| elixir_version)
-                    .map(|elixir_version| {
-                        VersionFormatter::format_module_version(
-                            module.get_name(),
-                            elixir_version,
-                            config.version_format,
-                        )
-                    })?
-                    .map(Ok),
-                "otp_version" => versions
+                "version" => {
+                    let elixir_version = get_elixir_short_version(context).or_else(|| {
+                        full_versions
+                            .deref()
+                            .as_ref()
+                            .map(|(_, elixir_version)| elixir_version.clone())
+                    })?;
+                    VersionFormatter::format_module_version(
+                        module.get_name(),
+                        &elixir_version,
+                        config.version_format,
+                    )
+                    .map(Ok)
+                }
+                "otp_version" => full_versions
                     .deref()
                     .as_ref()
                     .map(|(otp_version, _)| otp_version.clone())
@@ -69,8 +71,22 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     Some(module)
 }
 
+fn get_elixir_short_version(context: &Context) -> Option<String> {
+    let output = context
+        .exec_cmd_in_empty_dir("elixir", &["--short-version"])?
+        .stdout;
+    let version = output.trim();
+    if version.is_empty() || version.contains(char::is_whitespace) {
+        return None;
+    }
+
+    Some(version.to_string())
+}
+
 fn get_elixir_version(context: &Context) -> Option<(String, String)> {
-    let output = context.exec_cmd("elixir", &["--version"])?.stdout;
+    let output = context
+        .exec_cmd_in_empty_dir("elixir", &["--version"])?
+        .stdout;
 
     parse_elixir_version(&output)
 }
@@ -143,11 +159,46 @@ Elixir 1.13.0-dev (compiled with Erlang/OTP 23)
         let dir = tempfile::tempdir()?;
         File::create(dir.path().join("mix.exs"))?.sync_all()?;
 
+        let expected = Some(format!("via {}", Color::Purple.bold().paint("💧 v1.10 ")));
+        let output = ModuleRenderer::new("elixir").path(dir.path()).collect();
+
+        assert_eq!(output, expected);
+
+        dir.close()
+    }
+
+    #[test]
+    fn test_with_mix_file_and_otp_version() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        File::create(dir.path().join("mix.exs"))?.sync_all()?;
+
         let expected = Some(format!(
             "via {}",
             Color::Purple.bold().paint("💧 v1.10 (OTP 22) ")
         ));
-        let output = ModuleRenderer::new("elixir").path(dir.path()).collect();
+        let output = ModuleRenderer::new("elixir")
+            .config(toml::toml! {
+                [elixir]
+                format = "via [$symbol($version \\(OTP $otp_version\\) )]($style)"
+            })
+            .path(dir.path())
+            .collect();
+
+        assert_eq!(output, expected);
+
+        dir.close()
+    }
+
+    #[test]
+    fn test_with_mix_file_short_version_fallback() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        File::create(dir.path().join("mix.exs"))?.sync_all()?;
+
+        let expected = Some(format!("via {}", Color::Purple.bold().paint("💧 v1.10 ")));
+        let output = ModuleRenderer::new("elixir")
+            .cmd("elixir --short-version", None)
+            .path(dir.path())
+            .collect();
 
         assert_eq!(output, expected);
 

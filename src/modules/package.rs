@@ -8,9 +8,10 @@ use jsonc_parser::ParseOptions;
 use quick_xml::Reader as QXReader;
 use quick_xml::events::Event as QXEvent;
 use regex::Regex;
+use serde::Deserialize;
 use serde_json as json;
+#[cfg(test)]
 use std::fs;
-use std::io::Read;
 use versions::Version;
 
 /// Creates a module with the current package version
@@ -183,7 +184,7 @@ fn get_gradle_version(context: &Context, config: &PackageConfig) -> Option<Strin
             let build_file_contents = context
                 .read_file_from_pwd("build.gradle")
                 .or_else(|| context.read_file_from_pwd("build.gradle.kts"))?;
-            let re = Regex::new(r#"(?m)^version( |\s*=\s*)['"](?P<version>[^'"]+)['"]$"#).unwrap(); /*dark magic*/
+            let re = Regex::new(r#"(?mR)^version( |\s*=\s*)['"](?P<version>[^'"]+)['"]$"#).unwrap(); /*dark magic*/
             let caps = re.captures(&build_file_contents)?;
             format_version(&caps["version"], config.version_format)
 
@@ -206,12 +207,26 @@ fn get_julia_project_version(context: &Context, config: &PackageConfig) -> Optio
     format_version(raw_version, config.version_format)
 }
 
-fn get_helm_package_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("Chart.yaml")?;
-    let yaml = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let version = yaml.first()?["version"].as_str()?;
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct YamlPackage {
+    version: Option<String>,
+}
 
-    format_version(version, config.version_format)
+fn get_yaml_package_version(
+    context: &Context,
+    config: &PackageConfig,
+    file_name: &str,
+) -> Option<String> {
+    let file_contents = context.read_file_from_pwd(file_name)?;
+    let yaml: YamlPackage = serde_saphyr::from_str(&file_contents).ok()?;
+    let version = yaml.version?;
+
+    format_version(&version, config.version_format)
+}
+
+fn get_helm_package_version(context: &Context, config: &PackageConfig) -> Option<String> {
+    get_yaml_package_version(context, config, "Chart.yaml")
 }
 
 fn get_mix_version(context: &Context, config: &PackageConfig) -> Option<String> {
@@ -297,43 +312,39 @@ fn get_sbt_version(context: &Context, config: &PackageConfig) -> Option<String> 
 }
 
 fn get_cargo_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let mut file_contents = context.read_file_from_pwd("Cargo.toml")?;
+    let file_contents = context.read_file_from_pwd("Cargo.toml")?;
 
-    let mut cargo_toml: toml::Table = toml::from_str(&file_contents).ok()?;
+    let cargo_toml: toml::Table = toml::from_str(&file_contents).ok()?;
     let cargo_version = cargo_toml.get("package").and_then(|p| p.get("version"));
-    let raw_version = if let Some(v) = cargo_version.and_then(toml::Value::as_str) {
+    let ancestor_cargo_toml;
+    let raw_version = if let Some(version) = cargo_version.and_then(toml::Value::as_str) {
         // regular version string
-        v
+        version
     } else if cargo_version
-        .and_then(|v| v.get("workspace"))
+        .and_then(|version| version.get("workspace"))
         .and_then(toml::Value::as_bool)
         .unwrap_or_default()
     {
         // workspace version string (`package.version.workspace = true`)
         // need to read the Cargo.toml file from the workspace root
-        let mut version = None;
-        if let Some(workspace) = cargo_toml.get("workspace") {
-            // current Cargo.toml file is also the workspace root
-            version = workspace.get("package")?.get("version")?.as_str();
+        let workspace_toml = if cargo_toml.contains_key("workspace") {
+            &cargo_toml
         } else {
-            // discover the workspace root
-            for path in context.current_dir.ancestors().skip(1) {
-                // Assume the workspace root is the first ancestor that contains a Cargo.toml file
-                if let Ok(mut file) = fs::File::open(path.join("Cargo.toml")) {
-                    file_contents.clear(); // clear the buffer for reading new Cargo.toml
-                    file.read_to_string(&mut file_contents).ok()?;
-                    cargo_toml = toml::from_str(&file_contents).ok()?;
-                    // Read workspace.package.version
-                    version = cargo_toml
-                        .get("workspace")?
-                        .get("package")?
-                        .get("version")?
-                        .as_str();
-                    break;
-                }
-            }
-        }
-        version?
+            // Assume the workspace root is the first ancestor with a readable Cargo.toml.
+            let workspace_contents = context
+                .current_dir
+                .ancestors()
+                .skip(1)
+                .find_map(|path| read_file(path.join("Cargo.toml")).ok())?;
+            ancestor_cargo_toml = toml::from_str(&workspace_contents).ok()?;
+            &ancestor_cargo_toml
+        };
+
+        workspace_toml
+            .get("workspace")?
+            .get("package")?
+            .get("version")?
+            .as_str()?
     } else {
         // This might be a workspace file
         cargo_toml
@@ -347,47 +358,35 @@ fn get_cargo_version(context: &Context, config: &PackageConfig) -> Option<String
 }
 
 fn get_nimble_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    if !context
-        .try_begin_scan()?
-        .set_extensions(&["nimble"])
-        .is_match()
-    {
+    let dir_contents = context.dir_contents().ok()?;
+    if !dir_contents.has_extension("nimble") {
         return None;
     }
 
-    let cmd_output = context.exec_cmd("nimble", &["dump", "--json"])?;
-    let nimble_json: json::Value = json::from_str(&cmd_output.stdout).ok()?;
+    let mut nimble_files: Vec<_> = dir_contents
+        .files()
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("nimble"))
+        .collect();
+    nimble_files.sort();
 
-    let raw_version = nimble_json.get("version")?.as_str()?;
-
-    format_version(raw_version, config.version_format)
+    let re = Regex::new(r#"(?m)^\s*version\s*=\s*"(?P<version>[^"]+)""#).unwrap();
+    nimble_files.into_iter().find_map(|file| {
+        let file_contents = read_file(context.current_dir.join(file)).ok()?;
+        let caps = re.captures(&file_contents)?;
+        format_version(&caps["version"], config.version_format)
+    })
 }
 
 fn get_shard_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("shard.yml")?;
-
-    let data = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = data.first()?["version"].as_str()?;
-
-    format_version(raw_version, config.version_format)
+    get_yaml_package_version(context, config, "shard.yml")
 }
 
 fn get_daml_project_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("daml.yaml")?;
-
-    let daml_yaml = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = daml_yaml.first()?["version"].as_str()?;
-
-    format_version(raw_version, config.version_format)
+    get_yaml_package_version(context, config, "daml.yaml")
 }
 
 fn get_dart_pub_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("pubspec.yaml")?;
-
-    let data = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = data.first()?["version"].as_str()?;
-
-    format_version(raw_version, config.version_format)
+    get_yaml_package_version(context, config, "pubspec.yaml")
 }
 
 fn get_rlang_version(context: &Context, config: &PackageConfig) -> Option<String> {
@@ -398,11 +397,15 @@ fn get_rlang_version(context: &Context, config: &PackageConfig) -> Option<String
 }
 
 fn get_galaxy_version(context: &Context, config: &PackageConfig) -> Option<String> {
-    let file_contents = context.read_file_from_pwd("galaxy.yml")?;
-    let data = yaml_rust2::YamlLoader::load_from_str(&file_contents).ok()?;
-    let raw_version = data.first()?["version"].as_str()?;
+    get_yaml_package_version(context, config, "galaxy.yml")
+}
 
-    format_version(raw_version, config.version_format)
+fn get_zig_version(context: &Context, config: &PackageConfig) -> Option<String> {
+    let file_contents = context.read_file_from_pwd("build.zig.zon")?;
+    let re = Regex::new(r#"(?m)^\s*\.version\s*=\s*"(?P<version>[^"]+)""#).unwrap();
+    let caps = re.captures(&file_contents)?;
+
+    format_version(&caps["version"], config.version_format)
 }
 
 fn get_version(context: &Context, config: &PackageConfig) -> Option<String> {
@@ -428,6 +431,7 @@ fn get_version(context: &Context, config: &PackageConfig) -> Option<String> {
         get_dart_pub_version,
         get_rlang_version,
         get_galaxy_version,
+        get_zig_version,
     ];
 
     package_version_fn.iter().find_map(|f| f(context, config))
@@ -450,7 +454,7 @@ fn format_version(version: &str, version_format: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test::ModuleRenderer, utils::CommandOutput};
+    use crate::test::ModuleRenderer;
     use nu_ansi_term::Color;
     use std::fs::File;
     use std::io;
@@ -608,67 +612,23 @@ mod tests {
         let config_name = "test_project.nimble";
 
         let config_content = r#"
-version = "0.1.0"
-author = "Mr. nimble"
-description = "A new awesome nimble package"
-license = "MIT"
+version       = "0.1.0"
+author        = "Mr. nimble"
+description   = "A new awesome nimble package"
+license       = "MIT"
 "#;
 
         let project_dir = create_project_dir()?;
         fill_config(&project_dir, config_name, Some(config_content))?;
-
-        let starship_config = toml::toml! {
-            [package]
-            disabled = false
-        };
-        let actual = ModuleRenderer::new("package")
-            .cmd(
-                "nimble dump --json",
-                Some(CommandOutput {
-                    stdout: r#"
-{
-  "name": "test_project.nimble",
-  "version": "0.1.0",
-  "author": "Mr. nimble",
-  "desc": "A new awesome nimble package",
-  "license": "MIT",
-  "skipDirs": [],
-  "skipFiles": [],
-  "skipExt": [],
-  "installDirs": [],
-  "installFiles": [],
-  "installExt": [],
-  "requires": [],
-  "bin": [],
-  "binDir": "",
-  "srcDir": "",
-  "backend": "c"
-}
-"#
-                    .to_owned(),
-                    stderr: String::new(),
-                }),
-            )
-            .path(project_dir.path())
-            .config(starship_config)
-            .collect();
-
-        let expected = Some(format!(
-            "is {} ",
-            Color::Fixed(208).bold().paint(format!("📦 {}", "v0.1.0"))
-        ));
-
-        assert_eq!(actual, expected);
+        expect_output(&project_dir, Some("v0.1.0"), None);
         project_dir.close()
     }
 
     #[test]
-    fn test_extract_nimble_package_version_for_nimble_directory_when_nimble_is_not_available()
-    -> io::Result<()> {
+    fn test_extract_nimble_package_version_without_version() -> io::Result<()> {
         let config_name = "test_project.nimble";
 
         let config_content = r#"
-version = "0.1.0"
 author = "Mr. nimble"
 description = "A new awesome nimble package"
 license = "MIT"
@@ -676,20 +636,7 @@ license = "MIT"
 
         let project_dir = create_project_dir()?;
         fill_config(&project_dir, config_name, Some(config_content))?;
-
-        let starship_config = toml::toml! {
-            [package]
-            disabled = false
-        };
-        let actual = ModuleRenderer::new("package")
-            .cmd("nimble dump --json", None)
-            .path(project_dir.path())
-            .config(starship_config)
-            .collect();
-
-        let expected = None;
-
-        assert_eq!(actual, expected);
+        expect_output(&project_dir, None, None);
         project_dir.close()
     }
 
@@ -697,20 +644,7 @@ license = "MIT"
     fn test_extract_nimble_package_version_for_non_nimble_directory() -> io::Result<()> {
         // Only create an empty directory. There's no .nimble file for this case.
         let project_dir = create_project_dir()?;
-
-        let starship_config = toml::toml! {
-            [package]
-            disabled = false
-        };
-        let actual = ModuleRenderer::new("package")
-            .cmd("nimble dump --json", None)
-            .path(project_dir.path())
-            .config(starship_config)
-            .collect();
-
-        let expected = None;
-
-        assert_eq!(actual, expected);
+        expect_output(&project_dir, None, None);
         project_dir.close()
     }
 
@@ -1188,6 +1122,33 @@ java {
         fill_config(&project_dir, config_name, Some(config_content))?;
         expect_output(&project_dir, Some("v0.1.0-rc1"), None);
         project_dir.close()
+    }
+
+    #[test]
+    fn test_extract_gradle_version_crlf() -> io::Result<()> {
+        for (name, contents, version) in [
+            (
+                "build.gradle",
+                "plugins {\r\n    id 'java'\r\n}\r\nversion = '0.1.0'\r\n",
+                "v0.1.0",
+            ),
+            (
+                "build.gradle",
+                "plugins {\r\n    id 'java'\r\n}\r\nversion '0.2.0'\r\n",
+                "v0.2.0",
+            ),
+            (
+                "build.gradle.kts",
+                "plugins {\r\n    id(\"java\")\r\n}\r\nversion = \"0.3.0\"\r\n",
+                "v0.3.0",
+            ),
+        ] {
+            let project_dir = create_project_dir()?;
+            fill_config(&project_dir, name, Some(contents))?;
+            expect_output(&project_dir, Some(version), None);
+            project_dir.close()?;
+        }
+        Ok(())
     }
 
     #[test]
@@ -1685,6 +1646,39 @@ Title: Starship
         fill_config(&project_dir, config_name, Some(&config_content))?;
         expect_output(&project_dir, Some("v1.2.3"), None);
 
+        project_dir.close()
+    }
+
+    #[test]
+    fn test_extract_zig_version() -> io::Result<()> {
+        let config_name = "build.zig.zon";
+        let config_content = r#".{
+    .name = .starship,
+    .version = "1.0.0",
+    .fingerprint = 0xc23d1996901833d9, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.16.0",
+    .dependencies = .{},
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}"#;
+
+        let project_dir = create_project_dir()?;
+        fill_config(&project_dir, config_name, Some(config_content))?;
+        expect_output(&project_dir, Some("v1.0.0"), None);
+        project_dir.close()
+    }
+
+    #[test]
+    fn test_extract_zig_version_without_version() -> io::Result<()> {
+        let config_name = "build.zig.zon";
+        let config_content = r#".{
+    .name = .starship,
+    .fingerprint = 0xc23d1996901833d9,
+    .paths = .{ "build.zig" },
+}"#;
+
+        let project_dir = create_project_dir()?;
+        fill_config(&project_dir, config_name, Some(config_content))?;
+        expect_output(&project_dir, None, None);
         project_dir.close()
     }
 

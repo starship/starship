@@ -127,7 +127,7 @@ onMounted(() => {
 
    > [!WARNING] Only elvish v0.18 or higher is supported.
 
-   Add the following to the end of `~/.config/elvish/rc.elv` (`%AppData%\elvish\rc.elv` on Windows):
+   `~/.config/elvish/rc.elv` (Windows의 경우 `%AppData%\elvish\rc.elv`)의 끝에 다음을 추가하세요:
 
    ```sh
    # ~/.elvish/rc.elv
@@ -135,7 +135,7 @@ onMounted(() => {
    eval (starship init elvish)
    ```
 
-   For elvish versions prior to v0.21.0 the config file might instead be `~/.elvish/rc.elv`
+   v0.21.0 이전 버전의 Elvish에서는 설정 파일이 `~/.elvish/rc.elv`일 수 있습니다.
 
    #### Tcsh
 
@@ -152,7 +152,7 @@ onMounted(() => {
    > [!WARNING] This will change in the future.
    > Nushell v0.96 버전 이상에서만 지원됩니다.
 
-   Add the following to the end of your Nushell configuration (find it by running `$nu.config-path` in Nushell):
+   Nushell 설정 파일의 끝에 다음 내용을 추가하세요(Nushell에서 `$nu.config-path`를 실행하여 파일 위치를 확인할 수 있습니다):
 
    ```sh
    mkdir ($nu.data-dir | path join "vendor/autoload")

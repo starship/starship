@@ -95,6 +95,7 @@
         "discharging_symbol": "󰂃 ",
         "unknown_symbol": "󰂑 ",
         "empty_symbol": "󰂎 ",
+        "paused_symbol": "󱞜 ",
         "display": [
           {
             "threshold": 10,
@@ -276,6 +277,7 @@
         "format": "took [$duration]($style) ",
         "style": "yellow bold",
         "show_milliseconds": false,
+        "duration_format": "default",
         "disabled": false,
         "show_notifications": false,
         "min_time_to_notify": 45000
@@ -522,7 +524,7 @@
     "elixir": {
       "$ref": "#/$defs/ElixirConfig",
       "default": {
-        "format": "via [$symbol($version \\(OTP $otp_version\\) )]($style)",
+        "format": "via [$symbol($version )]($style)",
         "version_format": "v${raw}",
         "symbol": "💧 ",
         "style": "bold purple",
@@ -719,7 +721,8 @@
         "only_nonzero_diffs": true,
         "format": "([+$added]($added_style) )([-$deleted]($deleted_style) )",
         "disabled": true,
-        "ignore_submodules": false
+        "ignore_submodules": false,
+        "mode": "all"
       }
     },
     "git_state": {
@@ -1002,6 +1005,24 @@
         "disabled": false
       }
     },
+    "jj_status": {
+      "$ref": "#/$defs/JJStatusConfig",
+      "default": {
+        "format": "([\\[$all\\]]($style) )",
+        "style": "bold red",
+        "conflicted": "!",
+        "description_empty": "◌",
+        "description_present": "",
+        "hidden": "",
+        "immutable": "◆",
+        "added": "+",
+        "copied": "=",
+        "deleted": "✘",
+        "modified": "~",
+        "renamed": "»",
+        "disabled": false
+      }
+    },
     "jobs": {
       "$ref": "#/$defs/JobsConfig",
       "default": {
@@ -1113,7 +1134,9 @@
         "detect_files": [
           "pom.xml"
         ],
-        "detect_folders": []
+        "detect_folders": [
+          ".mvn"
+        ]
       }
     },
     "memory_usage": {
@@ -1690,6 +1713,21 @@
         ]
       }
     },
+    "scaleway": {
+      "$ref": "#/$defs/ScalewayConfig",
+      "default": {
+        "format": "on [$symbol($profile )(\\($zone\\) )]($style)",
+        "symbol": "☁️  ",
+        "style": "purple",
+        "organization_aliases": {},
+        "project_aliases": {},
+        "region_aliases": {},
+        "zone_aliases": {},
+        "api_url_aliases": {},
+        "force_display": false,
+        "disabled": true
+      }
+    },
     "shell": {
       "$ref": "#/$defs/ShellConfig",
       "default": {
@@ -1815,6 +1853,7 @@
         "disabled": false,
         "detect_extensions": [
           "tf",
+          "tofu",
           "tfplan",
           "tfstate"
         ],
@@ -1894,6 +1933,7 @@
       "default": {
         "order": [
           "git",
+          "jj",
           "hg",
           "pijul",
           "fossil"
@@ -1902,6 +1942,7 @@
         "fossil_modules": "$fossil_branch$fossil_metrics",
         "git_modules": "$git_branch$git_commit$git_state$git_metrics$git_status",
         "hg_modules": "$hg_branch$hg_state",
+        "jj_modules": "$jj_bookmark$jj_change$jj_metrics$jj_status",
         "pijul_modules": "$pijul_channel"
       }
     },
@@ -1975,7 +2016,7 @@
   "$defs": {
     "AwsConfig": {
       "title": "AWS",
-      "description": "The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.\nThe output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.\n\nThe module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process` or `sso_start_url` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.\nIf the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.\n\nWhen using [aws-vault](https://github.com/99designs/aws-vault) the profile\nis read from the `AWS_VAULT` env var and the credentials expiration date\nis read from the `AWS_SESSION_EXPIRATION` or `AWS_CREDENTIAL_EXPIRATION`\nvar.\n\nWhen using [awsu](https://github.com/kreuzwerker/awsu) the profile\nis read from the `AWSU_PROFILE` env var.\n\nWhen using [`AWSume`](https://awsu.me) the profile\nis read from the `AWSUME_PROFILE` env var and the credentials expiration\ndate is read from the `AWSUME_EXPIRATION` env var.\n\nWhen using [aws-sso-cli](https://github.com/synfinatic/aws-sso-cli) the profile\nis read from the `AWS_SSO_PROFILE` env var.",
+      "description": "The `aws` module shows the current AWS region and profile and an expiration timer when using temporary credentials.\nThe output of the module uses the `AWS_REGION`, `AWS_DEFAULT_REGION`, and `AWS_PROFILE` env vars and the `~/.aws/config` and `~/.aws/credentials` files as required.\n\nThe module will display a profile only if its credentials are present in `~/.aws/credentials` or if a `credential_process`, `sso_start_url`, or `sso_session` are defined in `~/.aws/config`. Alternatively, having any of the `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` env vars defined will also suffice.\nIf the option `force_display` is set to `true`, all available information will be displayed even if no credentials per the conditions above are detected.\n\nWhen using [aws-vault](https://github.com/99designs/aws-vault) the profile\nis read from the `AWS_VAULT` env var and the credentials expiration date\nis read from the `AWS_SESSION_EXPIRATION` or `AWS_CREDENTIAL_EXPIRATION`\nvar.\n\nWhen using [awsu](https://github.com/kreuzwerker/awsu) the profile\nis read from the `AWSU_PROFILE` env var.\n\nWhen using [`AWSume`](https://awsu.me) the profile\nis read from the `AWSUME_PROFILE` env var and the credentials expiration\ndate is read from the `AWSUME_EXPIRATION` env var.\n\nWhen using [aws-sso-cli](https://github.com/synfinatic/aws-sso-cli) the profile\nis read from the `AWS_SSO_PROFILE` env var.",
       "type": "object",
       "properties": {
         "format": {
@@ -2078,6 +2119,10 @@
         "empty_symbol": {
           "type": "string",
           "default": "󰂎 "
+        },
+        "paused_symbol": {
+          "type": "string",
+          "default": "󱞜 "
         },
         "display": {
           "type": "array",
@@ -2570,6 +2615,10 @@
           "type": "boolean",
           "default": false
         },
+        "duration_format": {
+          "$ref": "#/$defs/DurationFormat",
+          "default": "default"
+        },
         "disabled": {
           "type": "boolean",
           "default": false
@@ -2593,6 +2642,167 @@
         }
       },
       "additionalProperties": false
+    },
+    "DurationFormat": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DurationFormatPreset"
+        },
+        {
+          "$ref": "#/$defs/FriendlyDurationConfig"
+        }
+      ]
+    },
+    "DurationFormatPreset": {
+      "type": "string",
+      "enum": [
+        "default",
+        "legacy",
+        "clock"
+      ]
+    },
+    "FriendlyDurationConfig": {
+      "type": "object",
+      "properties": {
+        "designator": {
+          "$ref": "#/$defs/DurationDesignator",
+          "default": "compact"
+        },
+        "spacing": {
+          "$ref": "#/$defs/DurationSpacing",
+          "default": "none"
+        },
+        "direction": {
+          "$ref": "#/$defs/DurationDirection",
+          "default": "auto"
+        },
+        "comma_after_designator": {
+          "type": "boolean",
+          "default": false
+        },
+        "hours_minutes_seconds": {
+          "type": "boolean",
+          "default": false
+        },
+        "fractional": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationFractionalUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "precision": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "padding": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "zero_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "largest_unit": {
+          "$ref": "#/$defs/DurationUnit",
+          "default": "day"
+        },
+        "smallest_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "round_mode": {
+          "$ref": "#/$defs/DurationRoundMode",
+          "default": "half_expand"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DurationDesignator": {
+      "type": "string",
+      "enum": [
+        "verbose",
+        "short",
+        "compact",
+        "human_time"
+      ]
+    },
+    "DurationSpacing": {
+      "type": "string",
+      "enum": [
+        "none",
+        "between_units",
+        "between_units_and_designators"
+      ]
+    },
+    "DurationDirection": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "sign",
+        "force_sign",
+        "suffix"
+      ]
+    },
+    "DurationFractionalUnit": {
+      "type": "string",
+      "enum": [
+        "hour",
+        "minute",
+        "second",
+        "millisecond",
+        "microsecond"
+      ]
+    },
+    "DurationUnit": {
+      "type": "string",
+      "enum": [
+        "millisecond",
+        "second",
+        "minute",
+        "hour",
+        "day",
+        "week"
+      ]
+    },
+    "DurationRoundMode": {
+      "type": "string",
+      "enum": [
+        "ceil",
+        "floor",
+        "expand",
+        "trunc",
+        "half_ceil",
+        "half_floor",
+        "half_trunc",
+        "half_expand",
+        "half_even"
+      ]
     },
     "CobolConfig": {
       "type": "object",
@@ -3226,7 +3436,7 @@
       "properties": {
         "format": {
           "type": "string",
-          "default": "via [$symbol($version \\(OTP $otp_version\\) )]($style)"
+          "default": "via [$symbol($version )]($style)"
         },
         "version_format": {
           "type": "string",
@@ -3359,6 +3569,10 @@
         "description": {
           "type": "string",
           "default": "<env_var module>"
+        },
+        "unsafe_no_escape": {
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false
@@ -3796,9 +4010,20 @@
         "ignore_submodules": {
           "type": "boolean",
           "default": false
+        },
+        "mode": {
+          "$ref": "#/$defs/GitMetricsMode",
+          "default": "all"
         }
       },
       "additionalProperties": false
+    },
+    "GitMetricsMode": {
+      "type": "string",
+      "enum": [
+        "unstaged",
+        "all"
+      ]
     },
     "GitStateConfig": {
       "type": "object",
@@ -4630,7 +4855,78 @@
           "default": "([+$added]($added_style) )([-$deleted]($deleted_style) )"
         },
         "disabled": {
-          "description": "Disable the `jj_metrics`",
+          "description": "Disable the module",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "JJStatusConfig": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "The default format for `jj_status`.",
+          "type": "string",
+          "default": "([\\[$all\\]]($style) )"
+        },
+        "style": {
+          "description": "The style for the module.",
+          "type": "string",
+          "default": "bold red"
+        },
+        "conflicted": {
+          "description": "The format shown when the current change or a parent has merge conflicts.",
+          "type": "string",
+          "default": "!"
+        },
+        "description_empty": {
+          "description": "The format shown when the current change has no description.",
+          "type": "string",
+          "default": "◌"
+        },
+        "description_present": {
+          "description": "The format shown when the current change has a description.",
+          "type": "string",
+          "default": ""
+        },
+        "hidden": {
+          "description": "The format shown when the current change is hidden.",
+          "type": "string",
+          "default": ""
+        },
+        "immutable": {
+          "description": "The format shown when the current change is immutable.",
+          "type": "string",
+          "default": "◆"
+        },
+        "added": {
+          "description": "The format shown when a new file has been added in the working directory.",
+          "type": "string",
+          "default": "+"
+        },
+        "copied": {
+          "description": "The format shown when a new file has been copied in the working directory.",
+          "type": "string",
+          "default": "="
+        },
+        "deleted": {
+          "description": "The format shown when a file has been deleted in the working directory.",
+          "type": "string",
+          "default": "✘"
+        },
+        "modified": {
+          "description": "The format shown when a file has been modified in the working directory.",
+          "type": "string",
+          "default": "~"
+        },
+        "renamed": {
+          "description": "The format shown when a file has been renamed in the working directory.",
+          "type": "string",
+          "default": "»"
+        },
+        "disabled": {
+          "description": "Disables the `jj_status` module.",
           "type": "boolean",
           "default": false
         }
@@ -5033,7 +5329,9 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "default": [
+            ".mvn"
+          ]
         }
       },
       "additionalProperties": false
@@ -6502,6 +6800,78 @@
       },
       "additionalProperties": false
     },
+    "ScalewayConfig": {
+      "description": "The `scaleway` module shows the current Scaleway configuration: active\nprofile, organization, project, region, zone and API URL.\n\nThe module will display when a Scaleway configuration is set (any of\n`SCW_DEFAULT_ORGANIZATION_ID`, `SCW_DEFAULT_PROJECT_ID`, `SCW_DEFAULT_REGION`,\n`SCW_DEFAULT_ZONE`, `SCW_PROFILE`, `SCW_API_URL`, or the equivalent keys in\na Scaleway config file) and credentials are available (`SCW_ACCESS_KEY` and\n`SCW_SECRET_KEY`, or `access_key`/`secret_key` in the config file), unless\n`force_display` is enabled. The config file is resolved following the\nscaleway SDK precedence: `$SCW_CONFIG_PATH`, `$XDG_CONFIG_HOME`, then\n`$HOME/.config`.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "The format for the module.",
+          "type": "string",
+          "default": "on [$symbol($profile )(\\($zone\\) )]($style)"
+        },
+        "symbol": {
+          "description": "The symbol used before displaying the Scaleway information.",
+          "type": "string",
+          "default": "☁️  "
+        },
+        "style": {
+          "description": "The style for the module.",
+          "type": "string",
+          "default": "purple"
+        },
+        "organization_aliases": {
+          "description": "Table of aliases for organization IDs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "project_aliases": {
+          "description": "Table of aliases for project IDs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "region_aliases": {
+          "description": "Table of aliases for regions.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "zone_aliases": {
+          "description": "Table of aliases for zones.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "api_url_aliases": {
+          "description": "Table of aliases for API URLs.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "force_display": {
+          "description": "If true, displays info even if no credentials are detected.",
+          "type": "boolean",
+          "default": false
+        },
+        "disabled": {
+          "description": "Disables the `scaleway` module.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
     "ShellConfig": {
       "type": "object",
       "properties": {
@@ -6903,6 +7273,7 @@
           },
           "default": [
             "tf",
+            "tofu",
             "tfplan",
             "tfstate"
           ]
@@ -7132,6 +7503,7 @@
           },
           "default": [
             "git",
+            "jj",
             "hg",
             "pijul",
             "fossil"
@@ -7156,6 +7528,11 @@
           "description": "Modules to use when Mercurial is matched.\n\nThey are configured separately at the top level.",
           "type": "string",
           "default": "$hg_branch$hg_state"
+        },
+        "jj_modules": {
+          "description": "Modules to use when Jujutsu is matched.\n\nThey are configured separately at the top level.",
+          "type": "string",
+          "default": "$jj_bookmark$jj_change$jj_metrics$jj_status"
         },
         "pijul_modules": {
           "description": "Modules to use when Pijul is matched.\n\nThey are configured separately at the top level.",

@@ -42,7 +42,7 @@ pub fn module<'a>(name: Option<&str>, context: &'a Context) -> Option<Module<'a>
     let env_value = context.get_env(variable_name);
     let env_value = env_value.as_deref().or(config.default)?;
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
-        formatter
+        let formatter = formatter
             .map_meta(|var, _| match var {
                 "symbol" => Some(config.symbol),
                 _ => None,
@@ -50,12 +50,19 @@ pub fn module<'a>(name: Option<&str>, context: &'a Context) -> Option<Module<'a>
             .map_style(|variable| match variable {
                 "style" => Some(Ok(config.style)),
                 _ => None,
-            })
-            .map(|variable| match variable {
-                "env_value" => Some(Ok(env_value)),
-                _ => None,
-            })
-            .parse(None, Some(context))
+            });
+        let variables = |variable: &str| match variable {
+            "env_value" => Some(Ok(env_value)),
+            _ => None,
+        };
+        // The value of a variable is outside starship's control, so escape it
+        // for the shell unless the user asks for it as it is.
+        let formatter = if config.unsafe_no_escape {
+            formatter.map_no_escaping(variables)
+        } else {
+            formatter.map(variables)
+        };
+        formatter.parse(None, Some(context))
     });
 
     module.set_segments(match parsed {
@@ -89,6 +96,7 @@ fn filter_config(config: &toml::Value) -> Option<toml::Value> {
 
 #[cfg(test)]
 mod test {
+    use crate::context::Shell;
     use crate::test::ModuleRenderer;
     use nu_ansi_term::{Color, Style};
 
@@ -328,6 +336,26 @@ mod test {
         let expected = Some(format!("with {} ", style().paint("explicit name")));
 
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn unsafe_no_escape_leaves_the_value_as_it_is() {
+        let render = |unsafe_no_escape: bool| {
+            ModuleRenderer::new("env_var.TEST_VAR")
+                .config(toml::toml! {
+                    [env_var.TEST_VAR]
+                    format = "$env_value"
+                    unsafe_no_escape = unsafe_no_escape
+                })
+                .env("TEST_VAR", "%h")
+                .shell(Shell::Tcsh)
+                .collect()
+        };
+
+        // Escaped by default, so tcsh shows the percent sign as it is.
+        assert_eq!(Some("%%h".to_string()), render(false));
+        // Handed over as it is, so tcsh expands `%h` to the history number.
+        assert_eq!(Some("%h".to_string()), render(true));
     }
 
     #[test]

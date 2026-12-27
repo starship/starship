@@ -18,6 +18,7 @@ pub mod init;
 pub mod logger;
 pub mod module;
 mod modules;
+mod painted;
 pub mod print;
 mod segment;
 mod utils;
@@ -38,4 +39,9 @@ pub fn num_rayon_threads() -> usize {
         // Default to the number of logical cores,
         // but restrict the number of threads to 8
         .unwrap_or_else(|| available_parallelism().map_or(1, usize::from).min(8))
+}
+
+/// Prevent child processes on Windows from inheriting Starship's standard handles.
+pub fn disable_stdio_handle_inheritance() {
+    utils::process::disable_stdio_handle_inheritance();
 }

@@ -6,6 +6,6 @@ pub mod directory_win;
 #[cfg(not(target_os = "windows"))]
 pub mod directory_nix;
 
-pub mod path;
+pub mod format;
 
 pub mod truncate;

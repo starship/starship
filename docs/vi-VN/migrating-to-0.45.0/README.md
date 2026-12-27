@@ -56,16 +56,16 @@ format = """\
 
 Từ trước tới v0.45.0, một vài mô đun sẽ chấp nhận `prefix` và/hoặc `suffix` theo thứ tự để stylize các mà các mô đun được render.
 
-Starship v0.45.0 instead accepts a `format` value, allowing for further customization of how modules are rendered. Thay vì định nghĩa một tiền tố và hậu tố cho các giá trị context-based, các giá trị bây giờ có thể được thay thế với một format string, cái đại diện cho đầu ra của module.
+Thay vào đó, Starship v0.45.0 chấp nhận giá trị `format`, cho phép tùy biến sâu hơn cách hiển thị các mô đun. Thay vì định nghĩa một tiền tố và hậu tố cho các giá trị context-based, các giá trị bây giờ có thể được thay thế với một format string, cái đại diện cho đầu ra của module.
 
-**Ví dụcủa cấu hình pre-v0.45.0**
+**Ví dụ của cấu hình pre-v0.45.0**
 
 ```toml
 [cmd_duration]
 prefix = "took "
 ```
 
-**Ví dụcủa cấu hình v0.45.0**
+**Ví dụ của cấu hình v0.45.0**
 
 ```toml
 [cmd_duration]
@@ -78,12 +78,12 @@ format = "took [$duration]($style) "
 
 #### Character
 
-| Thuộc tính bị gỡ bỏ     | Thay thế bằng    |
-| ----------------------- | ---------------- |
-| `symbol`                | `success_symbol` |
-| `use_symbol_for_status` | `error_symbol`   |
-| `style_success`         | `success_symbol` |
-| `style_failure`         | `error_symbol`   |
+| Thuộc tính bị gỡ bỏ     | Thay thế bằng                       |
+| ----------------------- | ----------------------------------- |
+| `symbol`                | `success_symbol`                    |
+| `use_symbol_for_status` | `error_symbol`                      |
+| `style_success`         | success_symbol |
+| `style_failure`         | `error_symbol`                      |
 
 **Các thay đổi về cấu hình mặc định**
 
@@ -100,9 +100,9 @@ format = "took [$duration]($style) "
 
 Trước đây, thuộc tính `use_symbol_for_status` được sử dụng để cấu hình dấu nhắc lệnh hiển thị `error_symbol` khi câu lệnh cuối cùng trả về kết quả có status code khác 0.
 
-Với bản hát hành v0.45.0, chúng ta bây giờ luôn sử dụng `error_symbol` sau các status khác 0, thống nhất các thuộc tính `use_symbol_for_status` và `error_symbol`.
+Với bản phát hành v0.45.0, chúng ta bây giờ luôn sử dụng `error_symbol` sau các status khác 0, thống nhất các thuộc tính `use_symbol_for_status` và `error_symbol`.
 
-Cấu hình dâu nhắc lệnh để sử dụng cấu hình `use_symbol_for_status = true`, thêm đoạn dưới vào tệp cấu hình của bạn:
+Cấu hình dấu nhắc lệnh để sử dụng cấu hình `use_symbol_for_status = true`, thêm đoạn dưới vào tệp cấu hình của bạn:
 
 ```toml
 [character]
@@ -222,7 +222,7 @@ behind = "⇣${count}"
 
 | Thuộc tính bị gỡ bỏ | Thay thế bằng |
 | ------------------- | ------------- |
-| `nhãn`              | `format`      |
+| `label`             | `format`      |
 | `prefix`            | `format`      |
 | `suffix`            | `format`      |
 

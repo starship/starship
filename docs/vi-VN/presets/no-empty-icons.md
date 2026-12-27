@@ -1,8 +1,8 @@
-[Return to Presets](./#no-empty-icons)
+[Trở lại Mẫu thiết lập](./#no-empty-icons)
 
-# No Empty Icons Preset
+# Preset Không hiển thị biểu tượng trống
 
-If toolset files are identified the toolset icon is displayed. If the toolset is not found to determine its version number, it is not displayed. This preset changes the behavior to display the icon only if the toolset information can be determined.
+Biểu tượng bộ công cụ sẽ hiển thị nếu các tệp của bộ công cụ được nhận diện. Nếu không tìm thấy bộ công cụ để xác định số phiên bản, biểu tượng sẽ không hiển thị. Thiết lập sẵn này thay đổi cơ chế hoạt động để chỉ hiển thị biểu tượng khi có thể xác định được thông tin về bộ công cụ.
 
 ![Screenshot of No Empty Icons preset](/presets/img/no-empty-icons.png)
 

@@ -1,8 +1,8 @@
-[Return to Presets](./#no-runtime-versions)
+[Trở lại Mẫu thiết lập](./#no-runtime-versions)
 
-# No Runtime Versions Preset
+# Preset Không hiển thị phiên bản runtime
 
-This preset hides the version of language runtimes. If you work in containers or virtualized environments, this one is for you!
+Preset này ẩn đi phiên bản của các runtime ngôn ngữ. Nếu bạn làm việc với container hoặc môi trường ảo hóa, thì đây chính là lựa chọn dành cho bạn!
 
 ![Screenshot of Hide Runtime Versions preset](/presets/img/no-runtime-versions.png)
 

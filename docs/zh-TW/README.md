@@ -10,7 +10,7 @@ hero:
       link: ./guide/
 features:
   - title: 相容性優先
-    details: 能夠在最常見的作業系統之中最常見的 shell 上運作。 在各處使用它吧！ 在各處使用它吧！
+    details: 能夠在最常見的作業系統之中最常見的 shell 上運作。 在各處使用它吧！在各處使用它吧！
   - title: 以 Rust 開發
     details: 帶來同類中最快的速度以及 Rust 的安全性，讓你的提示字元盡可能快速與可靠。
   - title: 可客製化
@@ -19,7 +19,7 @@ footer: ISC Licensed | Copyright © 2019-present Starship Contributors
 
 # Used for the description meta tag, for SEO
 metaTitle: "Starship：跨 Shell 提示字元"
-description: Starship 是適合任何 shell 的最小、極速、高度客製化的提示字元！ 顯示你需要的訊息，同時保持順暢與最小化。 有針對 Bash、Fish、ZSH、Ion 、Tcsh、Elvish、Nu、Xonsh、Cmd 與 Powershell 的快速安裝指南。 顯示你需要的訊息，同時保持順暢與最小化。 有針對 Bash、Fish、ZSH、Ion 、Tcsh、Elvish、Nu、Xonsh、Cmd 與 Powershell 的快速安裝指南。
+description: Starship 是適合任何 shell 的最小、極速、高度客製化的提示字元！ 顯示你需要的訊息，同時保持順暢與最小化。 有針對 Bash、Fish、ZSH、Ion 、Tcsh、Elvish、Nu、Xonsh、Cmd 與 Powershell 的快速安裝指南。顯示你需要的訊息，同時保持順暢與最小化。有針對 Bash、Fish、ZSH、Ion 、Tcsh、Elvish、Nu、Xonsh、Cmd 與 Powershell 的快速安裝指南。
 ---
 
 <script setup>
@@ -57,7 +57,7 @@ onMounted(() => {
    curl -sS https://starship.rs/install.sh | sh
    ```
 
-   如果想更新已安裝的 Starship，請重新執行上述指令。 指令只會更新 Starship 執行檔本身，不會影響到任何已撰寫的設定檔。
+   如果想更新已安裝的 Starship，請重新執行上述指令。指令只會更新 Starship 執行檔本身，不會影響到任何已撰寫的設定檔。
 
    #### 使用套件管理器安裝：
 
