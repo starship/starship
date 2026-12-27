@@ -2,7 +2,7 @@ use super::{Context, Module, ModuleConfig};
 
 use crate::configs::mise::MiseConfig;
 use crate::formatter::StringFormatter;
-use crate::utils::CommandResult;
+use crate::utils::CommandError;
 
 /// Creates a module with the current mise config
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
@@ -29,12 +29,16 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             })
             .map(|variable| match variable {
                 "symbol" => Some(Ok(config.symbol)),
-                "health" => match context.exec_cmd_result("mise", &["doctor"]) {
-                    CommandResult::Success(_) => Some(Ok(config.healthy_symbol)),
-                    CommandResult::Failed => Some(Ok(config.unhealthy_symbol)),
+                "health" => match context
+                    .command("mise")
+                    .args(["install", "--dry-run-code"])
+                    .run()
+                {
+                    Ok(_) => Some(Ok(config.healthy_symbol)),
                     // A timeout says nothing about mise's health, so don't
                     // report it as unhealthy.
-                    CommandResult::TimedOut => Some(Ok("")),
+                    Err(CommandError::TimedOut) => Some(Ok("")),
+                    Err(_) => Some(Ok(config.unhealthy_symbol)),
                 },
                 _ => None,
             })
@@ -85,7 +89,7 @@ mod tests {
                 disabled = false
             })
             .cmd(
-                "mise doctor",
+                "mise install --dry-run-code",
                 Some(CommandOutput {
                     stdout: String::default(),
                     stderr: String::default(),
@@ -115,7 +119,7 @@ mod tests {
                 disabled = false
             })
             .cmd(
-                "mise doctor",
+                "mise install --dry-run-code",
                 Some(CommandOutput {
                     stdout: String::default(),
                     stderr: String::default(),
@@ -144,7 +148,7 @@ mod tests {
                 [mise]
                 disabled = false
             })
-            .cmd("mise doctor", None);
+            .cmd("mise install --dry-run-code", None);
 
         let expected = Some(format!(
             "on {} ",
@@ -156,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn folder_with_mise_config_file_doctor_timeout() -> io::Result<()> {
+    fn folder_with_mise_config_file_check_timeout() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         let config_path = dir.path().join(".mise.toml");
 
@@ -168,10 +172,10 @@ mod tests {
                 [mise]
                 disabled = false
             })
-            .cmd_timeout("mise doctor");
+            .cmd_timeout("mise install --dry-run-code");
 
-        // Health is unknown after a timeout, so it renders empty rather
-        // than claiming mise is unhealthy.
+        // Health is unknown after a timeout, so it renders empty rather than
+        // claiming mise is unhealthy.
         let expected = Some(format!("on {} ", Color::Purple.bold().paint("mise ")));
         assert_eq!(expected, renderer.collect());
 
