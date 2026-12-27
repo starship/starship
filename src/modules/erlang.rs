@@ -57,17 +57,21 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 }
 
 fn get_erlang_version(context: &Context) -> Option<String> {
-    Some(context.exec_cmd_in_empty_dir(
-        "erl",
-        &[
+    let output = context
+        .command("erl")
+        .args([
             "-noshell",
             "-eval",
             "Fn=filename:join([code:root_dir(),\"releases\",erlang:system_info(otp_release),\"OTP_VERSION\"]),\
              {ok,Content}=file:read_file(Fn),\
              io:format(\"~s\",[Content]),\
-             halt(0)."
-        ]
-    )?.stdout.trim().to_string())
+             halt(0).",
+        ])
+        .in_empty_dir()
+        .run()
+        .ok()?;
+
+    Some(output.stdout.trim().to_string())
 }
 
 #[cfg(test)]

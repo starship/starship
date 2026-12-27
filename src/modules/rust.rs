@@ -1,17 +1,14 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Output;
 use std::sync::OnceLock;
-use std::time::Duration;
 
 use guess_host_triple::guess_host_triple;
-use process_control::{ChildExt, Control};
 use serde::Deserialize;
 
 use super::{Context, Module, ModuleConfig};
 use crate::configs::rust::RustConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
-use crate::utils::{create_command, read_file};
+use crate::utils::{CommandError, CommandOutput, read_file};
 
 /// Lazily shares toolchain selection and version detection within one module render.
 struct RustToolchainInfo {
@@ -323,21 +320,20 @@ fn find_rust_toolchain_file(context: &Context) -> Option<String> {
         .or_else(|| read_channel(&directory.join("rust-toolchain.toml"), true))
 }
 
-fn parse_toolchain_version_output(output: Output) -> VersionDetection {
-    if output.status.success() {
-        if let Ok(output) = String::from_utf8(output.stdout) {
-            return VersionDetection::StandardVersion(output);
+fn parse_toolchain_version_output(output: Result<CommandOutput, CommandError>) -> VersionDetection {
+    match output {
+        Ok(output) => VersionDetection::StandardVersion(output.stdout),
+        Err(CommandError::Failed { stderr, .. }) => stderr
+            .strip_prefix("error: toolchain '")
+            .and_then(|stderr| stderr.strip_suffix("' is not installed\n"))
+            .map_or(VersionDetection::Unavailable, |toolchain| {
+                VersionDetection::ToolchainNotInstalled(toolchain.to_owned())
+            }),
+        Err(error) => {
+            log::debug!("Failed to execute rustc/rustup: {error}");
+            VersionDetection::Unavailable
         }
-    } else if let Ok(stderr) = String::from_utf8(output.stderr)
-        && stderr.starts_with("error: toolchain '")
-        && stderr.ends_with("' is not installed\n")
-    {
-        let stderr = stderr
-            ["error: toolchain '".len()..stderr.len() - "' is not installed\n".len()]
-            .to_owned();
-        return VersionDetection::ToolchainNotInstalled(stderr);
     }
-    VersionDetection::Unavailable
 }
 
 enum RustcQuery {
@@ -363,17 +359,13 @@ fn query_rustc(context: &Context, program: &Path) -> RustcQuery {
     // cannot download custom toolchains, and the environment takes precedence
     // over project override files. Real compilers ignore these rustup variables.
     let probe = format!("starship-probe-{:032x}", rand::random::<u128>());
-    let output = rust_command(context, program, &["-Vv"], &probe);
-    match output {
-        Ok(output) if output.status.success() => {
-            let version = String::from_utf8(output.stdout)
-                .ok()
-                .and_then(|stdout| parse_rustc_verbose_version(&stdout))
+    match rust_command(context, program, &["-Vv"], &probe) {
+        Ok(output) => {
+            let version = parse_rustc_verbose_version(&output.stdout)
                 .unwrap_or(VersionDetection::Unavailable);
             RustcQuery::Version(version)
         }
-        Ok(output) => {
-            let stderr = String::from_utf8_lossy(&output.stderr);
+        Err(CommandError::Failed { stderr, .. }) => {
             if stderr.contains(&probe)
                 && stderr.contains("toolchain")
                 && (stderr.contains("not installed") || stderr.contains("invalid"))
@@ -396,27 +388,13 @@ fn rust_command(
     program: &Path,
     args: &[&str],
     toolchain: &str,
-) -> std::io::Result<Output> {
-    let mut command = create_command(program)?;
-    #[cfg(test)]
-    command.envs(&context.env.env);
-    command
+) -> Result<CommandOutput, CommandError> {
+    context
+        .command(program)
         .args(args)
-        .current_dir(&context.current_dir)
         .env("RUSTUP_TOOLCHAIN", toolchain)
         .env("RUSTUP_AUTO_INSTALL", "0")
-        .spawn()?
-        .controlled_with_output()
-        .time_limit(Duration::from_millis(context.root_config.command_timeout))
-        .terminate_for_timeout()
-        .wait()?
-        .map(process_control::Output::into_std_lossy)
-        .ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                "Rust version command timed out",
-            )
-        })
+        .run()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -542,7 +520,7 @@ fn run_rustc_from_toolchain(
     toolchain: &str,
     directory: Option<&Path>,
     rustup: Option<&Path>,
-    run: impl FnOnce(&Path, &[&str]) -> std::io::Result<Output>,
+    run: impl FnOnce(&Path, &[&str]) -> Result<CommandOutput, CommandError>,
 ) -> VersionDetection {
     let output = if let Some(directory) = directory {
         let rustc = directory
@@ -556,13 +534,7 @@ fn run_rustc_from_toolchain(
         log::debug!("No rustup manager found for toolchain {toolchain:?}");
         return VersionDetection::Unavailable;
     };
-    match output {
-        Ok(output) => parse_toolchain_version_output(output),
-        Err(err) => {
-            log::debug!("Failed to execute rustc/rustup for toolchain {toolchain:?}: {err}");
-            VersionDetection::Unavailable
-        }
-    }
+    parse_toolchain_version_output(output)
 }
 
 fn is_valid_toolchain_name(name: &str) -> bool {
@@ -793,8 +765,8 @@ mod tests {
     use crate::context::{Env, Properties, Shell, Target};
     use std::fs;
     use std::io::{self, Write};
-    use std::process::{ExitStatus, Output};
-    use std::sync::LazyLock;
+    #[cfg(unix)]
+    use std::time::Duration;
 
     use super::*;
 
@@ -1198,18 +1170,15 @@ mod tests {
                     .join(format!("rustc{}", std::env::consts::EXE_SUFFIX))
             );
             assert_eq!(args, ["--version"]);
-            Err(io::Error::from(io::ErrorKind::InvalidData))
+            Err(CommandError::Io(io::Error::from(
+                io::ErrorKind::InvalidData,
+            )))
         });
         assert_eq!(outcome, VersionDetection::Unavailable);
     }
 
-    #[cfg(any(unix, windows))]
     #[test]
     fn test_missing_toolchain_uses_rustup_run_without_installing() {
-        #[cfg(unix)]
-        use std::os::unix::process::ExitStatusExt as _;
-        #[cfg(windows)]
-        use std::os::windows::process::ExitStatusExt as _;
         let outcome = run_rustc_from_toolchain(
             "nightly",
             None,
@@ -1217,17 +1186,21 @@ mod tests {
             |program, args| {
                 assert_eq!(program, Path::new("rustup"));
                 assert_eq!(args, ["run", "--", "nightly", "rustc", "--version"]);
-                Ok(Output {
-                    status: ExitStatus::from_raw(1),
-                    stdout: vec![],
-                    stderr: b"error: toolchain 'nightly' is not installed\n".to_vec(),
-                })
+                Err(failed("error: toolchain 'nightly' is not installed\n"))
             },
         );
         assert_eq!(
             outcome,
             VersionDetection::ToolchainNotInstalled("nightly".into())
         );
+    }
+
+    fn failed(stderr: &str) -> CommandError {
+        CommandError::Failed {
+            code: Some(1),
+            stdout: String::new(),
+            stderr: stderr.to_owned(),
+        }
     }
 
     #[test]
@@ -1736,61 +1709,27 @@ version = "12"
         );
     }
 
-    #[cfg(any(unix, windows))]
     #[test]
     fn test_parse_toolchain_version_output() {
-        #[cfg(unix)]
-        use std::os::unix::process::ExitStatusExt as _;
-        #[cfg(windows)]
-        use std::os::windows::process::ExitStatusExt as _;
-
-        static RUSTC_VERSION: LazyLock<Output> = LazyLock::new(|| Output {
-            status: ExitStatus::from_raw(0),
-            stdout: b"rustc 1.34.0\n"[..].to_owned(),
-            stderr: vec![],
-        });
         assert_eq!(
-            parse_toolchain_version_output(RUSTC_VERSION.clone()),
+            parse_toolchain_version_output(Ok(CommandOutput {
+                stdout: "rustc 1.34.0\n".to_owned(),
+                stderr: String::new(),
+            })),
             VersionDetection::StandardVersion("rustc 1.34.0\n".to_owned()),
         );
-
-        static TOOLCHAIN_NAME: LazyLock<Output> = LazyLock::new(|| Output {
-            status: ExitStatus::from_raw(1),
-            stdout: vec![],
-            stderr: b"error: toolchain 'channel-triple' is not installed\n"[..].to_owned(),
-        });
         assert_eq!(
-            parse_toolchain_version_output(TOOLCHAIN_NAME.clone()),
+            parse_toolchain_version_output(Err(failed(
+                "error: toolchain 'channel-triple' is not installed\n"
+            ))),
             VersionDetection::ToolchainNotInstalled("channel-triple".to_owned()),
         );
-
-        static INVALID_STDOUT: LazyLock<Output> = LazyLock::new(|| Output {
-            status: ExitStatus::from_raw(0),
-            stdout: b"\xc3\x28"[..].to_owned(),
-            stderr: vec![],
-        });
         assert_eq!(
-            parse_toolchain_version_output(INVALID_STDOUT.clone()),
+            parse_toolchain_version_output(Err(failed("error:"))),
             VersionDetection::Unavailable,
         );
-
-        static INVALID_STDERR: LazyLock<Output> = LazyLock::new(|| Output {
-            status: ExitStatus::from_raw(1),
-            stdout: vec![],
-            stderr: b"\xc3\x28"[..].to_owned(),
-        });
         assert_eq!(
-            parse_toolchain_version_output(INVALID_STDERR.clone()),
-            VersionDetection::Unavailable,
-        );
-
-        static UNEXPECTED_FORMAT_OF_ERROR: LazyLock<Output> = LazyLock::new(|| Output {
-            status: ExitStatus::from_raw(1),
-            stdout: vec![],
-            stderr: b"error:"[..].to_owned(),
-        });
-        assert_eq!(
-            parse_toolchain_version_output(UNEXPECTED_FORMAT_OF_ERROR.clone()),
+            parse_toolchain_version_output(Err(CommandError::Decode)),
             VersionDetection::Unavailable,
         );
     }
