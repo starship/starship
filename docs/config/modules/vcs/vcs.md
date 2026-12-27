@@ -8,15 +8,15 @@ The module will be shown only if a configured VCS is currently in use.
 
 ### Options
 
-| Option           | Default                                                     | Description                                           |
-| ---------------- | ----------------------------------------------------------- | ----------------------------------------------------- |
-| `order`          | `["git", "jj", "hg", "pijul", "fossil"]`                    | The order in which to search VCSes.                   |
-| `fossil_modules` | `"$fossil_branch$fossil_metrics"`                           | Modules to show when a Fossil repository is found.    |
-| `git_modules`    | `"$git_branch$git_commit$git_state$git_metrics$git_status"` | Modules to show when a Git repository is found.       |
-| `hg_modules`     | `"$hg_branch$hg_state"`                                     | Modules to show when a Mercurial repository is found. |
-| `jj_modules`     | `"$jj_bookmark$jj_change$jj_metrics$jj_status"`             | Modules to show when a Jujutsu repository is found.   |
-| `pijul_modules`  | `"$pijul_channel"`                                          | Modules to show when a Pijul repository is found.     |
-| `disabled`       | `false`                                                     | Disables the `vcs` module.                            |
+| Option           | Default                                                             | Description                                           |
+| ---------------- | ------------------------------------------------------------------- | ----------------------------------------------------- |
+| `order`          | `["git", "jj", "hg", "pijul", "fossil"]`                            | The order in which to search VCSes.                   |
+| `fossil_modules` | `"$fossil_branch$fossil_metrics"`                                   | Modules to show when a Fossil repository is found.    |
+| `git_modules`    | `"$git_branch$git_commit$git_tag$git_state$git_metrics$git_status"` | Modules to show when a Git repository is found.       |
+| `hg_modules`     | `"$hg_branch$hg_state"`                                             | Modules to show when a Mercurial repository is found. |
+| `jj_modules`     | `"$jj_bookmark$jj_change$jj_metrics$jj_status"`                     | Modules to show when a Jujutsu repository is found.   |
+| `pijul_modules`  | `"$pijul_channel"`                                                  | Modules to show when a Pijul repository is found.     |
+| `disabled`       | `false`                                                             | Disables the `vcs` module.                            |
 
 ### Example
 

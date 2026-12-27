@@ -1,35 +1,31 @@
-use serde::{Deserialize, Serialize};
+use crate::config::StarshipConfig;
+use serde::Serialize;
+use std::borrow::Cow;
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, StarshipConfig)]
 #[cfg_attr(
     feature = "config-schema",
     derive(schemars::JsonSchema),
     schemars(deny_unknown_fields)
 )]
 #[serde(default)]
-pub struct GitCommitConfig<'a> {
+pub struct GitCommitConfig {
     pub commit_hash_length: usize,
-    pub format: &'a str,
-    pub style: &'a str,
+    pub format: Cow<'static, str>,
+    pub style: Cow<'static, str>,
     pub only_detached: bool,
     pub disabled: bool,
-    pub tag_symbol: &'a str,
-    pub tag_disabled: bool,
-    pub tag_max_candidates: usize,
 }
 
-impl Default for GitCommitConfig<'_> {
+impl Default for GitCommitConfig {
     fn default() -> Self {
         Self {
             // be consistent with git by default, which has DEFAULT_ABBREV set to 7
             commit_hash_length: 7,
-            format: "[\\($hash$tag\\)]($style) ",
-            style: "green bold",
+            format: Cow::Borrowed("[\\($hash\\)]($style) "),
+            style: Cow::Borrowed("green bold"),
             only_detached: true,
             disabled: false,
-            tag_symbol: " 🏷  ",
-            tag_disabled: true,
-            tag_max_candidates: 0,
         }
     }
 }
