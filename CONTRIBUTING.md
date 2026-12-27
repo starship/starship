@@ -318,10 +318,16 @@ everyone remember what they are. Don't worry: most of them are quite simple!
       Format" section of `docs/config/modules/prompt.md`
 - [ ] Add an appropriate choice of options to each preset in `docs/public/presets/toml`
 - [ ] Update the config file schema by running `cargo run --features config-schema -- config-schema > .github/config-schema.json`
-- [ ] Create configs structs/traits in `src/configs/<module>.rs` and add the
-      following:
+- [ ] Create config structs in `src/configs/<module>.rs` (prefer deriving
+      `StarshipConfig` and reusing shared config structs such as
+      `VersionDisplayConfig`, `CommonConfig`, and `DetectConfig` where
+      applicable) and add the following:
   - [ ] An entry in `PROMPT_ORDER` (`src/configs/starship_root.rs`)
-  - [ ] An entry in `FullConfig` and the `Default` impl (`src/configs/mod.rs`)
+  - [ ] A `pub mod <module>;` declaration in `src/configs/mod.rs`
+  - [ ] An entry in `FullConfig` using `LazyConfig<...>` (`src/configs/mod.rs`)
+  - [ ] An entry in `define_typed_modules!` (`src/config.rs`) so the module
+        deserializes directly from TOML without building `toml::Value`, and read
+        it via `&*context.config.typed.<module>` in `src/modules/<module>.rs`
   - [ ] A `mod` declaration at the top of `src/modules/mod.rs`
   - [ ] An entry, with its description, in the alphabetical `builtin_modules!`
         table (`src/modules/mod.rs`)

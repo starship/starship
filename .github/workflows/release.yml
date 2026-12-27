@@ -56,8 +56,9 @@ jobs:
       contents: write
       pull-requests: read
     outputs:
-      releases_created: ${{ steps.release.outputs.releases_created }}
-      tag_name: ${{ fromJSON(steps.release.outputs.releases)[0].tag }}
+      releases_created: ${{ steps.starship_release.outputs.releases_created }}
+      tag_name: ${{ steps.starship_release.outputs.tag_name }}
+      is_prerelease: ${{ steps.starship_release.outputs.is_prerelease }}
     steps:
       - name: Setup | Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,6 +77,26 @@ jobs:
           command: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Release | Extract Starship release metadata
+        id: starship_release
+        env:
+          RELEASES: ${{ steps.release.outputs.releases }}
+        run: |
+          tag="$(jq -r '(. // []) | map(select(.package_name == "starship")) | .[0].tag // ""' <<< "${RELEASES:-[]}")"
+          if [[ -n "$tag" ]]; then
+            echo "releases_created=true" >> "$GITHUB_OUTPUT"
+            echo "tag_name=$tag" >> "$GITHUB_OUTPUT"
+            if [[ "$tag" == *-* ]]; then
+              echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "releases_created=false" >> "$GITHUB_OUTPUT"
+            echo "tag_name=" >> "$GITHUB_OUTPUT"
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
   # Build sources for every OS
   github_build:
@@ -389,7 +410,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: crates-io
     needs: [release_plz_release, upload_artifacts]
-    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' && needs.release_plz_release.outputs.is_prerelease != 'true' }}
     permissions:
       contents: read
       id-token: write
@@ -408,7 +429,37 @@ jobs:
         id: auth
 
       - name: Build | Publish
-        run: cargo publish --locked
+        shell: bash
+        run: |
+          excludes=()
+          to_publish=0
+          metadata="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.publish == null or (.publish | length > 0)) | "\(.name)\t\(.version)"')"
+          if [[ -z "$metadata" ]]; then
+            echo "No publishable workspace packages found in cargo metadata" >&2
+            exit 1
+          fi
+          while IFS=$'\t' read -r name version; do
+            status="$(curl -sS --retry 5 -o /dev/null -w '%{http_code}' \
+              -H 'User-Agent: starship-release-ci (https://github.com/starship/starship)' \
+              "https://crates.io/api/v1/crates/${name}/${version}")"
+            if [[ "$status" == "200" ]]; then
+              echo "Skipping ${name}@${version} (already published on crates.io)"
+              excludes+=(--exclude "$name")
+            elif [[ "$status" == "404" ]]; then
+              echo "Will publish ${name}@${version}"
+              to_publish=$((to_publish + 1))
+            else
+              echo "Unexpected HTTP status ${status} checking ${name}@${version} on crates.io" >&2
+              exit 1
+            fi
+          done <<< "$metadata"
+
+          if (( to_publish == 0 )); then
+            echo "All workspace packages are already published on crates.io"
+            exit 0
+          fi
+
+          cargo publish --workspace --locked "${excludes[@]}"
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
@@ -416,7 +467,7 @@ jobs:
     name: Update Brew Formula
     runs-on: ubuntu-latest
     needs: [release_plz_release, upload_artifacts]
-    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' && needs.release_plz_release.outputs.is_prerelease != 'true' }}
     steps:
       - uses: mislav/bump-homebrew-formula-action@f865c8b0dbebd6e263cc06782a0e974c61cf12d2 # v4.2
         with:
@@ -432,7 +483,7 @@ jobs:
     name: Update Winget Manifest
     runs-on: windows-latest
     needs: [release_plz_release, github_build, upload_artifacts]
-    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' && needs.release_plz_release.outputs.is_prerelease != 'true' }}
     env:
       RELEASE_TAG: ${{ needs.release_plz_release.outputs.tag_name }}
       URL_64: https://github.com/starship/starship/releases/download/${{ needs.release_plz_release.outputs.tag_name }}/starship-x86_64-pc-windows-msvc
@@ -458,7 +509,7 @@ jobs:
     name: Update Chocolatey Package
     runs-on: windows-latest
     needs: [release_plz_release, github_build, upload_artifacts]
-    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
+    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' && needs.release_plz_release.outputs.is_prerelease != 'true' }}
     steps:
       - name: Setup | Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -476,7 +527,7 @@ jobs:
     name: Merge Crowdin PR
     runs-on: ubuntu-latest
     needs: release_plz_release
-    if: ${{ github.ref_name == 'main' && needs.release_plz_release.outputs.releases_created == 'true' }}
+    if: ${{ github.ref_name == 'main' && needs.release_plz_release.outputs.releases_created == 'true' && needs.release_plz_release.outputs.is_prerelease != 'true' }}
     continue-on-error: true
     steps:
       - name: Setup | Checkout
@@ -491,7 +542,7 @@ jobs:
   publish_docs:
     name: Publish docs
     needs: [release_plz_release, merge_crowdin_pr]
-    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && (needs.merge_crowdin_pr.result == 'success' || needs.merge_crowdin_pr.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && needs.release_plz_release.outputs.is_prerelease != 'true' && (needs.merge_crowdin_pr.result == 'success' || needs.merge_crowdin_pr.result == 'skipped') }}
     permissions:
       contents: read
     uses: $/.github/workflows/publish-docs.yml

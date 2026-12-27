@@ -223,9 +223,19 @@ fn handle_toggle_configuration(doc: &mut DocumentMut, name: &str, key: &str) -> 
 }
 
 pub fn get_configuration(context: &Context) -> toml::Table {
-    let (starship_config, _) = StarshipConfig::initialize_from_paths(&context.get_config_paths());
+    let Ok(Some((_, toml_content))) =
+        StarshipConfig::read_config_content_from_paths(&context.get_config_paths())
+    else {
+        return toml::Table::new();
+    };
 
-    starship_config.config.unwrap_or_default()
+    match toml::from_str(&toml_content) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            log::error!("Unable to parse the config file: {error}");
+            toml::Table::new()
+        }
+    }
 }
 
 fn get_configuration_edit_with_path(context: &Context) -> (Option<PathBuf>, DocumentMut) {

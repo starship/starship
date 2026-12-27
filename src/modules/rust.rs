@@ -5,7 +5,8 @@ use std::sync::OnceLock;
 use guess_host_triple::guess_host_triple;
 use serde::Deserialize;
 
-use super::{Context, Module, ModuleConfig};
+use super::{Context, Module};
+
 use crate::configs::rust::RustConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
 use crate::utils::{CommandError, CommandOutput, read_file};
@@ -155,33 +156,26 @@ impl RustToolchainInfo {
 /// Creates a module with the current Rust version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("rust");
-    let config = RustConfig::try_load(module.config);
+    let config = &*context.config.typed.rust;
 
-    let is_rs_project = context
-        .try_begin_scan()?
-        .set_files(&config.detect_files)
-        .set_extensions(&config.detect_extensions)
-        .set_folders(&config.detect_folders)
-        .is_match();
-
-    if !is_rs_project {
+    if !config.detect.is_match(context) {
         return None;
     }
 
     let toolchain_info = RustToolchainInfo::new();
 
-    let parsed = StringFormatter::new(config.format).and_then(|formatter| {
+    let parsed = StringFormatter::new(&config.format).and_then(|formatter| {
         formatter
             .map_meta(|var, _| match var {
-                "symbol" => Some(config.symbol),
+                "symbol" => Some(config.symbol.as_ref()),
                 _ => None,
             })
             .map_style(|variable| match variable {
-                "style" => Some(Ok(config.style)),
+                "style" => Some(Ok(config.style.as_ref())),
                 _ => None,
             })
             .map(|variable| match variable {
-                "version" => get_module_version(context, &config, &toolchain_info).map(Ok),
+                "version" => get_module_version(context, config, &toolchain_info).map(Ok),
                 "numver" => get_module_numeric_version(context, &toolchain_info).map(Ok),
                 "toolchain" => get_toolchain_name(context, &toolchain_info).map(Ok),
                 _ => None,
@@ -209,10 +203,10 @@ fn get_module_version(
 
     match toolchain_info.toolchain_version(context) {
         Outcome::StandardVersion(rustc_version) => {
-            format_rustc_version(rustc_version, config.version_format)
+            format_rustc_version(rustc_version, &config.version_format)
         }
         Outcome::VerboseVersion { release, .. } => {
-            Some(format_rust_release(release, config.version_format))
+            Some(format_rust_release(release, &config.version_format))
         }
         Outcome::ToolchainNotInstalled(name) => Some(name.clone()),
         Outcome::Unavailable => None,
@@ -1301,10 +1295,8 @@ mod tests {
                     ..Default::default()
                 })
                 .unwrap();
-            let config = RustConfig {
-                version_format: "${raw}",
-                ..Default::default()
-            };
+            let mut config = RustConfig::default();
+            config.display.version_format = "${raw}".into();
             assert_eq!(
                 get_module_numeric_version(&context, &info),
                 succeeds.then(|| "v1.42.0".into()),
@@ -1741,19 +1733,19 @@ version = "12"
         let rustc_beta = "rustc 1.34.0-beta.1 (2bc1d406d 2019-04-10)";
         let rustc_nightly = "rustc 1.34.0-nightly (b139669f3 2019-04-10)";
         assert_eq!(
-            format_rustc_version(rustc_nightly, config.version_format),
+            format_rustc_version(rustc_nightly, &config.version_format),
             Some("v1.34.0-nightly".to_string())
         );
         assert_eq!(
-            format_rustc_version(rustc_beta, config.version_format),
+            format_rustc_version(rustc_beta, &config.version_format),
             Some("v1.34.0-beta.1".to_string())
         );
         assert_eq!(
-            format_rustc_version(rustc_stable, config.version_format),
+            format_rustc_version(rustc_stable, &config.version_format),
             Some("v1.34.0".to_string())
         );
         assert_eq!(
-            format_rustc_version("rustc 1.34.0", config.version_format),
+            format_rustc_version("rustc 1.34.0", &config.version_format),
             Some("v1.34.0".to_string())
         );
     }
