@@ -1,7 +1,7 @@
 use crate::config::{ModuleConfig, StarshipConfig};
 use crate::configs::StarshipRootConfig;
 use crate::module::Module;
-use crate::utils::{CommandOutput, PathExt, create_command, exec_timeout, read_file};
+use crate::utils::{CommandOutput, PathExt, read_file};
 
 use crate::modules;
 use crate::utils;
@@ -29,9 +29,11 @@ pub use crate::utils::statusline::{
     ClaudeCodeData, ContextWindow, CostInfo, CurrentUsage, ModelInfo, Workspace,
 };
 
+mod command;
 mod git_repo;
 mod jj_repo;
 
+pub use command::ContextCommand;
 pub use git_repo::{GitRemote, GitRepo};
 pub use jj_repo::JJRepo;
 #[cfg(test)]
@@ -446,56 +448,15 @@ impl<'a> Context<'a> {
             .and_then(|cd| cd.parse::<u64>().ok())
     }
 
-    /// Execute a command and return the output on stdout and stderr if successful
+    /// Execute a command and return the output on stdout and stderr if successful.
+    /// Use [`Context::command`] for more options or to find out why it failed.
     #[inline]
     pub fn exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
         &self,
         cmd: T,
         args: &[U],
     ) -> Option<CommandOutput> {
-        self.exec_cmd_in_dir(cmd, args, &self.current_dir)
-    }
-
-    /// Execute a command in a specific working directory and return the output on stdout and stderr if successful
-    #[inline]
-    pub fn exec_cmd_in_dir<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug, P: AsRef<Path>>(
-        &self,
-        cmd: T,
-        args: &[U],
-        dir: P,
-    ) -> Option<CommandOutput> {
-        log::trace!("Executing command {cmd:?} with args {args:?} from context");
-        #[cfg(test)]
-        {
-            let command = crate::utils::display_command(&cmd, args);
-            if let Some(output) = self
-                .cmd
-                .get(command.as_str())
-                .cloned()
-                .or_else(|| crate::utils::mock_cmd(&cmd, args))
-            {
-                return output;
-            }
-        }
-        let mut cmd = create_command(cmd).ok()?;
-        #[cfg(test)]
-        cmd.envs(&self.env.env);
-        cmd.args(args).current_dir(dir);
-        exec_timeout(
-            &mut cmd,
-            Duration::from_millis(self.root_config.command_timeout),
-        )
-    }
-
-    /// Execute a command in a fresh, empty temporary directory so it cannot load untrusted files
-    /// from `current_dir`
-    pub fn exec_cmd_in_empty_dir<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
-        &self,
-        cmd: T,
-        args: &[U],
-    ) -> Option<CommandOutput> {
-        let dir = tempfile::tempdir().ok()?;
-        self.exec_cmd_in_dir(cmd, args, dir.path())
+        self.command(cmd).args(args).run().ok()
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
@@ -1495,36 +1456,5 @@ mod tests {
         let expected_path = Path::new(r"C:\");
 
         assert_eq!(&context.current_dir, expected_path);
-    }
-
-    #[test]
-    fn exec_cmd_in_empty_dir_does_not_use_current_dir() -> io::Result<()> {
-        let project_dir = tempfile::tempdir()?;
-        let context = Context::new_with_shell_and_path(
-            Properties::default(),
-            Shell::Unknown,
-            Target::Main,
-            project_dir.path().to_path_buf(),
-            project_dir.path().to_path_buf(),
-            Default::default(),
-        );
-
-        #[cfg(windows)]
-        let output = context
-            .exec_cmd_in_empty_dir("cmd", &["/C", "cd"])
-            .expect("cmd /C cd should succeed");
-        #[cfg(not(windows))]
-        let output = context
-            .exec_cmd_in_empty_dir("pwd", &[] as &[&str])
-            .expect("pwd should succeed");
-
-        let ran_dir = PathBuf::from(output.stdout.trim());
-        assert_ne!(
-            dunce::canonicalize(&ran_dir).unwrap_or_else(|_| ran_dir.clone()),
-            context.current_dir
-        );
-        assert!(!ran_dir.exists());
-
-        project_dir.close()
     }
 }
