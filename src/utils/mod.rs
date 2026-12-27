@@ -1,3 +1,4 @@
+pub mod duration;
 pub mod env;
 pub mod escape;
 pub mod path;
@@ -271,6 +272,40 @@ pub fn display_command<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
         .collect::<Vec<String>>()
         .join(" ")
 }
+
+/// Why a command did not produce any output
+#[derive(Debug)]
+pub enum CommandError {
+    /// The program could not be resolved in `PATH`
+    NotFound,
+    /// Setting up, starting, or waiting for the command failed
+    Io(Error),
+    TimedOut,
+    /// The command ran but was not successful
+    Failed {
+        code: Option<i64>,
+        stdout: String,
+        stderr: String,
+    },
+    /// The command was successful, but its output is not valid UTF-8
+    Decode,
+}
+
+impl std::fmt::Display for CommandError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotFound => write!(f, "program not found"),
+            Self::Io(error) => write!(f, "{error}"),
+            Self::TimedOut => write!(f, "command timed out"),
+            Self::Failed { code, stderr, .. } => {
+                write!(f, "command failed with exit code {code:?}: {stderr}")
+            }
+            Self::Decode => write!(f, "command output is not valid UTF-8"),
+        }
+    }
+}
+
+impl std::error::Error for CommandError {}
 
 /// Execute a command and return the output on stdout and stderr if successful
 pub fn exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
@@ -759,131 +794,92 @@ fn internal_exec_cmd<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
 ) -> Option<CommandOutput> {
     let mut cmd = create_command(cmd).ok()?;
     cmd.args(args);
-    exec_timeout(&mut cmd, time_limit)
+    run_command(&mut cmd, None, Some(time_limit), false).ok()
 }
 
-/// Outcome of executing a command with a time limit, distinguishing a
-/// timeout (the command may still be healthy, it just did not finish)
-/// from a command that ran and failed.
-#[derive(Debug, Clone, PartialEq)]
-pub enum CommandResult {
-    Success(CommandOutput),
-    Failed,
-    TimedOut,
-}
-
-pub fn exec_timeout(cmd: &mut Command, time_limit: Duration) -> Option<CommandOutput> {
-    match exec_timeout_result(cmd, time_limit) {
-        CommandResult::Success(output) => Some(output),
-        CommandResult::Failed | CommandResult::TimedOut => None,
-    }
-}
-
-pub fn exec_timeout_result(cmd: &mut Command, time_limit: Duration) -> CommandResult {
+/// Run a command to completion, optionally writing `stdin` to it.
+/// Invalid UTF-8 in the output of a successful command is an error unless `lossy` is set.
+pub fn run_command(
+    cmd: &mut Command,
+    stdin: Option<&[u8]>,
+    time_limit: Option<Duration>,
+    lossy: bool,
+) -> std::result::Result<CommandOutput, CommandError> {
     let start = Instant::now();
-    let process = match cmd.spawn() {
-        Ok(process) => process,
-        Err(error) => {
-            log::info!("Unable to run {:?}, {:?}", cmd.get_program(), error);
-            return CommandResult::Failed;
-        }
+    let program = cmd.get_program().to_owned();
+    let io_error = |error| {
+        log::info!("Executing command {program:?} failed by: {error:?}");
+        CommandError::Io(error)
     };
-    match process
-        .controlled_with_output()
-        .time_limit(time_limit)
-        .terminate_for_timeout()
-        .wait()
-    {
-        Ok(Some(output)) => {
-            let stdout_string = match String::from_utf8(output.stdout) {
-                Ok(stdout) => stdout,
-                Err(error) => {
-                    log::warn!("Unable to decode stdout: {error:?}");
-                    return CommandResult::Failed;
-                }
-            };
-            let stderr_string = match String::from_utf8(output.stderr) {
-                Ok(stderr) => stderr,
-                Err(error) => {
-                    log::warn!("Unable to decode stderr: {error:?}");
-                    return CommandResult::Failed;
-                }
-            };
 
-            log::trace!(
-                "stdout: {:?}, stderr: {:?}, exit code: \"{:?}\", took {:?}",
-                stdout_string,
-                stderr_string,
-                output.status.code(),
-                start.elapsed()
-            );
-
-            if !output.status.success() {
-                return CommandResult::Failed;
-            }
-
-            CommandResult::Success(CommandOutput {
-                stdout: stdout_string,
-                stderr: stderr_string,
-            })
-        }
-        Ok(None) => {
-            log::warn!("Executing command {:?} timed out.", cmd.get_program());
-            log::warn!(
-                "You can set command_timeout in your config to a higher value to allow longer-running commands to keep executing."
-            );
-            CommandResult::TimedOut
-        }
-        Err(error) => {
-            log::info!(
-                "Executing command {:?} failed by: {:?}",
-                cmd.get_program(),
-                error
-            );
-            CommandResult::Failed
-        }
+    if stdin.is_some() {
+        cmd.stdin(Stdio::piped());
     }
+    let mut process = cmd.spawn().map_err(io_error)?;
+    let output = std::thread::scope(|scope| {
+        if let (Some(input), Some(mut pipe)) = (stdin, process.stdin.take()) {
+            let program = &program;
+            scope.spawn(move || {
+                if let Err(error) = pipe.write_all(input) {
+                    log::info!("Failed to write stdin to {program:?}: {error:?}");
+                }
+            });
+        }
+
+        let mut control = process.controlled_with_output();
+        if let Some(time_limit) = time_limit {
+            control = control.time_limit(time_limit).terminate_for_timeout();
+        }
+        control.wait().map_err(io_error)
+    })?;
+
+    let Some(output) = output else {
+        log::warn!("Executing command {program:?} timed out.");
+        log::warn!(
+            "You can set command_timeout in your config to a higher value to allow longer-running commands to keep executing."
+        );
+        return Err(CommandError::TimedOut);
+    };
+
+    log::trace!(
+        "stdout: {:?}, stderr: {:?}, exit code: \"{:?}\", took {:?}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+        output.status.code(),
+        start.elapsed()
+    );
+
+    if !output.status.success() {
+        return Err(CommandError::Failed {
+            code: output.status.code(),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
+    }
+
+    let decode = |bytes: Vec<u8>| {
+        if lossy {
+            return Ok(String::from_utf8_lossy(&bytes).into_owned());
+        }
+        String::from_utf8(bytes).map_err(|error| {
+            log::warn!("Unable to decode output of {program:?}: {error:?}");
+            CommandError::Decode
+        })
+    };
+
+    Ok(CommandOutput {
+        stdout: decode(output.stdout)?,
+        stderr: decode(output.stderr)?,
+    })
 }
 
 // Render the time into a nice human-readable string
-pub fn render_time(raw_millis: u128, show_millis: bool) -> String {
-    // Fast returns for zero cases to render something
-    match (raw_millis, show_millis) {
-        (0, true) => return "0ms".into(),
-        (0..=999, false) => return "0s".into(),
-        _ => (),
-    }
-
-    // Calculate a simple breakdown into days/hours/minutes/seconds/milliseconds
-    let (millis, raw_seconds) = (raw_millis % 1000, raw_millis / 1000);
-    let (seconds, raw_minutes) = (raw_seconds % 60, raw_seconds / 60);
-    let (minutes, raw_hours) = (raw_minutes % 60, raw_minutes / 60);
-    let (hours, days) = (raw_hours % 24, raw_hours / 24);
-
-    // Calculate how long the string will be to allocate once in most cases
-    let result_capacity = match raw_millis {
-        1..=59 => 3,
-        60..=3599 => 6,
-        3600..=86399 => 9,
-        _ => 12,
-    } + if show_millis { 5 } else { 0 };
-
-    let components = [(days, "d"), (hours, "h"), (minutes, "m"), (seconds, "s")];
-
-    // Concat components ito result starting from the first non-zero one
-    let result = components.iter().fold(
-        String::with_capacity(result_capacity),
-        |acc, (component, suffix)| match component {
-            0 if acc.is_empty() => acc,
-            n => acc + &n.to_string() + suffix,
-        },
-    );
-
-    if show_millis {
-        result + &millis.to_string() + "ms"
-    } else {
-        result
-    }
+pub fn render_time(raw_millis: u64, show_millis: bool) -> String {
+    duration::render_duration(
+        raw_millis,
+        show_millis,
+        &crate::configs::cmd_duration::DurationFormat::default(),
+    )
 }
 
 /// Formats an integer into a human-readable string using SI prefixes (k, M, G, T)
@@ -942,35 +938,43 @@ mod tests {
 
     #[test]
     fn render_time_test_0ms() {
-        assert_eq!(render_time(0_u128, true), "0ms");
+        assert_eq!(render_time(0, true), "0ms");
     }
     #[test]
     fn render_time_test_0s() {
-        assert_eq!(render_time(0_u128, false), "0s");
+        assert_eq!(render_time(0, false), "0s");
     }
     #[test]
     fn render_time_test_500ms() {
-        assert_eq!(render_time(500_u128, true), "500ms");
+        assert_eq!(render_time(500, true), "500ms");
+    }
+    #[test]
+    fn render_time_test_499ms_no_millis() {
+        assert_eq!(render_time(499, false), "0s");
     }
     #[test]
     fn render_time_test_500ms_no_millis() {
-        assert_eq!(render_time(500_u128, false), "0s");
+        assert_eq!(render_time(500, false), "1s");
     }
     #[test]
     fn render_time_test_10s() {
-        assert_eq!(render_time(10_000_u128, true), "10s0ms");
+        assert_eq!(render_time(10_000, true), "10s");
+    }
+    #[test]
+    fn render_time_test_10_5s() {
+        assert_eq!(render_time(10_500, true), "10s500ms");
     }
     #[test]
     fn render_time_test_90s() {
-        assert_eq!(render_time(90_000_u128, true), "1m30s0ms");
+        assert_eq!(render_time(90_000, true), "1m30s");
     }
     #[test]
     fn render_time_test_10110s() {
-        assert_eq!(render_time(10_110_000_u128, true), "2h48m30s0ms");
+        assert_eq!(render_time(10_110_000, true), "2h48m30s");
     }
     #[test]
     fn render_time_test_1d() {
-        assert_eq!(render_time(86_400_000_u128, false), "1d0h0m0s");
+        assert_eq!(render_time(86_400_000, false), "1d");
     }
 
     #[test]
