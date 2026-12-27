@@ -58,7 +58,7 @@ jsonc-parser = { version = "0.34.2", features = ["serde"] }
 log = { version = "0.4.35", features = ["std"] }
 # notify-rust is optional (on by default) because the crate doesn't currently build for darwin with nix
 # see: https://github.com/NixOS/nixpkgs/issues/160876
-notify-rust = { version = "4.19.0", optional = true }
+notify-rust = { version = "4.19.1", optional = true }
 nu-ansi-term = "0.50.3"
 open = "5.4.5"
 # update os module config and tests when upgrading os_info
@@ -69,7 +69,7 @@ path-slash = "0.2.1"
 pest = "2.9.7"
 pest_derive = "2.9.7"
 process_control = "5.2.0"
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 rand = "0.10.5"
 rayon = "1.12.0"
 regex = { version = "1.13.2", default-features = false, features = ["perf", "std", "unicode-perl"] }
