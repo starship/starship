@@ -19,11 +19,8 @@ pub struct CustomConfig<'a> {
     pub description: &'a str,
     pub style: &'a str,
     pub disabled: bool,
-    #[serde(alias = "files")]
     pub detect_files: Vec<&'a str>,
-    #[serde(alias = "extensions")]
     pub detect_extensions: Vec<&'a str>,
-    #[serde(alias = "directories")]
     pub detect_folders: Vec<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub os: Option<&'a str>,

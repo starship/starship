@@ -189,12 +189,6 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         })
         .unwrap_or_else(|| (None, current_kube_ctx_name.to_string(), ctx_components.user));
 
-    // TODO: remove deprecated aliases after starship 2.0
-    let display_context =
-        deprecated::get_alias(display_context, &config.context_aliases, "context").unwrap();
-    let display_user =
-        display_user.and_then(|user| deprecated::get_alias(user, &config.user_aliases, "user"));
-
     let display_style = matched_context_config
         .and_then(|ctx_cfg| ctx_cfg.style)
         .unwrap_or(config.style);
@@ -257,43 +251,6 @@ where
             serde_saphyr::from_str(&value).ok()
         })
         .collect()
-}
-
-mod deprecated {
-    use std::borrow::Cow;
-    use std::collections::HashMap;
-
-    pub fn get_alias<'a>(
-        current_value: String,
-        aliases: &'a HashMap<String, &'a str>,
-        name: &'a str,
-    ) -> Option<String> {
-        let alias = if let Some(val) = aliases.get(current_value.as_str()) {
-            // simple match without regex
-            Some((*val).to_string())
-        } else {
-            // regex match
-            aliases.iter().find_map(|(k, v)| {
-                let re = regex::Regex::new(&format!("^{k}$")).ok()?;
-                let replaced = re.replace(current_value.as_str(), *v);
-                match replaced {
-                    // We have a match if the replaced string is different from the original
-                    Cow::Owned(replaced) => Some(replaced),
-                    Cow::Borrowed(_) => None,
-                }
-            })
-        };
-
-        match alias {
-            Some(alias) => {
-                log::warn!(
-                    "Usage of '{name}_aliases' is deprecated and will be removed in 2.0; Use 'contexts' with '{name}_alias' instead. (`{current_value}` -> `{alias}`)"
-                );
-                Some(alias)
-            }
-            None => Some(current_value),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -538,49 +495,6 @@ users: []
     }
 
     #[test]
-    fn test_ctx_alias_simple() -> io::Result<()> {
-        base_test_ctx_alias(
-            "test_context",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                [kubernetes.context_aliases]
-                "test_context" = "test_alias"
-                ".*" = "literal match has precedence"
-            },
-            "☸ test_alias",
-        )
-    }
-
-    #[test]
-    fn test_ctx_alias_regex() -> io::Result<()> {
-        base_test_ctx_alias(
-            "namespace/openshift-cluster/user",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                [kubernetes.context_aliases]
-                ".*/openshift-cluster/.*" = "test_alias"
-            },
-            "☸ test_alias",
-        )
-    }
-
-    #[test]
-    fn test_ctx_alias_regex_replace() -> io::Result<()> {
-        base_test_ctx_alias(
-            "gke_infra-cluster-28cccff6_europe-west4_cluster-1",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                [kubernetes.context_aliases]
-                "gke_.*_(?P<cluster>[\\w-]+)" = "example: $cluster"
-            },
-            "☸ example: cluster-1",
-        )
-    }
-
-    #[test]
     fn test_config_context_ctx_alias_regex_replace() -> io::Result<()> {
         base_test_ctx_alias(
             "gke_infra-cluster-28cccff6_europe-west4_cluster-1",
@@ -592,20 +506,6 @@ users: []
                 context_alias = "example: $cluster"
             },
             "☸ example: cluster-1",
-        )
-    }
-
-    #[test]
-    fn test_ctx_alias_broken_regex() -> io::Result<()> {
-        base_test_ctx_alias(
-            "input",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                [kubernetes.context_aliases]
-                "input[.*" = "this does not match"
-            },
-            "☸ input",
         )
     }
 
@@ -948,52 +848,6 @@ users: []
     }
 
     #[test]
-    fn test_user_alias_simple() -> io::Result<()> {
-        base_test_user_alias(
-            "test_user",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                format = "[$symbol$context( \\($user\\))]($style) in "
-                [kubernetes.user_aliases]
-                "test_user" = "test_alias"
-                ".*" = "literal match has precedence"
-            },
-            "☸ test_context (test_alias)",
-        )
-    }
-
-    #[test]
-    fn test_user_alias_regex() -> io::Result<()> {
-        base_test_user_alias(
-            "openshift-cluster/user",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                format = "[$symbol$context( \\($user\\))]($style) in "
-                [kubernetes.user_aliases]
-                "openshift-cluster/.*" = "test_alias"
-            },
-            "☸ test_context (test_alias)",
-        )
-    }
-
-    #[test]
-    fn test_user_alias_regex_replace() -> io::Result<()> {
-        base_test_user_alias(
-            "gke_infra-user-28cccff6_europe-west4_cluster-1",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                format = "[$symbol$context( \\($user\\))]($style) in "
-                [kubernetes.user_aliases]
-                "gke_.*_(?P<cluster>[\\w-]+)" = "example: $cluster"
-            },
-            "☸ test_context (example: cluster-1)",
-        )
-    }
-
-    #[test]
     fn test_config_context_user_alias_regex_replace() -> io::Result<()> {
         base_test_user_alias(
             "gke_infra-user-28cccff6_europe-west4_cluster-1",
@@ -1007,37 +861,6 @@ users: []
                 user_alias = "example: $cluster"
             },
             "☸ test_context (example: cluster-1)",
-        )
-    }
-
-    #[test]
-    fn test_user_alias_broken_regex() -> io::Result<()> {
-        base_test_user_alias(
-            "input",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                format = "[$symbol$context( \\($user\\))]($style) in "
-                [kubernetes.user_aliases]
-                "input[.*" = "this does not match"
-            },
-            "☸ test_context (input)",
-        )
-    }
-
-    #[test]
-    fn test_user_should_use_default_if_no_matching_alias() -> io::Result<()> {
-        base_test_user_alias(
-            "gke_infra-user-28cccff6_europe-west4_cluster-1",
-            toml::toml! {
-                [kubernetes]
-                disabled = false
-                format = "[$symbol$context( \\($user\\))]($style) in "
-                [kubernetes.user_aliases]
-                "([A-Z])\\w+" = "this does not match"
-                "gke_infra-user-28cccff6" = "this does not match"
-            },
-            "☸ test_context (gke_infra-user-28cccff6_europe-west4_cluster-1)",
         )
     }
 

@@ -18,23 +18,19 @@ The default functionality is:
 > This module is not supported on tcsh.
 
 > [!WARNING]
-> The `threshold` option is deprecated. If you use it with a value other than the default
-> of `1`, the number of jobs is shown when the job count exceeds `threshold`. If `threshold`
-> is set to `0`, the module is also shown when there are 0 jobs running.
+> The legacy `threshold` option has been removed. Use `number_threshold` and
+> `symbol_threshold` instead.
 
 ### Options
 
 | Option             | Default                       | Description                                                              |
 | ------------------ | ----------------------------- | ------------------------------------------------------------------------ |
-| `threshold`*       | `1`                           | Show number of jobs if exceeded.                                         |
 | `symbol_threshold` | `1`                           | Show `symbol` if the job count is at least `symbol_threshold`.           |
 | `number_threshold` | `2`                           | Show the number of jobs if the job count is at least `number_threshold`. |
 | `format`           | `'[$symbol$number]($style) '` | The format for the module.                                               |
 | `symbol`           | `'✦'`                         | The string used to represent the `symbol` variable.                      |
 | `style`            | `'bold blue'`                 | The style for the module.                                                |
 | `disabled`         | `false`                       | Disables the `jobs` module.                                              |
-
-*: This option is deprecated, please use the `number_threshold` and `symbol_threshold` options instead.
 
 ### Variables
 

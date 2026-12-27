@@ -640,49 +640,6 @@ mod tests {
     }
 
     #[test]
-    fn config_aliases_work() -> std::io::Result<()> {
-        let dir = tempfile::tempdir()?;
-
-        File::create(dir.path().join("a.txt"))?;
-        std::fs::create_dir(dir.path().join("dir"))?;
-
-        let actual = ModuleRenderer::new("custom.test")
-            .path(dir.path())
-            .config(toml::toml! {
-                [custom.test]
-                format = "test"
-                files = ["a.txt"]
-            })
-            .collect();
-        let expected = Some("test".to_string());
-        assert_eq!(expected, actual);
-
-        let actual = ModuleRenderer::new("custom.test")
-            .path(dir.path())
-            .config(toml::toml! {
-                [custom.test]
-                format = "test"
-                extensions = ["txt"]
-            })
-            .collect();
-        let expected = Some("test".to_string());
-        assert_eq!(expected, actual);
-
-        let actual = ModuleRenderer::new("custom.test")
-            .path(dir.path())
-            .config(toml::toml! {
-                [custom.test]
-                format = "test"
-                directories = ["dir"]
-            })
-            .collect();
-        let expected = Some("test".to_string());
-        assert_eq!(expected, actual);
-
-        dir.close()
-    }
-
-    #[test]
     fn disabled() {
         let actual = ModuleRenderer::new("custom.test")
             .config(toml::toml! {
