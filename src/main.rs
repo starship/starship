@@ -85,7 +85,7 @@ enum Commands {
     ///  Prints the shell function used to execute starship
     Init {
         shell: String,
-        #[clap(long)]
+        #[clap(long, hide = true)]
         print_full_init: bool,
     },
     ///  Prints a specific prompt module
@@ -216,15 +216,8 @@ fn main() {
     starship::disable_stdio_handle_inheritance();
 
     match args.command {
-        Commands::Init {
-            shell,
-            print_full_init,
-        } => {
-            if print_full_init {
-                init::init_main(&shell).expect("can't init_main");
-            } else {
-                init::init_stub(&shell).expect("can't init_stub");
-            }
+        Commands::Init { shell, .. } => {
+            init::init(&shell).expect("can't init");
         }
         Commands::Prompt {
             properties,

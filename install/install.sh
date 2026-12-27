@@ -322,6 +322,9 @@ print_install() {
 		config_cmd="eval \"\$(starship init ${s})\""
 
 		case ${s} in
+		zsh)
+			config_cmd="source <(starship init zsh)"
+			;;
 		ion)
 			# shellcheck disable=SC2088
 			config_file="~/.config/ion/initrc"
@@ -353,7 +356,7 @@ print_install() {
 		elvish)
 			# shellcheck disable=SC2088
 			config_file="~/.config/elvish/rc.elv"
-			config_cmd="eval (starship init elvish)"
+			config_cmd="eval (starship init elvish | slurp)"
 			warning="${warning} Only elvish v0.17 or higher is supported."
 			;;
 		nushell)
@@ -377,7 +380,7 @@ print_install() {
 		"${BOLD}Microsoft.PowerShell_profile.ps1${NO_COLOR}" \
 		"You can check the location of this file by querying the \$PROFILE variable in PowerShell.
   Typically the path is ~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1 or ~/.config/powershell/Microsoft.PowerShell_profile.ps1 on -Nix." \
-		"Invoke-Expression (&starship init powershell)"
+		"starship init powershell | Out-String | Invoke-Expression"
 
 	printf "  %s\n  You need to use Clink (v1.2.30+) with Cmd. Add the following to a file %s and place this file in Clink scripts directory:\n\n\t%s\n\n" \
 		"${BOLD}${UNDERLINE}Cmd${NO_COLOR}" \
