@@ -1074,6 +1074,7 @@ mod tests {
                 [existing]
                 value = "ok"
             }),
+            ..Default::default()
         };
 
         assert!(config.get_config(&["missing", "leaf"]).is_none());
