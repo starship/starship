@@ -1,8 +1,10 @@
 import { useRoute, useRouter } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, watch } from "vue";
-import { data as moduleAnchors } from "./moduleAnchors.data";
+import { data as moduleAnchorData } from "./moduleAnchors.data";
 import "./index.css";
+
+const splitLocales = new Set(moduleAnchorData.splitLocales);
 
 const Layout = defineComponent({
     setup() {
@@ -11,7 +13,13 @@ const Layout = defineComponent({
 
         const redirectLegacyConfigAnchor = () => {
             const pathname = window.location.pathname;
-            if (!/^(\/[a-z]{2,3}-[A-Z]{2})?\/config\/?$/.test(pathname)) {
+            const pathMatch = pathname.match(/^(?:\/([a-z]{2,3}-[A-Z]{2}))?\/config\/?$/);
+            if (!pathMatch) {
+                return;
+            }
+
+            const locale = pathMatch[1] ?? "";
+            if (!splitLocales.has(locale)) {
                 return;
             }
 
@@ -21,7 +29,7 @@ const Layout = defineComponent({
             }
 
             const anchor = decodeURIComponent(hash).toLowerCase();
-            const target = moduleAnchors[anchor];
+            const target = moduleAnchorData.anchors[anchor];
             if (!target || document.getElementById(anchor)) {
                 return;
             }

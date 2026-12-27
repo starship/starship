@@ -2,24 +2,36 @@ import { defineConfig } from "vitepress";
 import * as fs from "fs";
 import * as path from "path";
 
-const moduleSections = (category: string, shortName: string, key = shortName) => {
-    const categoryDir = path.join(__dirname, '..', 'config', 'modules', shortName);
-    const files = fs.readdirSync(categoryDir);
+const moduleSections = (
+    category: string,
+    shortName: string,
+    lang?: string,
+    key = shortName,
+) => {
+    const baseCategoryDir = path.join(import.meta.dirname, "..", "config", "modules", shortName);
+    const localizedCategoryDir = lang
+        ? path.join(import.meta.dirname, "..", lang, "config", "modules", shortName)
+        : baseCategoryDir;
+    const files = fs.readdirSync(baseCategoryDir);
 
     // For each module file, create a sidebar entry, and extract its title
-    const items = files.filter((file: string) => file.endsWith('.md')).sort().map((file: string) => {
-        const filePath = path.join(categoryDir, file);
-        const content = fs.readFileSync(filePath, 'utf-8');
+    const items = files.filter((file: string) => file.endsWith(".md")).sort().map((file: string) => {
+        const localizedFilePath = path.join(localizedCategoryDir, file);
+        const filePath = fs.existsSync(localizedFilePath)
+            ? localizedFilePath
+            : path.join(baseCategoryDir, file);
+        const content = fs.readFileSync(filePath, "utf-8");
 
         // Extract title from the first markdown heading
         const match = content.match(/^#\s+(.+)$/m);
         const title = match
             ? match[1].trim().replace(/`([^`]+)`/g, "<code>$1</code>")
-            : file.replace('.md', '');
+            : file.replace(".md", "");
 
         return {
             text: title,
-            page: `config/modules/${shortName}/${file.replace('.md', '')}`
+            page: `config/modules/${shortName}/${file.replace(".md", "")}`,
+            isFile: true,
         };
     });
 
@@ -30,7 +42,7 @@ const moduleSections = (category: string, shortName: string, key = shortName) =>
         section: "configuration",
         key,
     };
-}
+};
 type SidebarSectionOverride = {
     text?: string;
     items?: Record<string, string>;
@@ -79,8 +91,9 @@ const sidebar = (lang: string | undefined, override: SidebarOverride = {}) => {
         }
 
         if (item.page) {
-            const path = `/${lang ? `${lang}/` : ""}${item.page}/`;
-            return { ...item, link: path, text: localizedText };
+            const suffix = item.isFile ? "" : "/";
+            const linkPath = `/${lang ? `${lang}/` : ""}${item.page}${suffix}`;
+            return { ...item, link: linkPath, text: localizedText };
         }
 
         if (item.link) {
@@ -90,30 +103,42 @@ const sidebar = (lang: string | undefined, override: SidebarOverride = {}) => {
         return { ...item, text: localizedText };
     };
 
-    return [
-        { page: "guide", text: "Guide" }, // README, which should always have a override
-        // Overrides for any page below is an inconsistency between the sidebar title and page title
-        { page: "installing", text: "Installation" },
-        {
+    const hasSplitModules =
+        !lang || fs.existsSync(path.join(import.meta.dirname, "..", lang, "config", "modules"));
+
+    const configurationItem = hasSplitModules
+        ? {
             text: "Configuration",
             section: "configuration",
             items: [
                 {
                     text: "Prompt",
                     page: "config/modules/prompt",
+                    isFile: true,
                     section: "configuration",
                     key: "prompt",
                 },
-                moduleSections("Core & System", "core"),
-                moduleSections("Version Control", "vcs"),
-                moduleSections("Programming Languages", "languages"),
-                moduleSections("Cloud & Container", "cloud"),
-                moduleSections("Package & Environment", "environment"),
-                moduleSections("Build & Tools", "build_tools"),
-                moduleSections("System Info & Status", "info"),
-                moduleSections("Custom Commands", "custom"),
+                moduleSections("Core & System", "core", lang),
+                moduleSections("Version Control", "vcs", lang),
+                moduleSections("Programming Languages", "languages", lang),
+                moduleSections("Cloud & Container", "cloud", lang),
+                moduleSections("Package & Environment", "environment", lang),
+                moduleSections("Build & Tools", "build_tools", lang),
+                moduleSections("System Info & Status", "info", lang),
+                moduleSections("Custom Commands", "custom", lang),
             ],
-        },
+        }
+        : {
+            page: "config",
+            text: "Configuration",
+            section: "configuration",
+        };
+
+    return [
+        { page: "guide", text: "Guide" }, // README, which should always have a override
+        // Overrides for any page below is an inconsistency between the sidebar title and page title
+        { page: "installing", text: "Installation" },
+        configurationItem,
         { page: "advanced-config", text: "Advanced Configuration" },
         { page: "faq", text: "FAQ" },
         { page: "presets", text: "Presets" },

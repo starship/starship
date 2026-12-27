@@ -1,9 +1,15 @@
 import * as fs from "fs";
 import * as path from "path";
 
-export declare const data: Record<string, string>;
+export interface ModuleAnchorData {
+    anchors: Record<string, string>;
+    splitLocales: string[];
+}
 
-const MODULES_DIR = path.resolve(__dirname, "../../config/modules");
+export declare const data: ModuleAnchorData;
+
+const DOCS_DIR = path.resolve(import.meta.dirname, "../..");
+const MODULES_DIR = path.join(DOCS_DIR, "config/modules");
 
 function slugify(text: string): string {
     return text
@@ -33,7 +39,7 @@ function collectMarkdownFiles(dir: string, prefix = ""): string[] {
 
 export default {
     watch: ["../../config/modules/**/*.md"],
-    load(): Record<string, string> {
+    load(): ModuleAnchorData {
         const anchors: Record<string, string> = {};
 
         for (const relFile of collectMarkdownFiles(MODULES_DIR)) {
@@ -70,6 +76,17 @@ export default {
             }
         }
 
-        return anchors;
+        const splitLocales = [""];
+        for (const entry of fs.readdirSync(DOCS_DIR, { withFileTypes: true })) {
+            if (
+                entry.isDirectory()
+                && /^[a-z]{2,3}-[A-Z]{2}$/.test(entry.name)
+                && fs.existsSync(path.join(DOCS_DIR, entry.name, "config/modules"))
+            ) {
+                splitLocales.push(entry.name);
+            }
+        }
+
+        return { anchors, splitLocales };
     },
 };
