@@ -520,7 +520,7 @@ macro_rules! define_typed_modules {
             {
                 match key {
                     $(stringify!($name) => {
-                        deserialize_typed_module(&mut self.$name, map)?;
+                        map.next_value_seed(InPlaceSeed(&mut self.$name))?;
                         Ok(true)
                     })*
                     _ => Ok(false),
@@ -531,7 +531,7 @@ macro_rules! define_typed_modules {
                 let mut typed = Self::default();
                 $(
                     if let Some(val) = table.remove(stringify!($name)) {
-                        typed.$name = LazyConfig::new(<$ty>::load(&val));
+                        typed.$name = LazyConfig::<$ty>::load(&val);
                     }
                 )*
                 typed
@@ -548,21 +548,6 @@ define_typed_modules! {
     nodejs: crate::configs::nodejs::NodejsConfig,
     rust: crate::configs::rust::RustConfig,
     zig: crate::configs::zig::ZigConfig,
-}
-
-fn deserialize_typed_module<'de, T, A>(
-    slot: &mut LazyConfig<T>,
-    map: &mut A,
-) -> Result<(), A::Error>
-where
-    T: Default + Deserialize<'de>,
-    A: serde::de::MapAccess<'de>,
-{
-    if let Err(err) = map.next_value_seed(InPlaceSeed(slot)) {
-        log::warn!("Failed to load config value: {err}");
-        *slot = LazyConfig::default();
-    }
-    Ok(())
 }
 
 /// Root config of starship.
@@ -2014,8 +1999,13 @@ mod tests {
             add_newline = false
 
             [rust]
-            symbol = "BAD "
+            symbol = "CUSTOM "
             disabled = "not_a_bool"
+            style = "bold yellow"
+
+            [c]
+            detect_files = 123
+            disabled = true
 
             golang = 42
 
@@ -2029,9 +2019,19 @@ mod tests {
         )
         .unwrap();
 
-        // Faulty modules fall back to defaults without aborting parsing of other modules
-        assert!(!parsed.typed.rust.is_configured());
-        assert_eq!(&*parsed.typed.rust.symbol, "🦀 ");
+        // Invalid fields fall back to their defaults while valid sibling fields survive
+        assert!(parsed.typed.rust.is_configured());
+        assert_eq!(&*parsed.typed.rust.symbol, "CUSTOM ");
+        assert_eq!(&*parsed.typed.rust.style, "bold yellow");
+        assert!(!parsed.typed.rust.disabled);
+
+        // `disabled = true` is preserved even when an earlier field in the same module fails
+        assert!(parsed.typed.c.is_configured());
+        assert!(parsed.typed.c.disabled);
+        assert_eq!(parsed.typed.is_module_disabled("c"), Some(true));
+        assert_eq!(parsed.typed.c.detect.detect_extensions, ["c", "h"]);
+
+        // Non-table module entry falls back to default without aborting parsing of other modules
         assert!(!parsed.typed.golang.is_configured());
 
         // Subsequent typed module (even with an unknown key) still loads cleanly
@@ -2042,6 +2042,39 @@ mod tests {
         let table = parsed.config.as_ref().unwrap();
         assert_eq!(table.get("add_newline"), Some(&Value::Boolean(false)));
         assert!(table.contains_key("python"));
+    }
+
+    #[test]
+    fn test_full_config_isolates_malformed_migrated_modules() {
+        use crate::configs::FullConfig;
+
+        let table = toml::toml! {
+            add_newline = false
+            golang = 42
+            [rust]
+            detect_files = 123
+            disabled = true
+            symbol = "RS "
+            [zig]
+            symbol = "ZIG "
+        };
+
+        let full = FullConfig::load(&table);
+        let serialized = toml::Value::try_from(full).unwrap();
+
+        // Root setting and valid modules are preserved despite malformed `golang` and `rust.detect_files`
+        assert_eq!(serialized.get("add_newline"), Some(&Value::Boolean(false)));
+        assert_eq!(
+            serialized["rust"]["disabled"],
+            Value::Boolean(true),
+            "valid sibling fields in a partially invalid module should survive"
+        );
+        assert_eq!(serialized["rust"]["symbol"], Value::String("RS ".into()));
+        assert_eq!(
+            serialized["rust"]["detect_files"],
+            Value::Array(vec![Value::String("Cargo.toml".into())])
+        );
+        assert_eq!(serialized["zig"]["symbol"], Value::String("ZIG ".into()));
     }
 
     #[test]

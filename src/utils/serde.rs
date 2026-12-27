@@ -381,62 +381,19 @@ pub trait ConfigFragment<'de>: Sized {
         &mut self,
         deserializer: D,
     ) -> Result<(), D::Error> {
-        struct InPlaceVisitor<'a, T>(&'a mut T);
+        deserialize_fragment_in_place(self, deserializer, false)
+    }
 
-        impl<'de, T: ConfigFragment<'de>> Visitor<'de> for InPlaceVisitor<'_, T> {
-            type Value = ();
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("a configuration table")
-            }
-
-            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-            where
-                A: de::MapAccess<'de>,
-            {
-                let mut seen_fields: Vec<&'static str> = Vec::new();
-                while let Some(key) = map.next_key::<Cow<'de, str>>()? {
-                    match self.0.deserialize_field(&key, &mut map) {
-                        Ok(Some(canonical_field)) => {
-                            if seen_fields.contains(&canonical_field) {
-                                return Err(A::Error::custom(format_config_error(
-                                    T::STRUCT_NAME,
-                                    &key,
-                                    format_args!("duplicate field `{canonical_field}`"),
-                                )));
-                            }
-                            seen_fields.push(canonical_field);
-                        }
-                        Ok(None) => {
-                            let did_you_mean = did_you_mean_suggestion(&key, T::visit_field_names);
-                            log::warn!(
-                                "{}",
-                                format_config_error(
-                                    T::STRUCT_NAME,
-                                    &key,
-                                    format_args!("Unknown key{did_you_mean}")
-                                )
-                            );
-                            map.next_value::<SkipValue>()?;
-                        }
-                        Err(err) => {
-                            let msg = err.to_string();
-                            if msg.starts_with("Error in '") {
-                                return Err(err);
-                            }
-                            return Err(A::Error::custom(format_config_error(
-                                T::STRUCT_NAME,
-                                &key,
-                                msg,
-                            )));
-                        }
-                    }
-                }
-                Ok(())
-            }
-        }
-
-        deserializer.deserialize_map(InPlaceVisitor(self))
+    /// Like [`Self::deserialize_in_place`], but recovers from per-field deserialization errors
+    /// and duplicate-alias warnings by logging them and continuing with the remaining fields.
+    ///
+    /// Note: This relies on the deserializer's `MapAccess` remaining usable after a value error
+    /// (true for tree-backed deserializers such as `toml::Deserializer` and `ValueDeserializer`).
+    fn deserialize_in_place_lenient<D: Deserializer<'de>>(
+        &mut self,
+        deserializer: D,
+    ) -> Result<(), D::Error> {
+        deserialize_fragment_in_place(self, deserializer, true)
     }
 
     /// Parse a single TOML string directly into `Self` without building `toml::Value`.
@@ -545,20 +502,116 @@ impl<T: StaticDefault + Serialize> Serialize for LazyConfig<T> {
     }
 }
 
-impl<'de, T: Default + Deserialize<'de>> Deserialize<'de> for LazyConfig<T> {
+impl<'de, T: Default + ConfigFragment<'de>> Deserialize<'de> for LazyConfig<T> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        T::deserialize(deserializer).map(|v| Self(Some(Box::new(v))))
+        let mut slot = Self::default();
+        Self::deserialize_in_place(deserializer, &mut slot)?;
+        Ok(slot)
     }
 
     fn deserialize_in_place<D>(deserializer: D, place: &mut Self) -> Result<(), D::Error>
     where
         D: Deserializer<'de>,
     {
-        T::deserialize_in_place(deserializer, place.get_or_init_mut())
+        let was_configured = place.is_configured();
+        let target = place.get_or_init_mut();
+        if let Err(err) = T::deserialize_in_place_lenient(target, deserializer) {
+            log::warn!("Failed to load config value: {err}");
+            if !was_configured {
+                *place = Self::default();
+            }
+        }
+        Ok(())
     }
+}
+
+fn deserialize_fragment_in_place<'de, T, D>(
+    target: &mut T,
+    deserializer: D,
+    lenient: bool,
+) -> Result<(), D::Error>
+where
+    T: ConfigFragment<'de>,
+    D: Deserializer<'de>,
+{
+    struct InPlaceVisitor<'a, T> {
+        target: &'a mut T,
+        lenient: bool,
+    }
+
+    impl<'de, T: ConfigFragment<'de>> Visitor<'de> for InPlaceVisitor<'_, T> {
+        type Value = ();
+
+        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+            formatter.write_str("a configuration table")
+        }
+
+        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        where
+            A: de::MapAccess<'de>,
+        {
+            let mut seen_fields: Vec<&'static str> = Vec::new();
+            while let Some(key) = map.next_key::<Cow<'de, str>>()? {
+                match self.target.deserialize_field(&key, &mut map) {
+                    Ok(Some(canonical_field)) => {
+                        if seen_fields.contains(&canonical_field) {
+                            let formatted = format_config_error(
+                                T::STRUCT_NAME,
+                                &key,
+                                format_args!("duplicate field `{canonical_field}`"),
+                            );
+                            if self.lenient {
+                                log::warn!("Failed to load config value: {formatted}");
+                            } else {
+                                return Err(A::Error::custom(formatted));
+                            }
+                        } else {
+                            seen_fields.push(canonical_field);
+                        }
+                    }
+                    Ok(None) => {
+                        let did_you_mean = did_you_mean_suggestion(&key, T::visit_field_names);
+                        log::warn!(
+                            "{}",
+                            format_config_error(
+                                T::STRUCT_NAME,
+                                &key,
+                                format_args!("Unknown key{did_you_mean}")
+                            )
+                        );
+                        map.next_value::<SkipValue>()?;
+                    }
+                    Err(err) => {
+                        let msg = err.to_string();
+                        if self.lenient {
+                            if msg.starts_with("Error in '") {
+                                log::warn!("Failed to load config value: {msg}");
+                            } else {
+                                log::warn!(
+                                    "Failed to load config value: {}",
+                                    format_config_error(T::STRUCT_NAME, &key, msg)
+                                );
+                            }
+                        } else if msg.starts_with("Error in '") {
+                            return Err(err);
+                        } else {
+                            return Err(A::Error::custom(format_config_error(
+                                T::STRUCT_NAME,
+                                &key,
+                                msg,
+                            )));
+                        }
+                    }
+                }
+            }
+            Ok(())
+        }
+    }
+
+    deserializer.deserialize_map(InPlaceVisitor { target, lenient })
 }
 
 #[cfg(feature = "config-schema")]

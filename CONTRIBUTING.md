@@ -323,6 +323,7 @@ everyone remember what they are. Don't worry: most of them are quite simple!
       `VersionDisplayConfig`, `CommonConfig`, and `DetectConfig` where
       applicable) and add the following:
   - [ ] An entry in `PROMPT_ORDER` (`src/configs/starship_root.rs`)
+  - [ ] A `pub mod <module>;` declaration in `src/configs/mod.rs`
   - [ ] An entry in `FullConfig` using `LazyConfig<...>` (`src/configs/mod.rs`)
   - [ ] An entry in `define_typed_modules!` (`src/config.rs`) so the module
         deserializes directly from TOML without building `toml::Value`, and read
