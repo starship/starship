@@ -208,9 +208,9 @@ impl StarshipConfig {
                     );
                     return None;
                 }
-            } else if prev_table.contains_key(*option) {
+            } else {
                 log::trace!(
-                    "No config found for \"{}\": \"{}\" is not a table",
+                    "No config found for \"{}\": Option \"{}\" not found",
                     path.join("."),
                     option
                 );
@@ -411,14 +411,19 @@ pub fn parse_style_string(style_string: &str, context: Option<&Context>) -> Opti
                         if !col_fg && parsed.is_none() {
                             let mut new_style = style;
                             new_style.style.background = Option::None;
+                            new_style.bg = None;
                             Some(new_style)
                         } else {
                             // Valid color, apply color to either bg or fg
                             parsed.map(|ansi_color| {
                                 if col_fg {
-                                    style.map_style(|s| s.fg(ansi_color))
+                                    let mut new_style = style.map_style(|s| s.fg(ansi_color));
+                                    new_style.fg = None;
+                                    new_style
                                 } else {
-                                    style.map_style(|s| s.on(ansi_color))
+                                    let mut new_style = style.map_style(|s| s.on(ansi_color));
+                                    new_style.bg = None;
+                                    new_style
                                 }
                             })
                         }
@@ -442,7 +447,7 @@ fn parse_color_string(
     log::trace!("Parsing color_string: {color_string}");
     if color_string.starts_with('#') {
         log::trace!("Attempting to read hexadecimal color string: {color_string}");
-        if color_string.len() != 7 {
+        if color_string.len() != 7 || !color_string.is_ascii() {
             log::debug!("Could not parse hexadecimal string: {color_string}");
             return None;
         }
