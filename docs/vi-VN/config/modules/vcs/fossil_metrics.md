@@ -1,0 +1,38 @@
+# Fossil Metrics
+
+The `fossil_metrics` module will show the number of added and deleted lines in the check-out in your current directory. At least v2.14 (2021-01-20) of Fossil is required.
+
+> [!TIP]
+> This module is disabled by default.
+> To enable it, set `disabled` to `false` in your configuration file.
+
+### Các tuỳ chọn
+
+| Tuỳ chọn             | Mặc định                                                     | Mô tả                                 |
+| -------------------- | ------------------------------------------------------------ | ------------------------------------- |
+| `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Định dạng cho module.                 |
+| `added_style`        | `'bold green'`                                               | The style for the added count.        |
+| `deleted_style`      | `'bold red'`                                                 | The style for the deleted count.      |
+| `only_nonzero_diffs` | `true`                                                       | Render status only for changed items. |
+| `disabled`           | `true`                                                       | Disables the `fossil_metrics` module. |
+
+### Các biến
+
+| Biến            | Ví dụ | Mô tả                                       |
+| --------------- | ----- | ------------------------------------------- |
+| added           | `1`   | The current number of added lines           |
+| deleted         | `2`   | The current number of deleted lines         |
+| added_style\*   |       | Mirrors the value of option `added_style`   |
+| deleted_style\* |       | Mirrors the value of option `deleted_style` |
+
+\*: Biến này có thể chỉ được sử dụng như một phần của style string
+
+### Ví dụ
+
+```toml
+# ~/.config/starship.toml
+
+[fossil_metrics]
+added_style = 'bold blue'
+format = '[+$added]($added_style)/[-$deleted]($deleted_style) '
+```
