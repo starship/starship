@@ -19,6 +19,14 @@ on:
   schedule:
     - cron: '26 0 * * 0'
 
+# Keep these values in sync with workflow.yml so rust-cache hashes the same environment.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 10
+  RUST_BACKTRACE: short
+  CARGO_BUILD_WARNINGS: deny
+  RUSTUP_MAX_RETRIES: 10
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -69,6 +77,13 @@ jobs:
     - name: Setup | Rust
       if: matrix.language == 'rust'
       run: rustup toolchain install stable --profile minimal --no-self-update
+
+    - name: Restore shared Rust cache
+      if: matrix.language == 'rust'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        shared-key: check
+        save-if: false
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
