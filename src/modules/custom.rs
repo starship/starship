@@ -1,17 +1,15 @@
 use std::env;
 use std::fmt::{self, Debug};
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::time::Duration;
-
-use process_control::{ChildExt, Control, Output};
 
 use super::{Context, Module, ModuleConfig};
 
 use crate::{
-    config::Either, configs::custom::CustomConfig, formatter::StringFormatter,
-    utils::create_command,
+    config::Either,
+    configs::custom::CustomConfig,
+    context::ContextCommand,
+    formatter::StringFormatter,
+    utils::{CommandError, CommandOutput},
 };
 
 /// Creates a custom module with some configuration
@@ -149,103 +147,75 @@ fn get_shell<'a, 'b>(
 
 /// Attempt to run the given command in a shell by passing it as either `stdin` or an argument to `get_shell()`,
 /// depending on the configuration or by invoking a platform-specific fallback shell if `shell` is empty.
-fn shell_command(cmd: &str, config: &CustomConfig, context: &Context) -> Option<Output> {
+fn shell_command(
+    cmd: &str,
+    config: &CustomConfig,
+    context: &Context,
+) -> Result<CommandOutput, CommandError> {
     let (shell, shell_args) = get_shell(config.shell.0.as_ref(), context);
-    let mut use_stdin = config.use_stdin;
 
-    let mut command = match create_command(shell.as_ref()) {
-        Ok(command) => command,
-        // Don't attempt to use fallback shell if the user specified a shell
-        Err(error) if !shell_args.is_empty() => {
-            log::debug!(
-                "Error creating command with STARSHIP_SHELL, falling back to fallback shell: {error}"
-            );
+    let mut command = context.command(shell.as_ref());
+    command.args(shell_args);
+    let use_stdin = config
+        .use_stdin
+        .unwrap_or_else(|| handle_shell(&mut command, &shell, shell_args));
+    let mut result = run_shell(&mut command, cmd, config, use_stdin);
 
-            // Skip `handle_shell` and just set the shell and command
-            use_stdin = Some(!cfg!(windows));
+    // Don't attempt to use fallback shell if the user specified a shell
+    if let Err(CommandError::NotFound) = result
+        && !shell_args.is_empty()
+    {
+        log::debug!("Unable to find STARSHIP_SHELL, falling back to fallback shell");
 
-            if cfg!(windows) {
-                let mut c = create_command("cmd").ok()?;
-                c.arg("/C");
-                c
-            } else {
-                let mut c = create_command("/usr/bin/env").ok()?;
-                c.arg("sh");
-                c
-            }
-        }
-        _ => return None,
-    };
+        // Skip `handle_shell` and just set the shell and command
+        let (mut command, use_stdin) = if cfg!(windows) {
+            let mut command = context.command("cmd");
+            command.arg("/C");
+            (command, false)
+        } else {
+            let mut command = context.command("/usr/bin/env");
+            command.arg("sh");
+            (command, true)
+        };
+        result = run_shell(&mut command, cmd, config, use_stdin);
+    }
 
-    command
-        .current_dir(&context.current_dir)
-        .args(shell_args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    if let Err(CommandError::TimedOut) = result {
+        log::warn!(
+            "Executing custom command {cmd:?} timed out. You can also set ignore_timeout to true for this module to allow it to keep executing."
+        );
+    }
 
-    let use_stdin = use_stdin.unwrap_or_else(|| handle_shell(&mut command, &shell, shell_args));
+    result
+}
 
-    if !use_stdin {
+fn run_shell(
+    command: &mut ContextCommand,
+    cmd: &str,
+    config: &CustomConfig,
+    use_stdin: bool,
+) -> Result<CommandOutput, CommandError> {
+    if use_stdin {
+        command.stdin(cmd);
+    } else {
         command.arg(cmd);
     }
-
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => {
-            log::debug!(
-                "Failed to run command with given shell or STARSHIP_SHELL env variable:: {error}"
-            );
-            return None;
-        }
-    };
-
-    if use_stdin {
-        child.stdin.as_mut()?.write_all(cmd.as_bytes()).ok()?;
+    if config.ignore_timeout {
+        command.no_timeout();
     }
-
-    let mut output = child.controlled_with_output();
-
-    if !config.ignore_timeout {
-        output = output
-            .time_limit(Duration::from_millis(context.root_config.command_timeout))
-            .terminate_for_timeout()
-    }
-
-    match output.wait().ok()? {
-        None => {
-            log::warn!("Executing custom command {cmd:?} timed out.");
-            log::warn!(
-                "You can set command_timeout in your config to a higher value or set ignore_timeout to true for this module to allow longer-running commands to keep executing."
-            );
-            None
-        }
-        Some(status) => Some(status),
-    }
+    command.lossy_output().run()
 }
 
 /// Execute the given command capturing all output, and return whether it return 0
 fn exec_when(cmd: &str, config: &CustomConfig, context: &Context) -> bool {
     log::trace!("Running '{cmd}'");
 
-    if let Some(output) = shell_command(cmd, config, context) {
-        if !output.status.success() {
-            log::trace!("non-zero exit code '{:?}'", output.status.code());
-            log::trace!(
-                "stdout: {}",
-                std::str::from_utf8(&output.stdout).unwrap_or("<invalid utf8>")
-            );
-            log::trace!(
-                "stderr: {}",
-                std::str::from_utf8(&output.stderr).unwrap_or("<invalid utf8>")
-            );
+    match shell_command(cmd, config, context) {
+        Ok(_) => true,
+        Err(error) => {
+            log::debug!("Condition '{cmd}' was not met: {error}");
+            false
         }
-
-        output.status.success()
-    } else {
-        log::debug!("Cannot start command");
-
-        false
     }
 }
 
@@ -258,30 +228,15 @@ fn exec_command(cmd: &str, context: &Context, config: &CustomConfig) -> Option<S
         return Some("`to_be_escaped`".to_string());
     }
 
-    if let Some(output) = shell_command(cmd, config, context) {
-        if !output.status.success() {
-            log::trace!("Non-zero exit code '{:?}'", output.status.code());
-            log::trace!(
-                "stdout: {}",
-                std::str::from_utf8(&output.stdout).unwrap_or("<invalid utf8>")
-            );
-            log::trace!(
-                "stderr: {}",
-                std::str::from_utf8(&output.stderr).unwrap_or("<invalid utf8>")
-            );
-            return None;
-        }
-
-        Some(String::from_utf8_lossy(&output.stdout).into())
-    } else {
-        None
-    }
+    shell_command(cmd, config, context)
+        .ok()
+        .map(|output| output.stdout)
 }
 
 /// If the specified shell refers to `PowerShell`, adds the arguments "-Command -" to the
 /// given command.
 /// Returns `false` if the shell expects scripts as arguments, `true` if as `stdin`.
-fn handle_shell(command: &mut Command, shell: &str, shell_args: &[&str]) -> bool {
+fn handle_shell(command: &mut ContextCommand, shell: &str, shell_args: &[&str]) -> bool {
     let shell_exe = Path::new(shell).file_stem();
     let no_args = shell_args.is_empty();
 
@@ -310,7 +265,7 @@ fn handle_shell(command: &mut Command, shell: &str, shell_args: &[&str]) -> bool
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::io::Write;
 
     use crate::context::Shell;
     use crate::test::{COMMON_GIT_PROVIDERS, ModuleRenderer, fixture_repo};

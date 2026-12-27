@@ -56,14 +56,17 @@ jobs:
         run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
 
       - name: Setup | Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          save-if: ${{ env.CACHE_SAVE }}
+          shared-key: check
+          # cargo_check publishes the Linux cache.
+          save-if: ${{ env.CACHE_SAVE == 'true' && matrix.os != 'ubuntu-latest' }}
 
       - name: Build | Lint
         run: cargo clippy --workspace --locked -- -D warnings
 
   # Ensure that the project could be successfully compiled
+  # Feature checks and schema generation rebuild extra artifacts to limit cache size.
   cargo_check:
     name: Compile
     runs-on: ubuntu-latest
@@ -77,8 +80,9 @@ jobs:
         run: rustup toolchain install stable --profile minimal --no-self-update
 
       - name: Setup | Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          shared-key: check
           save-if: ${{ env.CACHE_SAVE }}
 
       - name: Build | Check
@@ -99,9 +103,10 @@ jobs:
         run: rustup toolchain install stable --profile minimal --no-self-update
 
       - name: Setup | Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          save-if: ${{ env.CACHE_SAVE }}
+          shared-key: check
+          save-if: false
 
       - name: Build | Check
         run: cargo check --workspace --locked --no-default-features
@@ -121,9 +126,10 @@ jobs:
         run: rustup toolchain install stable --profile minimal --no-self-update
 
       - name: Setup | Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          save-if: ${{ env.CACHE_SAVE }}
+          shared-key: check
+          save-if: false
 
       - name: Build | Check
         run: cargo check --workspace --locked --all-features
@@ -145,9 +151,10 @@ jobs:
         run: rustup toolchain install stable --profile minimal --no-self-update
 
       - name: Setup | Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          save-if: ${{ env.CACHE_SAVE }}
+          shared-key: check
+          save-if: false
 
       - name: Run | Generate Schema
         run: cargo run --locked --features config-schema -- config-schema > .github/config-schema.json
@@ -198,8 +205,10 @@ jobs:
           rustup default ${{ matrix.rust }}
 
       - name: Setup | Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          # Keep instrumented builds separate from cargo check.
+          shared-key: coverage
           save-if: ${{ env.CACHE_SAVE }}
 
       - name: Install cargo-llvm-cov

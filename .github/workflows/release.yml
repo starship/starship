@@ -44,7 +44,6 @@ jobs:
         uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
         with:
           command: release-pr
-          config: ${{ github.ref_name == 'v1-main' && '.github/release-plz-v1-main.toml' || 'release-plz.toml' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -75,7 +74,6 @@ jobs:
         uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
         with:
           command: release
-          config: ${{ github.ref_name == 'v1-main' && '.github/release-plz-v1-main.toml' || 'release-plz.toml' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -316,7 +314,7 @@ jobs:
       - name: Setup | Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.15.0
+          node-version: 26.15.1
 
       - name: Notarize | Build docs
         run: |

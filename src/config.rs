@@ -13,6 +13,7 @@ use std::clone::Clone;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::io::ErrorKind;
+use std::path::PathBuf;
 
 use toml::Value;
 
@@ -125,18 +126,19 @@ pub struct StarshipConfig {
 impl StarshipConfig {
     /// Initialize the Config struct
     pub fn initialize(config_file_path: Option<&OsStr>) -> Self {
-        Self::config_from_file(config_file_path)
-            .map(|config| Self {
-                config: Some(config),
-            })
-            .unwrap_or_default()
+        let paths: Vec<PathBuf> = config_file_path.map(PathBuf::from).into_iter().collect();
+        Self::initialize_from_paths(&paths).0
     }
 
-    /// Create a config from a starship configuration file
-    fn config_from_file(config_file_path: Option<&OsStr>) -> Option<toml::Table> {
-        let toml_content = Self::read_config_content_as_str(config_file_path)?;
+    /// Initialize the Config struct from an ordered list of candidate paths.
+    /// Returns the loaded config and the path of the file that was read, if any.
+    pub fn initialize_from_paths(paths: &[PathBuf]) -> (Self, Option<PathBuf>) {
+        let Some((path, toml_content)) = Self::read_config_content_from_paths(paths).ok().flatten()
+        else {
+            return (Self::default(), None);
+        };
 
-        match toml::from_str(&toml_content) {
+        let config = match toml::from_str(&toml_content) {
             Ok(parsed) => {
                 log::debug!("Config parsed: {parsed:?}");
                 Some(parsed)
@@ -145,33 +147,55 @@ impl StarshipConfig {
                 log::error!("Unable to parse the config file: {error}");
                 None
             }
-        }
+        };
+
+        (Self { config }, Some(path))
     }
 
     pub fn read_config_content_as_str(config_file_path: Option<&OsStr>) -> Option<String> {
-        if config_file_path.is_none() {
+        let paths: Vec<PathBuf> = config_file_path.map(PathBuf::from).into_iter().collect();
+        Self::read_config_content_from_paths(&paths)
+            .ok()
+            .flatten()
+            .map(|(_, content)| content)
+    }
+
+    /// Read the first existing config file from an ordered list of candidate paths.
+    /// Attempts reading directly (avoiding TOCTOU existence checks), falling through
+    /// to the next candidate only on `ErrorKind::NotFound`.
+    pub fn read_config_content_from_paths(
+        paths: &[PathBuf],
+    ) -> std::io::Result<Option<(PathBuf, String)>> {
+        if paths.is_empty() {
             log::debug!(
                 "Unable to determine `config_file_path`. Perhaps `utils::home_dir` is not defined on your platform?"
             );
-            return None;
+            return Ok(None);
         }
-        let config_file_path = config_file_path.as_ref().unwrap();
-        match utils::read_file(config_file_path) {
-            Ok(content) => {
-                log::trace!("Config file content: \"\n{content}\"");
-                Some(content)
-            }
-            Err(e) => {
-                let level = if e.kind() == ErrorKind::NotFound {
-                    log::Level::Debug
-                } else {
-                    log::Level::Error
-                };
 
-                log::log!(level, "Unable to read config file content: {e}");
-                None
+        log::trace!("Searching config file candidates: {paths:?}");
+
+        for config_file_path in paths {
+            match utils::read_file(config_file_path) {
+                Ok(content) => {
+                    log::debug!("Loaded config file from {config_file_path:?}");
+                    log::trace!("Config file content: \"\n{content}\"");
+                    return Ok(Some((config_file_path.clone(), content)));
+                }
+                Err(e) if e.kind() == ErrorKind::NotFound => {
+                    log::debug!("Config file not found at {config_file_path:?}: {e}");
+                }
+                Err(e) => {
+                    log::error!(
+                        "Unable to read config file content from {config_file_path:?}: {e}"
+                    );
+                    return Err(e);
+                }
             }
         }
+
+        log::debug!("No config file found in candidate paths: {paths:?}");
+        Ok(None)
     }
 
     /// Get the subset of the table for a module by its name
@@ -1055,6 +1079,54 @@ mod tests {
             StarshipConfig::read_config_content_as_str(None),
             "if the platform doesn't have utils::home_dir(), it should return None"
         );
+    }
+
+    #[test]
+    fn read_config_from_paths_prefers_first_existing_and_falls_back_on_not_found()
+    -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let xdg_path = dir.path().join("starship").join("config.toml");
+        let legacy_path = dir.path().join("starship.toml");
+
+        std::fs::write(&legacy_path, "add_newline = false\n")?;
+
+        // Only legacy exists -> falls back to legacy
+        let (found_path, content) = StarshipConfig::read_config_content_from_paths(&[
+            xdg_path.clone(),
+            legacy_path.clone(),
+        ])?
+        .expect("should read legacy config");
+        assert_eq!(found_path, legacy_path);
+        assert_eq!(content, "add_newline = false\n");
+
+        // Both exist -> XDG wins
+        std::fs::create_dir_all(xdg_path.parent().unwrap())?;
+        std::fs::write(&xdg_path, "add_newline = true\n")?;
+        let (found_path, content) = StarshipConfig::read_config_content_from_paths(&[
+            xdg_path.clone(),
+            legacy_path.clone(),
+        ])?
+        .expect("should read xdg config");
+        assert_eq!(found_path, xdg_path);
+        assert_eq!(content, "add_newline = true\n");
+
+        dir.close()
+    }
+
+    #[test]
+    fn read_config_from_paths_stops_on_non_not_found_error() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        // Create a directory where the primary config file is expected (causes InvalidData error)
+        let xdg_path = dir.path().join("starship").join("config.toml");
+        std::fs::create_dir_all(&xdg_path)?;
+        let legacy_path = dir.path().join("starship.toml");
+        std::fs::write(&legacy_path, "add_newline = false\n")?;
+
+        let error =
+            StarshipConfig::read_config_content_from_paths(&[xdg_path, legacy_path]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
+
+        dir.close()
     }
 
     /// Guard against schemars `$defs` collisions by requiring distinct IDs for nested `VecOr` types.
