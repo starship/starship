@@ -202,10 +202,12 @@ impl<'a> Context<'a> {
 
     /// Sets the context config, overwriting the existing config
     pub fn set_config(mut self, config: toml::Table) -> Self {
-        self.root_config = StarshipRootConfig::load(&config);
-        self.config = StarshipConfig {
-            config: Some(config),
-        };
+        self.config = StarshipConfig::from_table(config);
+        self.root_config = self
+            .config
+            .config
+            .as_ref()
+            .map_or_else(StarshipRootConfig::default, StarshipRootConfig::load);
         self
     }
 
@@ -251,6 +253,9 @@ impl<'a> Context<'a> {
 
     /// Check if `disabled` option of the module is true in configuration file.
     pub fn is_module_disabled_in_config(&self, name: &str) -> bool {
+        if let Some(disabled) = self.config.typed.is_module_disabled(name) {
+            return disabled;
+        }
         let config = self.config.get_module_config(name);
 
         // If the segment has "disabled" set to "true", don't show it

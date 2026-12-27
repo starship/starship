@@ -1,9 +1,6 @@
 use super::{Context, Module};
 
-use crate::config::ConfigFragment;
-use crate::configs::c::CConfig;
 use crate::configs::cc::CcConfig;
-use crate::configs::cpp::CppConfig;
 use crate::formatter::StringFormatter;
 use crate::formatter::VersionFormatter;
 
@@ -101,17 +98,17 @@ pub fn module<'a>(context: &'a Context, lang: Lang) -> Option<Module<'a>> {
             let lang = "c";
             let compilers = [("clang", "clang"), ("gcc", "Free Software Foundation")];
             let module = context.new_module(lang);
-            let config = CConfig::try_load_cow(module.config);
+            let config = &*context.config.typed.c;
 
-            create_module(context, lang, compilers, module, &config)
+            create_module(context, lang, compilers, module, config)
         }
         Lang::Cpp => {
             let lang = "cpp";
             let compilers = [("clang++", "clang"), ("g++", "Free Software Foundation")];
             let module = context.new_module(lang);
-            let config = CppConfig::try_load_cow(module.config);
+            let config = &*context.config.typed.cpp;
 
-            create_module(context, lang, compilers, module, &config)
+            create_module(context, lang, compilers, module, config)
         }
     }
 }

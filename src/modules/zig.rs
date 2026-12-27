@@ -1,14 +1,12 @@
 use super::{Context, Module};
 
-use crate::config::ConfigFragment;
-use crate::configs::zig::ZigConfig;
 use crate::formatter::StringFormatter;
 use crate::formatter::VersionFormatter;
 
 /// Creates a module with the current Zig version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("zig");
-    let config = ZigConfig::try_load_cow(module.config);
+    let config = &*context.config.typed.zig;
 
     if !config.detect.is_match(context) {
         return None;

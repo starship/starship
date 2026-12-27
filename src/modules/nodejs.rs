@@ -1,7 +1,5 @@
 use super::{Context, Module};
 
-use crate::config::ConfigFragment;
-use crate::configs::nodejs::NodejsConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
 
 use regex::Regex;
@@ -14,7 +12,7 @@ use std::sync::LazyLock;
 /// Creates a module with the current Node.js version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("nodejs");
-    let config = NodejsConfig::try_load_cow(module.config);
+    let config = &*context.config.typed.nodejs;
     let is_js_project = config.detect.is_match(context);
 
     let is_esy_project = context

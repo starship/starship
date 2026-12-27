@@ -78,7 +78,7 @@ pub fn default_context() -> Context<'static> {
         PathBuf::new(),
         Env::default(),
     );
-    context.config = StarshipConfig { config: None };
+    context.config = StarshipConfig::default();
     #[cfg(feature = "battery")]
     {
         context.battery_info_provider = &NoBattery;

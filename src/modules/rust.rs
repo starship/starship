@@ -10,7 +10,6 @@ use serde::Deserialize;
 
 use super::{Context, Module};
 
-use crate::config::ConfigFragment;
 use crate::configs::rust::RustConfig;
 use crate::formatter::{StringFormatter, VersionFormatter};
 use crate::utils::{create_command, read_file};
@@ -160,7 +159,7 @@ impl RustToolchainInfo {
 /// Creates a module with the current Rust version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("rust");
-    let config = RustConfig::try_load_cow(module.config);
+    let config = &*context.config.typed.rust;
 
     if !config.detect.is_match(context) {
         return None;
@@ -179,7 +178,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 _ => None,
             })
             .map(|variable| match variable {
-                "version" => get_module_version(context, &config, &toolchain_info).map(Ok),
+                "version" => get_module_version(context, config, &toolchain_info).map(Ok),
                 "numver" => get_module_numeric_version(context, &toolchain_info).map(Ok),
                 "toolchain" => get_toolchain_name(context, &toolchain_info).map(Ok),
                 _ => None,

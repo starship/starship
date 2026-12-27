@@ -495,6 +495,12 @@ impl<T> Default for LazyConfig<T> {
     }
 }
 
+impl<T> LazyConfig<T> {
+    pub fn new(value: T) -> Self {
+        Self(Some(Box::new(value)))
+    }
+}
+
 impl<T: Default> LazyConfig<T> {
     pub fn get_or_init_mut(&mut self) -> &mut T {
         self.0.get_or_insert_with(|| Box::new(T::default()))

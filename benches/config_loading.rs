@@ -1,11 +1,11 @@
-//! Benchmark current Rust module configuration loading.
+//! Benchmark current Rust module configuration loading and hybrid config parsing.
 //!
 //! Run with `cargo bench --bench config_loading`. Only parsing groups include TOML parsing.
 
 use std::sync::OnceLock;
 
 use starship::{
-    config::{ConfigFragment, ModuleConfig},
+    config::{ConfigFragment, ModuleConfig, StarshipConfig},
     configs::rust::RustConfig,
 };
 use toml::Value;
@@ -103,3 +103,82 @@ mod missing_config {
         divan::black_box(RustConfig::default());
     }
 }
+
+const HYBRID_FIXTURES: [(&str, &str); 2] = [
+    (
+        "preset",
+        include_str!("../docs/public/presets/toml/tokyo-night.toml"),
+    ),
+    (
+        "many_modules",
+        r#"
+add_newline = false
+format = "$all$character"
+
+[character]
+success_symbol = "[>](bold green)"
+
+[python]
+symbol = "PY "
+
+[git_branch]
+style = "bold purple"
+
+[rust]
+symbol = "Rust "
+detect_files = ["Cargo.toml", "Cargo.lock"]
+detect_extensions = ["rs", "rlib"]
+
+[cpp]
+symbol = "C++ "
+detect_files = ["CMakeLists.txt", "Makefile"]
+
+[nodejs]
+symbol = "JS "
+detect_files = ["package.json"]
+
+[golang]
+symbol = "Go "
+detect_folders = ["src"]
+
+[zig]
+symbol = "Zig "
+detect_files = ["build.zig"]
+
+[fortran]
+symbol = "F "
+detect_files = ["Makefile"]
+
+[c]
+symbol = "C "
+detect_files = ["Makefile"]
+"#,
+    ),
+];
+
+macro_rules! hybrid_config_benches {
+    ($name:ident, $index:expr) => {
+        #[divan::bench_group(name = stringify!($name))]
+        mod $name {
+            use super::*;
+
+            #[divan::bench]
+            fn typed() {
+                divan::black_box(
+                    StarshipConfig::from_toml_str(divan::black_box(HYBRID_FIXTURES[$index].1))
+                        .unwrap(),
+                );
+            }
+
+            #[divan::bench]
+            fn table() {
+                let table: toml::Table =
+                    toml::from_str(divan::black_box(HYBRID_FIXTURES[$index].1)).unwrap();
+                divan::black_box(table);
+            }
+        }
+    };
+}
+
+hybrid_config_benches!(hybrid_preset, 0);
+hybrid_config_benches!(hybrid_many_modules, 1);

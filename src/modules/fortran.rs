@@ -2,17 +2,13 @@ use std::{borrow::Cow, ops::Deref, sync::LazyLock};
 
 use semver::Version;
 
-use crate::{
-    config::ConfigFragment,
-    configs::fortran::FortranConfig,
-    formatter::{StringFormatter, VersionFormatter},
-};
+use crate::formatter::{StringFormatter, VersionFormatter};
 
 use super::{Context, Module};
 
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("fortran");
-    let config = FortranConfig::try_load_cow(module.config);
+    let config = &*context.config.typed.fortran;
 
     if !config.detect.is_match(context) {
         return None;

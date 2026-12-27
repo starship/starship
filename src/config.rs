@@ -497,35 +497,144 @@ where
     }
 }
 
+macro_rules! define_typed_modules {
+    ($($name:ident: $ty:ty),* $(,)?) => {
+        /// Directly deserialized module configs that bypass `toml::Value`.
+        #[derive(Debug, Default)]
+        pub struct TypedModules {
+            $(pub $name: LazyConfig<$ty>,)*
+        }
+
+        impl TypedModules {
+            /// Returns `Some(disabled)` for directly deserialized modules, or `None` for unmigrated modules.
+            pub fn is_module_disabled(&self, name: &str) -> Option<bool> {
+                match name {
+                    $(stringify!($name) => Some(self.$name.disabled),)*
+                    _ => None,
+                }
+            }
+
+            fn deserialize_field<'de, A>(&mut self, key: &str, map: &mut A) -> Result<bool, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                match key {
+                    $(stringify!($name) => {
+                        deserialize_typed_module(&mut self.$name, map)?;
+                        Ok(true)
+                    })*
+                    _ => Ok(false),
+                }
+            }
+
+            fn extract_from_table(table: &mut toml::Table) -> Self {
+                let mut typed = Self::default();
+                $(
+                    if let Some(val) = table.remove(stringify!($name)) {
+                        typed.$name = LazyConfig::new(<$ty>::load(&val));
+                    }
+                )*
+                typed
+            }
+        }
+    };
+}
+
+define_typed_modules! {
+    c: crate::configs::c::CConfig,
+    cpp: crate::configs::cpp::CppConfig,
+    fortran: crate::configs::fortran::FortranConfig,
+    golang: crate::configs::go::GoConfig,
+    nodejs: crate::configs::nodejs::NodejsConfig,
+    rust: crate::configs::rust::RustConfig,
+    zig: crate::configs::zig::ZigConfig,
+}
+
+fn deserialize_typed_module<'de, T, A>(
+    slot: &mut LazyConfig<T>,
+    map: &mut A,
+) -> Result<(), A::Error>
+where
+    T: Default + Deserialize<'de>,
+    A: serde::de::MapAccess<'de>,
+{
+    if let Err(err) = map.next_value_seed(InPlaceSeed(slot)) {
+        log::warn!("Failed to load config value: {err}");
+        *slot = LazyConfig::default();
+    }
+    Ok(())
+}
+
 /// Root config of starship.
 #[derive(Default)]
 pub struct StarshipConfig {
     pub config: Option<toml::Table>,
+    pub typed: TypedModules,
 }
 
 impl StarshipConfig {
     /// Initialize the Config struct
     pub fn initialize(config_file_path: Option<&OsStr>) -> Self {
-        Self::config_from_file(config_file_path)
-            .map(|config| Self {
-                config: Some(config),
-            })
-            .unwrap_or_default()
-    }
+        let Some(toml_content) = Self::read_config_content_as_str(config_file_path) else {
+            return Self::default();
+        };
 
-    /// Create a config from a starship configuration file
-    fn config_from_file(config_file_path: Option<&OsStr>) -> Option<toml::Table> {
-        let toml_content = Self::read_config_content_as_str(config_file_path)?;
-
-        match toml::from_str(&toml_content) {
+        match Self::from_toml_str(&toml_content) {
             Ok(parsed) => {
-                log::debug!("Config parsed: {parsed:?}");
-                Some(parsed)
+                log::debug!("Config parsed: {:?}", parsed.config);
+                parsed
             }
             Err(error) => {
                 log::error!("Unable to parse the config file: {error}");
-                None
+                Self::default()
             }
+        }
+    }
+
+    /// Parse a TOML configuration string directly into typed modules where supported,
+    /// keeping unmigrated modules and root keys in the fallback `toml::Table`.
+    pub fn from_toml_str(toml_content: &str) -> Result<Self, toml::de::Error> {
+        struct HybridConfigVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for HybridConfigVisitor {
+            type Value = StarshipConfig;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a starship configuration table")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                let mut typed = TypedModules::default();
+                let mut table = toml::Table::new();
+
+                while let Some(key) = map.next_key::<Cow<'de, str>>()? {
+                    if !typed.deserialize_field(&key, &mut map)? {
+                        let value: Value = map.next_value()?;
+                        table.insert(key.into_owned(), value);
+                    }
+                }
+
+                Ok(StarshipConfig {
+                    config: Some(table),
+                    typed,
+                })
+            }
+        }
+
+        let deserializer = toml::Deserializer::parse(toml_content)?;
+        deserializer.deserialize_map(HybridConfigVisitor)
+    }
+
+    /// Construct a `StarshipConfig` from an existing `toml::Table`, extracting supported
+    /// modules into `typed`.
+    pub fn from_table(mut table: toml::Table) -> Self {
+        let typed = TypedModules::extract_from_table(&mut table);
+        Self {
+            config: Some(table),
+            typed,
         }
     }
 
@@ -1853,5 +1962,106 @@ mod tests {
             CommandList::Static(&[&["cc", "--version"]]),
             CommandList::Owned(vec![vec![Box::from("cc"), Box::from("-v")]])
         );
+    }
+
+    #[test]
+    fn test_starship_config_hybrid_direct_parsing_and_fallback() {
+        let parsed = StarshipConfig::from_toml_str(
+            r#"
+            add_newline = false
+
+            [rust]
+            symbol = "RS "
+            style = "green"
+            detect_files = ["Cargo.lock"]
+
+            [cpp]
+            disabled = false
+
+            [python]
+            symbol = "PY "
+            "#,
+        )
+        .unwrap();
+
+        // Supported modules are deserialized directly into `typed` and absent from fallback table
+        assert!(parsed.typed.rust.is_configured());
+        assert_eq!(&*parsed.typed.rust.symbol, "RS ");
+        assert_eq!(&*parsed.typed.rust.style, "green");
+        assert_eq!(parsed.typed.rust.detect.detect_files, ["Cargo.lock"]);
+        assert!(parsed.typed.cpp.is_configured());
+        assert!(!parsed.typed.cpp.disabled);
+
+        // Unconfigured supported modules stay unallocated
+        assert!(!parsed.typed.zig.is_configured());
+        assert!(!parsed.typed.golang.is_configured());
+        assert_eq!(parsed.typed.is_module_disabled("zig"), Some(false));
+        assert_eq!(parsed.typed.is_module_disabled("cpp"), Some(false));
+        assert_eq!(parsed.typed.is_module_disabled("python"), None);
+
+        // Fallback table keeps root options and unmigrated modules, not migrated ones
+        let table = parsed.config.as_ref().unwrap();
+        assert_eq!(table.get("add_newline"), Some(&Value::Boolean(false)));
+        assert!(table.contains_key("python"));
+        assert!(!table.contains_key("rust"));
+        assert!(!table.contains_key("cpp"));
+    }
+
+    #[test]
+    fn test_starship_config_hybrid_isolates_per_module_errors() {
+        let parsed = StarshipConfig::from_toml_str(
+            r#"
+            add_newline = false
+
+            [rust]
+            symbol = "BAD "
+            disabled = "not_a_bool"
+
+            golang = 42
+
+            [zig]
+            symbol = "ZIG "
+            unknown_option = true
+
+            [python]
+            symbol = "PY "
+            "#,
+        )
+        .unwrap();
+
+        // Faulty modules fall back to defaults without aborting parsing of other modules
+        assert!(!parsed.typed.rust.is_configured());
+        assert_eq!(&*parsed.typed.rust.symbol, "🦀 ");
+        assert!(!parsed.typed.golang.is_configured());
+
+        // Subsequent typed module (even with an unknown key) still loads cleanly
+        assert!(parsed.typed.zig.is_configured());
+        assert_eq!(&*parsed.typed.zig.symbol, "ZIG ");
+
+        // Root keys and unmigrated modules remain intact
+        let table = parsed.config.as_ref().unwrap();
+        assert_eq!(table.get("add_newline"), Some(&Value::Boolean(false)));
+        assert!(table.contains_key("python"));
+    }
+
+    #[test]
+    fn test_starship_config_from_table_extracts_typed_modules() {
+        let table = toml::toml! {
+            add_newline = false
+            [rust]
+            symbol = "RS "
+            [python]
+            symbol = "PY "
+        };
+        let config = StarshipConfig::from_table(table);
+        assert!(config.typed.rust.is_configured());
+        assert_eq!(&*config.typed.rust.symbol, "RS ");
+        assert!(!config.typed.zig.is_configured());
+        assert_eq!(config.typed.is_module_disabled("cpp"), Some(true));
+
+        let remaining = config.config.as_ref().unwrap();
+        assert!(!remaining.contains_key("rust"));
+        assert!(remaining.contains_key("python"));
+        assert_eq!(remaining.get("add_newline"), Some(&Value::Boolean(false)));
     }
 }

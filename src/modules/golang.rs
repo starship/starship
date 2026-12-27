@@ -1,7 +1,5 @@
 use super::{Context, Module};
 
-use crate::config::ConfigFragment;
-use crate::configs::go::GoConfig;
 use crate::formatter::StringFormatter;
 use crate::formatter::VersionFormatter;
 
@@ -14,7 +12,7 @@ use std::sync::LazyLock;
 /// Creates a module with the current Go version
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("golang");
-    let config = GoConfig::try_load_cow(module.config);
+    let config = &*context.config.typed.golang;
     if !config.detect.is_match(context) {
         return None;
     }
