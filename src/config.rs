@@ -1098,7 +1098,7 @@ mod tests {
             AnsiStyle::new().fg(Color::Green)
         );
 
-        let bg_override = <StyleWrapper>::from_config(&Value::from("bg:prev_bg blue"))
+        let bg_override = <StyleWrapper>::from_config(&Value::from("bg:prev_bg bg:blue"))
             .unwrap()
             .0;
         assert_eq!(bg_override.bg, None);
