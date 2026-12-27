@@ -1,0 +1,117 @@
+# Git Status
+
+`git_status`组件通过相应的符号显示您当前目录中 git 仓库的状态。
+
+> [!TIP] The Git Status module is very slow in Windows directories (for example under `/mnt/c/`) when in a WSL environment.
+> You can disable the module or use the `windows_starship` option to use a Windows-native Starship executable to compute `git_status` for those paths.
+
+### 配置项
+
+| 选项                     | 默认值                                           | 描述                                                                                                          |
+| ---------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `format`               | `'([\[$all_status$ahead_behind\]]($style) )'` | The default format for `git_status`                                                                         |
+| `conflicted`           | `'='`                                         | The format shown when this branch has merge conflicts.                                                      |
+| `ahead`                | `'⇡'`                                         | The format shown when this branch is ahead of the branch being tracked.                                     |
+| `behind`               | `'⇣'`                                         | The format shown when this branch is behind the branch being tracked.                                       |
+| `diverged`             | `'⇕'`                                         | The format shown when this branch has diverged from the branch being tracked.                               |
+| `up_to_date`           | `''`                                          | The format shown when this branch is up to date with the branch being tracked.                              |
+| `untracked`            | `'?'`                                         | The format shown when there are untracked files in the working directory.                                   |
+| `stashed`              | `'\$'`                                        | The format shown when a stash exists for the local repository.                                              |
+| `modified`             | `'!'`                                         | The format shown when there are file modifications in the working directory.                                |
+| `staged`               | `'+'`                                         | The format shown when a new file has been added to the staging area.                                        |
+| `renamed`              | `'»'`                                         | The format shown when a renamed file has been added to the staging area.                                    |
+| `deleted`              | `'✘'`                                         | The format shown when a file's deletion has been added to the staging area.                                 |
+| `typechanged`          | `""`                                          | The format shown when a file's type has been changed in the staging area.                                   |
+| `style`                | `'bold red'`                                  | 此组件的样式。                                                                                                     |
+| `ignore_submodules`    | `false`                                       | 忽略子模块的更改.                                                                                                   |
+| `worktree_added`       | `""`                                          | The format shown when a new file has been added in the working directory.                                   |
+| `worktree_deleted`     | `""`                                          | The format shown when a file has been deleted in the working directory.                                     |
+| `worktree_modified`    | `""`                                          | The format shown when a file has been modified in the working directory.                                    |
+| `worktree_typechanged` | `""`                                          | The format shown when a file's type has been changed in the working directory.                              |
+| `index_added`          | `""`                                          | The format shown when a new file has been added to the staging area.                                        |
+| `index_deleted`        | `""`                                          | The format shown when a file has been deleted from the staging area.                                        |
+| `index_modified`       | `""`                                          | The format shown when a file has been modified in the staging area.                                         |
+| `index_typechanged`    | `""`                                          | The format shown when a file's type has been changed in the staging area.                                   |
+| `disabled`             | `false`                                       | 禁用 `git_status` 组件。                                                                                         |
+| `windows_starship`     |                                               | Use this (Linux) path to a Windows Starship executable to render `git_status` when on Windows paths in WSL. |
+| `use_git_executable`   | `false`                                       | Do not use `gitoxide` for computing the status, but use the `git` executable instead.                       |
+
+### 变量
+
+The following variables can be used in `format`:
+
+| 字段                     | 描述                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `all_status`           | Shortcut for `$conflicted$stashed$deleted$renamed$modified$typechanged$staged$untracked`.                     |
+| `ahead_behind`         | Displays `diverged`, `ahead`, `behind` or `up_to_date` format string based on the current status of the repo. |
+| `conflicted`           | Displays `conflicted` when this branch has merge conflicts.                                                   |
+| `untracked`            | Displays `untracked` when there are untracked files in the working directory.                                 |
+| `stashed`              | Displays `stashed` when a stash exists for the local repository.                                              |
+| `modified`             | Displays `modified` when there are file modifications in the working directory.                               |
+| `staged`               | Displays `staged` when a new file has been added to the staging area.                                         |
+| `renamed`              | Displays `renamed` when a renamed file has been added to the staging area.                                    |
+| `deleted`              | Displays `deleted` when a file's deletion has been added to the staging area.                                 |
+| `typechanged`          | Displays `typechanged` when a file's type has been changed in the staging area.                               |
+| `worktree_added`       | Displays `worktree_added` when a new file has been added in the working directory.                            |
+| `worktree_deleted`     | Displays `worktree_deleted` when a file's been deleted in the working directory.                              |
+| `worktree_modified`    | Displays `worktree_modified` when a file's been modified in the working directory.                            |
+| `worktree_typechanged` | Displays `worktree_typechanged` when a file's type has been changed in the working directory.                 |
+| `index_added`          | Displays `index_added` when a new file has been added to the staging area.                                    |
+| `index_deleted`        | Displays `index_deleted` when a file has been deleted from the staging area.                                  |
+| `index_modified`       | Displays `index_modified` when a file has been modified in the staging area.                                  |
+| `index_typechanged`    | Displays `index_typechanged` when a file's type has been changed in the staging area.                         |
+| style\*                | Mirrors the value of option `style`                                                                           |
+
+\*: 此变量只能作为样式字符串的一部分使用
+
+The following variables can be used in `diverged`:
+
+| 字段             | 描述                                             |
+| -------------- | ---------------------------------------------- |
+| `ahead_count`  | Number of commits ahead of the tracking branch |
+| `behind_count` | Number of commits behind the tracking branch   |
+
+The following variables can be used in `conflicted`, `ahead`, `behind`, `untracked`, `stashed`, `modified`, `staged`, `renamed`, `deleted`, `typechanged`, `worktree_added`, `worktree_deleted`, `worktree_modified`, `worktree_typechanged`, `index_added`, `index_deleted`, `index_modified`, and `index_typechanged`:
+
+| 字段      | 描述        |
+| ------- | --------- |
+| `count` | 显示相应的文件数量 |
+
+### 示例
+
+```toml
+# ~/.config/starship.toml
+
+[git_status]
+conflicted = '🏳'
+ahead = '🏎💨'
+behind = '😰'
+diverged = '😵'
+up_to_date = '✓'
+untracked = '🤷'
+stashed = '📦'
+modified = '📝'
+staged = '[++\($count\)](green)'
+renamed = '👅'
+deleted = '🗑'
+```
+
+Show ahead/behind count of the branch being tracked
+
+```toml
+# ~/.config/starship.toml
+
+[git_status]
+ahead = '⇡${count}'
+diverged = '⇕⇡${ahead_count}⇣${behind_count}'
+behind = '⇣${count}'
+```
+
+Use Windows Starship executable on Windows paths in WSL
+
+```toml
+# ~/.config/starship.toml
+
+[git_status]
+windows_starship = '/mnt/c/Users/username/scoop/apps/starship/current/starship.exe'
+```

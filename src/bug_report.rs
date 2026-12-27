@@ -235,17 +235,11 @@ fn get_config_path(shell: &str) -> Option<PathBuf> {
 }
 
 fn get_starship_config() -> String {
-    std::env::var("STARSHIP_CONFIG")
-        .map(PathBuf::from)
+    let paths = crate::context::get_config_paths(&crate::context::Env::default());
+    crate::config::StarshipConfig::read_config_content_from_paths(&paths)
         .ok()
-        .or_else(|| {
-            utils::home_dir().map(|mut home_dir| {
-                home_dir.push(".config/starship.toml");
-                home_dir
-            })
-        })
-        .and_then(|config_path| utils::read_file(config_path).ok())
-        .unwrap_or_else(|| UNKNOWN_CONFIG.to_string())
+        .flatten()
+        .map_or_else(|| UNKNOWN_CONFIG.to_string(), |(_, content)| content)
 }
 
 fn get_shell_version(shell: &str) -> String {
