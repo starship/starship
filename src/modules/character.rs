@@ -175,7 +175,7 @@ mod test {
         let actual = ModuleRenderer::new("character")
             .config(toml::toml! {
                 [character]
-                vicmd_symbol = "[V](bold green)"
+                vimcmd_symbol = "[V](bold green)"
             })
             .shell(Shell::Zsh)
             .keymap("vicmd")
@@ -210,7 +210,7 @@ mod test {
         let actual = ModuleRenderer::new("character")
             .config(toml::toml! {
                 [character]
-                vicmd_symbol = "[V](bold green)"
+                vimcmd_symbol = "[V](bold green)"
             })
             .shell(Shell::Fish)
             .keymap("default")
@@ -263,7 +263,7 @@ mod test {
         let actual = ModuleRenderer::new("character")
             .config(toml::toml! {
                 [character]
-                vicmd_symbol = "[V](bold green)"
+                vimcmd_symbol = "[V](bold green)"
             })
             .shell(Shell::Cmd)
             .keymap("vi")
@@ -295,7 +295,7 @@ mod test {
         let actual = ModuleRenderer::new("character")
             .config(toml::toml! {
                 [character]
-                vicmd_symbol = "[V](bold green)"
+                vimcmd_symbol = "[V](bold green)"
             })
             .shell(Shell::PowerShell)
             .keymap("vi")

@@ -5,6 +5,9 @@ When enabled, the module will be shown if any of the following conditions are me
 
 - The current directory contains a file with the `.fnl` extension
 
+> [!WARNING]
+> The legacy `detect_extentions` typo alias has been removed. Use `detect_extensions` instead.
+
 > [!TIP]
 > This module is disabled by default.
 > To enable it, set `disabled` to `false` in your configuration file.

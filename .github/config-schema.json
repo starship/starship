@@ -1030,7 +1030,6 @@
     "jobs": {
       "$ref": "#/$defs/JobsConfig",
       "default": {
-        "threshold": 1,
         "symbol_threshold": 1,
         "number_threshold": 2,
         "format": "[$symbol$number]($style) ",
@@ -1081,8 +1080,6 @@
         "format": "[$symbol$context( \\($namespace\\))]($style) in ",
         "style": "cyan bold",
         "disabled": true,
-        "context_aliases": {},
-        "user_aliases": {},
         "detect_extensions": [],
         "detect_files": [],
         "detect_folders": [],
@@ -5051,11 +5048,6 @@
     "JobsConfig": {
       "type": "object",
       "properties": {
-        "threshold": {
-          "type": "integer",
-          "format": "int64",
-          "default": 1
-        },
         "symbol_threshold": {
           "type": "integer",
           "format": "int64",
@@ -5209,20 +5201,6 @@
         "disabled": {
           "type": "boolean",
           "default": true
-        },
-        "context_aliases": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          },
-          "default": {}
-        },
-        "user_aliases": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          },
-          "default": {}
         },
         "detect_extensions": {
           "type": "array",

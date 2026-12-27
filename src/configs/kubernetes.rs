@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 #[derive(Clone, Deserialize, Serialize)]
 #[cfg_attr(
@@ -13,8 +12,6 @@ pub struct KubernetesConfig<'a> {
     pub format: &'a str,
     pub style: &'a str,
     pub disabled: bool,
-    pub context_aliases: HashMap<String, &'a str>,
-    pub user_aliases: HashMap<String, &'a str>,
     pub detect_extensions: Vec<&'a str>,
     pub detect_files: Vec<&'a str>,
     pub detect_folders: Vec<&'a str>,
@@ -29,8 +26,6 @@ impl Default for KubernetesConfig<'_> {
             format: "[$symbol$context( \\($namespace\\))]($style) in ",
             style: "cyan bold",
             disabled: true,
-            context_aliases: HashMap::new(),
-            user_aliases: HashMap::new(),
             detect_extensions: vec![],
             detect_files: vec![],
             detect_folders: vec![],

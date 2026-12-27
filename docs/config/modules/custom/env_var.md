@@ -8,6 +8,10 @@ any of the following conditions are met:
 - The selected environment variable is defined
 - The selected environment variable is not defined, but the `default` configuration option is
 
+> [!WARNING]
+> The legacy single-instance `[env_var]` configuration is no longer supported.
+> Define each environment variable as a named instance, such as `[env_var.SHELL]`.
+
 > [!TIP]
 > The order in which env_var modules are shown can be individually set by including
 > `${env_var.foo}` in the top level `format` (as it includes a dot, you need to use `${...}`).
@@ -54,7 +58,7 @@ any of the following conditions are met:
 ```toml
 # ~/.config/starship.toml
 
-[env_var]
+[env_var.SHELL]
 variable = 'SHELL'
 default = 'unknown shell'
 ```

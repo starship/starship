@@ -266,14 +266,8 @@ builtin_modules! {
 pub fn handle<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
     let start: Instant = Instant::now();
     let mut m: Option<Module> = match module {
-        "env_var" => env_var::module(None, context),
-        env if env.starts_with("env_var.") => {
-            env_var::module(env.strip_prefix("env_var."), context)
-        }
-        custom if custom.starts_with("custom.") => {
-            // SAFETY: We just checked that the module starts with "custom."
-            custom::module(custom.strip_prefix("custom.").unwrap(), context)
-        }
+        env if let Some(name) = env.strip_prefix("env_var.") => env_var::module(name, context),
+        custom if let Some(name) = custom.strip_prefix("custom.") => custom::module(name, context),
         _ => match builtin(module) {
             Some(builtin) => (builtin.render)(context),
             None => {

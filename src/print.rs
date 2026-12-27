@@ -407,12 +407,7 @@ fn handle_module<'a>(
         // custom.<name> and env_var.<name> are special cases and handle disabled modules themselves
         modules.extend(modules::handle(module, context));
     } else if matches!(module, "custom" | "env_var") {
-        // env var is a spacial case and may contain a top-level module definition
-        if module == "env_var" {
-            modules.extend(modules::handle(module, context));
-        }
-
-        // Write out all custom modules, except for those that are explicitly set
+        // Write out all named custom/env_var modules, except for those that are explicitly set
         modules.extend(
             context
                 .config
@@ -423,8 +418,7 @@ fn handle_module<'a>(
                 .collect::<Vec<_>>()
                 .par_iter()
                 .filter_map(|(child, config)| {
-                    // Some env var keys may be part of a top-level module definition
-                    if module == "env_var" && !config.is_table() {
+                    if !config.is_table() {
                         None
                     } else if should_add_implicit_module(module, child, config, module_list) {
                         Some(modules::handle(&format!("{module}.{child}"), context))
@@ -829,19 +823,33 @@ mod test {
     fn env_expands() {
         let mut context = default_context().set_config(toml::toml! {
                 format="$env_var"
-                [env_var]
-                format="$env_value"
-                variable = "a"
                 [env_var.b]
                 format="$env_value"
                 [env_var.c]
                 format="$env_value"
         });
-        context.env.insert("a", "a".to_string());
         context.env.insert("b", "b".to_string());
         context.env.insert("c", "c".to_string());
 
-        let expected = String::from("\nabc");
+        let expected = String::from("\nbc");
+        let actual = get_prompt(&context);
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn env_legacy_config_is_ignored() {
+        let mut context = default_context().set_config(toml::toml! {
+                format="$env_var"
+                [env_var]
+                format="$env_value"
+                variable = "legacy"
+                [env_var.a]
+                format="$env_value"
+        });
+        context.env.insert("legacy", "legacy".to_string());
+        context.env.insert("a", "a".to_string());
+
+        let expected = String::from("\na");
         let actual = get_prompt(&context);
         assert_eq!(expected, actual);
     }
@@ -873,9 +881,6 @@ mod test {
     fn env_mixed() {
         let mut context = default_context().set_config(toml::toml! {
                 format="${env_var.c}$env_var${env_var.b}"
-                [env_var]
-                format="$env_value"
-                variable = "d"
                 [env_var.a]
                 format="$env_value"
                 [env_var.b]
@@ -886,9 +891,8 @@ mod test {
         context.env.insert("a", "a".to_string());
         context.env.insert("b", "b".to_string());
         context.env.insert("c", "c".to_string());
-        context.env.insert("d", "d".to_string());
 
-        let expected = String::from("\ncdab");
+        let expected = String::from("\ncab");
         let actual = get_prompt(&context);
         assert_eq!(expected, actual);
     }

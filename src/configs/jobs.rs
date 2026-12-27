@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 )]
 #[serde(default)]
 pub struct JobsConfig<'a> {
-    pub threshold: i64,
     pub symbol_threshold: i64,
     pub number_threshold: i64,
     pub format: &'a str,
@@ -20,7 +19,6 @@ pub struct JobsConfig<'a> {
 impl Default for JobsConfig<'_> {
     fn default() -> Self {
         Self {
-            threshold: 1,
             symbol_threshold: 1,
             number_threshold: 2,
             format: "[$symbol$number]($style) ",
