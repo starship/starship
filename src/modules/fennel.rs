@@ -8,6 +8,10 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("fennel");
     let config = FennelConfig::try_load(module.config);
 
+    if config.disabled {
+        return None;
+    }
+
     let is_fnl_project = context
         .try_begin_scan()?
         .set_files(&config.detect_files)
@@ -90,9 +94,24 @@ mod tests {
     fn folder_with_fennel_files() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         File::create(dir.path().join("man.fnl"))?.sync_all()?;
-        let actual = ModuleRenderer::new("fennel").path(dir.path()).collect();
+        let actual = ModuleRenderer::new("fennel")
+            .config(toml::toml! {
+                [fennel]
+                disabled = false
+            })
+            .path(dir.path())
+            .collect();
         let expected = Some(format!("via {}", Color::Green.bold().paint("🧅 v1.2.1 ")));
         assert_eq!(expected, actual);
+        dir.close()
+    }
+
+    #[test]
+    fn folder_with_fennel_files_disabled_by_default() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        File::create(dir.path().join("man.fnl"))?.sync_all()?;
+        let actual = ModuleRenderer::new("fennel").path(dir.path()).collect();
+        assert_eq!(None, actual);
         dir.close()
     }
 

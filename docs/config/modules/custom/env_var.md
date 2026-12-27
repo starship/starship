@@ -1,10 +1,12 @@
 # Environment Variable
 
-The `env_var` module displays the current value of a selected environment variables.
-The module will be shown only if any of the following conditions are met:
+The `env_var` module displays the current value of a selected environment variable.
+A variable is selected by the `variable` configuration option, or for a named module such as
+`[env_var.USER]` by the module name when `variable` is not set. The module will be shown only if
+any of the following conditions are met:
 
-- The `variable` configuration option matches an existing environment variable
-- The `variable` configuration option is not defined, but the `default` configuration option is
+- The selected environment variable is defined
+- The selected environment variable is not defined, but the `default` configuration option is
 
 > [!TIP]
 > The order in which env_var modules are shown can be individually set by including

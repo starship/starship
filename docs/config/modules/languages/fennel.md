@@ -5,6 +5,10 @@ By default the module will be shown if any of the following conditions are met:
 
 - The current directory contains a file with the `.fnl` extension
 
+> [!TIP]
+> This module is disabled by default.
+> To enable it, set `disabled` to `false` in your configuration file.
+
 ### Options
 
 | Option              | Default                              | Description                                                               |
@@ -34,5 +38,6 @@ By default the module will be shown if any of the following conditions are met:
 # ~/.config/starship.toml
 
 [fennel]
+disabled = false
 symbol = '⫰ '
 ```
