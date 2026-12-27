@@ -1,7 +1,7 @@
 # Fennel
 
 The `fennel` module shows the currently installed version of [Fennel](https://fennel-lang.org).
-By default the module will be shown if any of the following conditions are met:
+When enabled, the module will be shown if any of the following conditions are met:
 
 - The current directory contains a file with the `.fnl` extension
 
