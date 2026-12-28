@@ -44,7 +44,7 @@ it would have been `nixpkgs/pkgs`.
 Each rule runs in order on the visible path (or independently on each non-empty region `before_root_path`, `repo_root`, and `path` when repository root styling is active):
 
 - Literal rules (`regex = false`, the default) replace all occurrences within each region.
-- Regex rules (`regex = true`) use [Rust's regular expressions](https://docs.rs/regex/latest/regex/#syntax) and replace the first match within each region, supporting capture expansion (`$1`, `${name}`, etc.).
+- Regex rules (`regex = true`) use [Rust's regular expressions](https://docs.rs/regex/latest/regex/#syntax) and replace all matches within each region, supporting capture expansion (`$1`, `${name}`, etc.).
 - Replacement text is never re-parsed as a path, so inserting `/` does not change which directories fit within `truncation_length`.
 
 It takes an array of the following key/value pairs:

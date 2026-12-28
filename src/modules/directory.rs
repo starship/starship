@@ -268,7 +268,7 @@ fn substitute_parts(
                     *part = part.replace(from, to);
                 }
                 CompiledSubstitution::Regex { re, to } => {
-                    if let Cow::Owned(replaced) = re.replace(part.as_str(), *to) {
+                    if let Cow::Owned(replaced) = re.replace_all(part.as_str(), *to) {
                         *part = replaced;
                     }
                 }
@@ -804,7 +804,7 @@ mod tests {
             },
         ]);
         substitute_parts(&mut regex_parts, &rules).unwrap();
-        assert_eq!(regex_parts, ["", "", "/baab/item#123"]);
+        assert_eq!(regex_parts, ["", "", "/baba/item#123"]);
     }
 
     #[test]
@@ -1360,7 +1360,7 @@ mod tests {
                 truncation_symbol: "",
             },
         );
-        let parts = render_layout_parts(&abbreviated_with_before, true);
+        let parts = render_slash_parts(&abbreviated_with_before, true);
         assert_eq!(
             parts,
             [
@@ -1769,6 +1769,29 @@ mod tests {
     }
 
     #[test]
+    fn regex_substitution_replaces_all_matches() {
+        let actual = ModuleRenderer::new("directory")
+            .path("/foo/bar/foo/baz/foo")
+            .config(toml::toml! {
+                [directory]
+                format = "[$path]($style)"
+                truncation_length = 0
+                substitutions = [
+                    { from = "foo", to = "qux", regex = true },
+                ]
+            })
+            .collect();
+        let expected = Some(format!(
+            "{}",
+            Color::Cyan
+                .bold()
+                .paint(convert_path_sep("/qux/bar/qux/baz/qux"))
+        ));
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
     fn substitution_differential_coloring_and_prefix_aliases() {
         // Exercises multi-directory prefix shortening and home/system directory
         // coloring with embedded SGR sequences (as used in real-world dotfiles).
@@ -1915,13 +1938,14 @@ mod tests {
         fs::create_dir_all(&dir)?;
         init_repo(&repo_dir)?;
 
-        let tmp_prefix = abbreviate_slash_path(1, &tmp_dir.path().to_slash_lossy());
+        let tmp_prefix = abbreviate_path(1, tmp_dir.path());
 
         // Unrelated icon rule does not suppress fish-style abbreviation or root highlighting.
         let with_unrelated = ModuleRenderer::new("directory")
             .config(toml::toml! {
                 [directory]
                 truncation_length = 1
+                truncate_to_repo = false
                 fish_style_pwd_dir_length = 1
                 before_repo_root_style = "blue"
                 repo_root_style = "bold red"
@@ -1947,6 +1971,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 truncation_length = 1
+                truncate_to_repo = false
                 fish_style_pwd_dir_length = 1
                 before_repo_root_style = "blue"
                 repo_root_style = "bold red"
