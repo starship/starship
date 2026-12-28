@@ -2306,9 +2306,10 @@ mod tests {
     #[test]
     fn home_directory_as_git_repo_with_repo_root_format() -> io::Result<()> {
         let (renderer, tmp_dir) = ModuleRenderer::new_with_home("directory")?;
-        let config_dir = tmp_dir.path().join(".config");
+        let home = dunce::canonicalize(tmp_dir.path())?;
+        let config_dir = home.join(".config");
         fs::create_dir_all(&config_dir)?;
-        init_repo(tmp_dir.path())?;
+        init_repo(&home)?;
 
         // Home is the git repo root: repo_root_format should not duplicate the path
         // or populate $before_root_path (#4024).
@@ -2326,7 +2327,6 @@ mod tests {
         let expected_truncated = Some(format!("{} ", Color::Cyan.bold().paint("~/.config")));
         assert_eq!(expected_truncated, actual_truncated);
 
-        let home = dunce::canonicalize(tmp_dir.path())?;
         let actual_fish = ModuleRenderer::new("directory")
             .env("HOME", home.to_str().unwrap())
             .config(toml::toml! {
