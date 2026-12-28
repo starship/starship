@@ -28,7 +28,11 @@ it would have been `nixpkgs/pkgs`.
 | `repo_root_style`        |                                                                                                                              | The style for the root of the git repo. The default value is equivalent to `style`.                        |
 | `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                    |
 | `home_symbol`            | `'~'`                                                                                                                        | The symbol indicating home directory.                                                                      |
-| `use_os_path_sep`        | `true`                                                                                                                       | Use the OS specific path separator instead of always using `/` (e.g. `\` on Windows)                       |
+| `separator`              | OS default                                                                                                                   | String between directories, e.g. `" ❯ "`. Use `""` to join names directly. |
+
+With `separator = " ❯ "`, `~/work/src` becomes `~ ❯ work ❯ src` and `/var/log` becomes `/var ❯ log`. The filesystem root and the inside of a UNC prefix stay intact. The truncation symbol is literal, so include any desired spacing or separator in it, for example `truncation_symbol = "… ❯ "`.
+
+When migrating from v1, remove `use_os_path_sep = true` to keep native separators or replace `use_os_path_sep = false` with `separator = "/"`.
 
 <details>
 <summary>This module has a few advanced configuration options that control how the directory is displayed.</summary>
@@ -55,19 +59,17 @@ It takes an array of the following key/value pairs:
 | `to`    | String  | The replacement for that value, if found |
 | `regex` | Boolean | (Optional) Whether `from` is a regex     |
 
-By using `regex = true`, you can use regular expressions in `from`. For instance, you can replace every slash except a leading one:
+Substitutions see the rendered separator (the OS default unless `separator` is set), and replacement text stays literal.
+
+For example, the following configuration displays `~/work/src` as `~ ❯ project`:
 
 ```toml
 [directory]
+separator = " ❯ "
 substitutions = [
-  { from = "Documents", to = "󰈙 " },
-  { from = "^/", to = "<root>/", regex = true },
-  { from = "/", to = " | " },
-  { from = "^<root>", to = "/", regex = true },
+  { from = "work ❯ src$", to = "project", regex = true },
 ]
 ```
-
-This turns `/var/log` into `/ | var | log`.
 
 The table syntax also works for literal rules (without regular expressions):
 

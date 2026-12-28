@@ -2601,12 +2601,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "path-slash"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e91099d4268b0e11973f036e885d652fb0b21fedcf69738c627f94db6a44f42"
-
-[[package]]
 name = "pathsearch"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3408,7 +3402,6 @@ dependencies = [
  "open",
  "os_info",
  "parking_lot 0.13.0",
- "path-slash",
  "pest",
  "pest_derive",
  "process_control",

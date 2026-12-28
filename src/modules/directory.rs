@@ -4,7 +4,6 @@ use super::utils::directory_nix as directory_utils;
 use super::utils::directory_win as directory_utils;
 use crate::utils::PathExt as SPathExt;
 use indexmap::IndexMap;
-use path_slash::PathBufExt;
 use regex::{Error, Regex};
 use std::borrow::Cow;
 use std::path::{Component, Path, PathBuf};
@@ -94,16 +93,14 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         },
     );
 
-    let (mut path_vec, has_visible_repo_root) = render_layout_parts(&layout, highlight_repo_root);
+    let (mut path_vec, has_visible_repo_root) = render_layout_parts(
+        &layout,
+        highlight_repo_root,
+        config.separator.unwrap_or(std::path::MAIN_SEPARATOR_STR),
+    );
     if let Err(err) = substitute_parts(&mut path_vec, &config.substitutions) {
         log::warn!("Invalid regex in directory substitutions: {err}");
     }
-
-    let path_vec = if config.use_os_path_sep {
-        path_vec.map(|i| convert_path_sep(&i))
-    } else {
-        path_vec
-    };
 
     let display_format = if has_visible_repo_root {
         config.repo_root_format
@@ -203,13 +200,6 @@ struct LayoutComponent {
 struct PathLayout {
     leading: LayoutLeading,
     components: Vec<LayoutComponent>,
-}
-
-impl PathLayout {
-    fn render(&self) -> String {
-        let names: Vec<&str> = self.components.iter().map(|c| c.text.as_str()).collect();
-        render_leading_and_components(&self.leading, &names)
-    }
 }
 
 enum CompiledSubstitution<'a> {
@@ -488,68 +478,45 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
     }
 }
 
-fn render_leading_and_components(leading: &LayoutLeading, components: &[&str]) -> String {
-    let joined = components.join("/");
-    match leading {
-        LayoutLeading::None | LayoutLeading::Prefix(PathPrefix::None) => joined,
-        LayoutLeading::Prefix(PathPrefix::Root) => format!("/{joined}"),
-        LayoutLeading::Prefix(PathPrefix::Home(sym)) => {
-            if joined.is_empty() {
-                sym.clone()
+/// Keep the separator before the repository in before_root_path and the one
+/// after it in path, so highlighting never changes the displayed text.
+fn render_layout_parts(
+    layout: &PathLayout,
+    highlight_repo_root: bool,
+    separator: &str,
+) -> ([String; 3], bool) {
+    let mut path = match &layout.leading {
+        LayoutLeading::None | LayoutLeading::Prefix(PathPrefix::None) => String::new(),
+        LayoutLeading::Prefix(PathPrefix::Root) => "/".to_owned(),
+        LayoutLeading::Prefix(PathPrefix::Home(sym)) if layout.components.is_empty() => sym.clone(),
+        LayoutLeading::Prefix(PathPrefix::Windows(prefix)) if layout.components.is_empty() => {
+            let root_sep = if separator == "/" {
+                "/"
             } else {
-                format!("{sym}/{joined}")
-            }
+                std::path::MAIN_SEPARATOR_STR
+            };
+            format!("{prefix}{root_sep}")
         }
-        LayoutLeading::Prefix(PathPrefix::Windows(prefix)) => format!("{prefix}/{joined}"),
-        LayoutLeading::TruncationSymbol(sym) => format!("{sym}{joined}"),
+        LayoutLeading::Prefix(PathPrefix::Home(sym) | PathPrefix::Windows(sym)) => {
+            format!("{sym}{separator}")
+        }
+        LayoutLeading::TruncationSymbol(sym) => sym.clone(),
+    };
+    let mut before = String::new();
+    let mut root = None;
+    for (i, component) in layout.components.iter().enumerate() {
+        if i > 0 {
+            path.push_str(separator);
+        }
+        if highlight_repo_root && component.is_repo_root {
+            before = std::mem::take(&mut path);
+            root = Some(component.text.clone());
+        } else {
+            path.push_str(&component.text);
+        }
     }
-}
-
-/// Render `layout` into `[before_root_path, repo_root, path]` and return
-/// whether a visible repository root was split out for `repo_root_format`.
-fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> ([String; 3], bool) {
-    let root_pos = if highlight_repo_root {
-        layout.components.iter().position(|c| c.is_repo_root)
-    } else {
-        None
-    };
-
-    let Some(root_pos) = root_pos else {
-        return ([String::new(), String::new(), layout.render()], false);
-    };
-
-    let before_root = if root_pos == 0 {
-        match &layout.leading {
-            LayoutLeading::None | LayoutLeading::Prefix(PathPrefix::None) => String::new(),
-            LayoutLeading::Prefix(PathPrefix::Root) => "/".to_string(),
-            LayoutLeading::Prefix(PathPrefix::Home(sym)) => format!("{sym}/"),
-            LayoutLeading::Prefix(PathPrefix::Windows(prefix)) => format!("{prefix}/"),
-            LayoutLeading::TruncationSymbol(sym) => sym.clone(),
-        }
-    } else {
-        let before_names: Vec<&str> = layout.components[..root_pos]
-            .iter()
-            .map(|c| c.text.as_str())
-            .collect();
-        format!(
-            "{}/",
-            render_leading_and_components(&layout.leading, &before_names)
-        )
-    };
-
-    let root = layout.components[root_pos].text.clone();
-
-    let after_root = if root_pos + 1 == layout.components.len() {
-        String::new()
-    } else {
-        let after_names: Vec<&str> = layout.components[root_pos + 1..]
-            .iter()
-            .map(|c| c.text.as_str())
-            .collect();
-        format!("/{}", after_names.join("/"))
-    };
-
-    ([before_root, root, after_root], true)
+    let split = root.is_some();
+    ([before, root.unwrap_or_default(), path], split)
 }
 
 fn is_readonly_dir(path: &Path) -> bool {
@@ -597,11 +564,6 @@ fn real_path<P: AsRef<Path>>(path: P) -> PathBuf {
     buf.canonicalize().unwrap_or_else(|_| path.into())
 }
 
-/// Convert the path separators in `path` to the OS specific path separators.
-fn convert_path_sep(path: &str) -> String {
-    PathBuf::from_slash(path).to_string_lossy().into_owned()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -618,8 +580,67 @@ mod tests {
     use std::{fs, io};
     use tempfile::TempDir;
 
+    fn convert_path_sep(path: &str) -> String {
+        path.replace('/', std::path::MAIN_SEPARATOR_STR)
+    }
+
+    fn slash_path(path: &Path) -> String {
+        let (prefix, components) = split_raw_path(path);
+        let layout = PathLayout {
+            leading: match prefix {
+                PathPrefix::None => LayoutLeading::None,
+                other => LayoutLeading::Prefix(other),
+            },
+            components: components
+                .into_iter()
+                .map(|text| LayoutComponent {
+                    text,
+                    abbreviated: false,
+                    is_repo_root: false,
+                })
+                .collect(),
+        };
+        layout.render()
+    }
+
+    fn abbreviate_path(pwd_dir_length: usize, path: &Path) -> String {
+        let mut out = String::new();
+        for component in path.components() {
+            match component {
+                Component::Prefix(p) => {
+                    let s = p.as_os_str().to_string_lossy();
+                    let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
+                    out.push_str(s);
+                }
+                Component::RootDir => out.push('/'),
+                Component::CurDir | Component::ParentDir | Component::Normal(_) => {
+                    if !out.is_empty() && !out.ends_with('/') {
+                        out.push('/');
+                    }
+                    let word = component.as_os_str().to_string_lossy();
+                    let graphemes: Vec<&str> =
+                        UnicodeSegmentation::graphemes(&*word, true).collect();
+                    if graphemes.len() <= pwd_dir_length {
+                        out.push_str(&word);
+                    } else if word.starts_with('.') {
+                        out.push_str(&graphemes[..=pwd_dir_length].concat());
+                    } else {
+                        out.push_str(&graphemes[..pwd_dir_length].concat());
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    impl PathLayout {
+        fn render(&self) -> String {
+            render_slash_parts(self, false).concat()
+        }
+    }
+
     fn render_slash_parts(layout: &PathLayout, highlight_repo_root: bool) -> [String; 3] {
-        render_layout_parts(layout, highlight_repo_root).0
+        render_layout_parts(layout, highlight_repo_root, "/").0
     }
 
     #[test]
@@ -930,36 +951,6 @@ mod tests {
         assert_eq!(parts[2], "a/b/lib");
     }
 
-    fn abbreviate_path(pwd_dir_length: usize, path: &Path) -> String {
-        let mut out = String::new();
-        for component in path.components() {
-            match component {
-                Component::Prefix(p) => {
-                    let s = p.as_os_str().to_string_lossy();
-                    let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
-                    out.push_str(s);
-                }
-                Component::RootDir => out.push('/'),
-                Component::CurDir | Component::ParentDir | Component::Normal(_) => {
-                    if !out.is_empty() && !out.ends_with('/') {
-                        out.push('/');
-                    }
-                    let word = component.as_os_str().to_string_lossy();
-                    let graphemes: Vec<&str> =
-                        UnicodeSegmentation::graphemes(&*word, true).collect();
-                    if graphemes.len() <= pwd_dir_length {
-                        out.push_str(&word);
-                    } else if word.starts_with('.') {
-                        out.push_str(&graphemes[..=pwd_dir_length].concat());
-                    } else {
-                        out.push_str(&graphemes[..pwd_dir_length].concat());
-                    }
-                }
-            }
-        }
-        out
-    }
-
     fn synthetic_layout(
         prefix: PathPrefix,
         components: &[&str],
@@ -1246,7 +1237,7 @@ mod tests {
                 [directory]
                 truncation_length = 1
                 fish_style_pwd_dir_length = 1
-                use_os_path_sep = false
+                separator = "/"
             })
             .path("/alpha/alpha/alpha")
             .collect();
@@ -1475,9 +1466,11 @@ mod tests {
                                     truncation_symbol: "…/",
                                 },
                             );
-                            let full = layout.render();
-                            let split = render_slash_parts(&layout, true).concat();
-                            assert_eq!(split, full);
+                            for separator in ["/", " ❯ ", ""] {
+                                let full = render_layout_parts(&layout, false, separator).0;
+                                let split = render_layout_parts(&layout, true, separator).0;
+                                assert_eq!(split.concat(), full.concat());
+                            }
                         }
                     }
                 }
@@ -1658,7 +1651,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 truncation_length = 2
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "src" = "a/b"
             })
@@ -1671,7 +1664,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 truncation_length = 2
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "src/lib" = "SL"
             })
@@ -1686,7 +1679,7 @@ mod tests {
             .path("/path/to/sub")
             .config(toml::toml! {
                 [directory]
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "/path/to/sub" = "/correct/order"
                 "/to/sub" = "/wrong/order"
@@ -1706,7 +1699,7 @@ mod tests {
                 [directory]
                 truncation_length = 2
                 fish_style_pwd_dir_length = 2
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "regular" = strange_sub
             })
@@ -1728,6 +1721,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 format = "[$path]($style)"
+                separator = "/"
                 substitutions = [
                     { from = "~/Documents", to = "docs"},
                     { from = "^/", to = "<root>/", regex = true},
@@ -1736,10 +1730,7 @@ mod tests {
                 ]
             })
             .collect();
-        let expected = Some(format!(
-            "{}",
-            Color::Cyan.bold().paint(convert_path_sep("/ | var | log"))
-        ));
+        let expected = Some(format!("{}", Color::Cyan.bold().paint("/ | var | log")));
 
         assert_eq!(expected, actual);
 
@@ -1748,6 +1739,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 format = "[$path]($style)"
+                separator = "/"
                 truncation_length = 0
                 substitutions = [
                     { from = "~/Documents", to = "docs"},
@@ -1757,12 +1749,7 @@ mod tests {
                 ]
             })
             .collect();
-        let expected = Some(format!(
-            "{}",
-            Color::Cyan
-                .bold()
-                .paint(convert_path_sep("docs | var | log"))
-        ));
+        let expected = Some(format!("{}", Color::Cyan.bold().paint("docs | var | log")));
 
         assert_eq!(expected, actual);
     }
@@ -1805,7 +1792,7 @@ mod tests {
             read_only = ""
             style = ""
             format = "$path"
-            use_os_path_sep = false
+            separator = "/"
             [directory.substitutions]
             "~" = green_tilde
             "/etc" = cyan_etc
@@ -1843,7 +1830,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 format = "[$path]($style)"
-                use_os_path_sep = false
+                separator = "/"
                 substitutions = [
                     { from = "var", to = "V" },
                     { from = "(^/", to = "<home>/", regex = true },
@@ -1866,7 +1853,7 @@ mod tests {
         let unstyled = ModuleRenderer::new("directory")
             .config(toml::toml! {
                 [directory]
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "src" = "S"
             })
@@ -1881,7 +1868,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 repo_root_style = "bold red"
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "src" = "S"
             })
@@ -1912,7 +1899,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 repo_root_style = "bold red"
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "starship" = "ship"
             })
@@ -1948,7 +1935,7 @@ mod tests {
                 fish_style_pwd_dir_length = 1
                 before_repo_root_style = "blue"
                 repo_root_style = "bold red"
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "Documents" = "DOCS"
             })
@@ -1974,7 +1961,7 @@ mod tests {
                 fish_style_pwd_dir_length = 1
                 before_repo_root_style = "blue"
                 repo_root_style = "bold red"
-                use_os_path_sep = false
+                separator = "/"
                 substitutions = [
                     { from = "^s$", to = "S", regex = true },
                     { from = "^/s/", to = "/S/", regex = true },
@@ -2069,10 +2056,7 @@ mod tests {
             })
             .path("/")
             .collect();
-        let expected = Some(format!(
-            "{} ",
-            Color::Cyan.bold().paint(convert_path_sep("/"))
-        ));
+        let expected = Some(format!("{} ", Color::Cyan.bold().paint("/")));
 
         assert_eq!(expected, actual);
     }
@@ -2108,7 +2092,7 @@ mod tests {
             })
             .path(&dir)
             .collect();
-        let dir_str = dir.to_slash_lossy().to_string();
+        let dir_str = slash_path(&dir);
         let expected = Some(format!(
             "{} ",
             Color::Cyan.bold().paint(convert_path_sep(&dir_str))
@@ -2360,7 +2344,7 @@ mod tests {
                 truncation_length = 1
                 truncate_to_repo = true
                 fish_style_pwd_dir_length = 1
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&dir)
             .collect();
@@ -2597,7 +2581,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 truncate_to_repo = true
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&symlink_src_dir)
             .collect();
@@ -2624,7 +2608,7 @@ mod tests {
                 format = "[$path]($style) "
                 repo_root_format = "[$before_root_path]($style)[$repo_root]($repo_root_style)[$path]($style) "
                 repo_root_style = "bold yellow"
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&config_dir)
             .collect();
@@ -2640,7 +2624,7 @@ mod tests {
                 format = "[ $path ]($style)"
                 repo_root_format = "[ $before_root_path]($style)[$repo_root]($repo_root_style)[$path ]($style)"
                 repo_root_style = "bold yellow"
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&config_dir)
             .collect();
@@ -2729,7 +2713,7 @@ mod tests {
             "{} ",
             Color::Cyan
                 .bold()
-                .paint(convert_path_sep("…/four/element/path"))
+                .paint(format!("…/{}", convert_path_sep("four/element/path")))
         ));
         assert_eq!(expected, actual);
     }
@@ -2769,9 +2753,10 @@ mod tests {
             .collect();
         let expected = Some(format!(
             "{} ",
-            Color::Cyan
-                .bold()
-                .paint(convert_path_sep(&format!("…/{name}/a/subpath")))
+            Color::Cyan.bold().paint(format!(
+                "…/{}",
+                convert_path_sep(&format!("{name}/a/subpath"))
+            ))
         ));
         assert_eq!(expected, actual);
         tmp_dir.close()
@@ -2820,7 +2805,9 @@ mod tests {
             .collect();
         let expected = Some(format!(
             "{} ",
-            Color::Cyan.bold().paint(convert_path_sep("…/src/sub/path"))
+            Color::Cyan
+                .bold()
+                .paint(format!("…/{}", convert_path_sep("src/sub/path")))
         ));
         assert_eq!(expected, actual);
         tmp_dir.close()
@@ -2847,7 +2834,7 @@ mod tests {
             "{} ",
             Color::Cyan
                 .bold()
-                .paint(convert_path_sep("…/repo/src/sub/path"))
+                .paint(format!("…/{}", convert_path_sep("repo/src/sub/path")))
         ));
         assert_eq!(expected, actual);
         tmp_dir.close()
@@ -2884,10 +2871,7 @@ mod tests {
             })
             .path(dir)
             .collect();
-        let expected = Some(format!(
-            "{} ",
-            Color::Cyan.bold().paint(convert_path_sep("…/temp"))
-        ));
+        let expected = Some(format!("{} ", Color::Cyan.bold().paint("…/temp")));
         assert_eq!(expected, actual);
     }
 
@@ -3003,8 +2987,6 @@ mod tests {
         // We expect this prefix to be trimmed before being rendered.
         let unc_path = Path::new(r"\\?\UNC\server\share\a\b\c");
 
-        // NOTE: path-slash doesn't convert slashes which are part of path prefixes under Windows,
-        // which is why the first part of this string still includes backslashes
         let expected = Some(format!(
             "{} ",
             Color::Cyan
@@ -3135,7 +3117,7 @@ mod tests {
         let expected = Some(format!(
             "{}{}{}repo{} ",
             Color::Blue.prefix(),
-            convert_path_sep("…/above/"),
+            format!("…/above{}", std::path::MAIN_SEPARATOR),
             Color::Green.prefix(),
             Color::Cyan.bold().paint(convert_path_sep("/src/sub/path"))
         ));
@@ -3166,7 +3148,7 @@ mod tests {
         let expected = Some(format!(
             "{}{}{} ",
             Color::Blue.prefix(),
-            convert_path_sep("…/above/"),
+            format!("…/above{}", std::path::MAIN_SEPARATOR),
             Color::Cyan
                 .bold()
                 .paint(convert_path_sep("repo/src/sub/path"))
@@ -3193,7 +3175,7 @@ mod tests {
                 fish_style_pwd_dir_length = 1
                 before_repo_root_style = "blue"
                 repo_root_style = "bold red"
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&dir)
             .collect();
@@ -3215,7 +3197,7 @@ mod tests {
                 fish_style_pwd_dir_length = 1
                 before_repo_root_style = "blue"
                 repo_root_style = "bold red"
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&dir)
             .collect();
@@ -3234,7 +3216,7 @@ mod tests {
                 truncation_length = 2
                 truncate_to_repo = true
                 fish_style_pwd_dir_length = 1
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&dir)
             .collect();
@@ -3264,7 +3246,7 @@ mod tests {
                 repo_root_style = "bold red"
                 format = "PLAIN:[$path]($style) "
                 repo_root_format = "REPO:[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style) "
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&dir)
             .collect();
@@ -3291,7 +3273,7 @@ mod tests {
                 truncation_length = 5
                 truncate_to_repo = true
                 repo_root_style = "bold red"
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(&dir)
             .collect();
@@ -3379,7 +3361,48 @@ mod tests {
     }
 
     #[test]
-    fn use_os_path_sep_false() -> io::Result<()> {
+    fn custom_separator_preserves_root_and_replacement_text() {
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                separator = " ❯ "
+                format = "$path"
+                truncate_to_repo = false
+                [directory.substitutions]
+                "var ❯ log" = "a/b"
+            })
+            .path("/var/log/archive")
+            .collect();
+        assert_eq!(actual.as_deref(), Some("/a/b ❯ archive"));
+    }
+
+    #[test]
+    fn custom_separator_with_abbreviation_and_repo_highlighting() {
+        let opts = LayoutOptions {
+            truncation_length: 2,
+            truncate_to_repo: false,
+            fish_style_pwd_dir_length: 1,
+            truncation_symbol: "",
+        };
+        for (prefix, expected) in [
+            (PathPrefix::Home("~".into()), "~ > w > "),
+            (PathPrefix::Windows("C:".into()), "C: > w > "),
+            (
+                PathPrefix::Windows(r"\\server\share".into()),
+                r"\\server\share > w > ",
+            ),
+        ] {
+            let layout = synthetic_layout(prefix, &["work", "repo", "src"], Some(1), opts);
+            let (parts, split) = render_layout_parts(&layout, true, " > ");
+            assert!(split);
+            assert_eq!(parts, [expected, "repo", " > src"]);
+        }
+        let root = synthetic_layout(PathPrefix::Root, &[], None, opts);
+        assert_eq!(render_layout_parts(&root, false, " > ").0[2], "/");
+    }
+
+    #[test]
+    fn explicit_slash_separator() -> io::Result<()> {
         let (tmp_dir, name) = make_known_tempdir(home_dir().unwrap().as_path())?;
         let dir = tmp_dir.path().join("starship");
         fs::create_dir_all(&dir)?;
@@ -3387,7 +3410,7 @@ mod tests {
         let actual = ModuleRenderer::new("directory")
             .config(toml::toml! {
                 [directory]
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(dir)
             .collect();
@@ -3406,7 +3429,7 @@ mod tests {
         let actual = ModuleRenderer::new("directory")
             .config(toml::toml! {
                 [directory]
-                use_os_path_sep = false
+                separator = "/"
             })
             .path(hostile)
             .collect();
@@ -3425,7 +3448,7 @@ mod tests {
         let actual = ModuleRenderer::new("directory")
             .config(toml::toml! {
                 [directory]
-                use_os_path_sep = false
+                separator = "/"
                 [directory.substitutions]
                 "target" = "evil\x1b]52;c;SGk=\x07dir"
             })
