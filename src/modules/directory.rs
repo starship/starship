@@ -378,8 +378,13 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
     }
 
     if opts.fish_style_pwd_dir_length > 0 {
-        let mut components = Vec::with_capacity(n);
-        for (idx, text) in input.components[..full_start].iter().enumerate() {
+        let (leading, start) = match repo_start {
+            Some(root_idx) => (LayoutLeading::None, root_idx),
+            None => (prefix_leading, 0),
+        };
+        let mut components = Vec::with_capacity(n - start);
+        for (offset, text) in input.components[start..full_start].iter().enumerate() {
+            let idx = start + offset;
             components.push(LayoutComponent {
                 text: abbreviate_component(text, opts.fish_style_pwd_dir_length),
                 abbreviated: true,
@@ -395,7 +400,7 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
             });
         }
         return PathLayout {
-            leading: prefix_leading,
+            leading,
             components,
         };
     }
@@ -837,17 +842,33 @@ mod tests {
     }
 
     fn abbreviate_path(pwd_dir_length: usize, path: &Path) -> String {
-        let (prefix, components) = split_raw_path(path);
-        let leading = match prefix {
-            PathPrefix::None => LayoutLeading::None,
-            prefix => LayoutLeading::Prefix(prefix),
-        };
-        let abbreviated: Vec<String> = components
-            .iter()
-            .map(|part| abbreviate_component(part, pwd_dir_length))
-            .collect();
-        let names: Vec<&str> = abbreviated.iter().map(String::as_str).collect();
-        render_leading_and_components(&leading, &names)
+        let mut out = String::new();
+        for component in path.components() {
+            match component {
+                Component::Prefix(p) => {
+                    let s = p.as_os_str().to_string_lossy();
+                    let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
+                    out.push_str(s);
+                }
+                Component::RootDir => out.push('/'),
+                Component::CurDir | Component::ParentDir | Component::Normal(_) => {
+                    if !out.is_empty() && !out.ends_with('/') {
+                        out.push('/');
+                    }
+                    let word = component.as_os_str().to_string_lossy();
+                    let graphemes: Vec<&str> =
+                        UnicodeSegmentation::graphemes(&*word, true).collect();
+                    if graphemes.len() <= pwd_dir_length {
+                        out.push_str(&word);
+                    } else if word.starts_with('.') {
+                        out.push_str(&graphemes[..=pwd_dir_length].concat());
+                    } else {
+                        out.push_str(&graphemes[..pwd_dir_length].concat());
+                    }
+                }
+            }
+        }
+        out
     }
 
     fn synthetic_layout(
@@ -1077,9 +1098,9 @@ mod tests {
     }
 
     #[test]
-    fn layout_fish_mode_preserves_ancestors_above_repo() {
-        // With truncate_to_repo = true and fish mode, ancestors above the repo reappear abbreviated.
-        let layout = synthetic_layout(
+    fn layout_fish_mode_truncates_to_repo() {
+        // With truncate_to_repo = true and fish mode, ancestors above the repo are omitted.
+        let within_limit = synthetic_layout(
             PathPrefix::Home("~".into()),
             &["projects", "above", "starship", "src", "modules"],
             Some(2),
@@ -1090,11 +1111,43 @@ mod tests {
                 truncation_symbol: "",
             },
         );
-        assert_eq!(layout.render(), "~/p/a/starship/src/modules");
-        assert!(layout.components[0].abbreviated);
-        assert!(layout.components[1].abbreviated);
-        assert!(!layout.components[2].abbreviated);
-        assert!(layout.components[2].is_repo_root);
+        assert_eq!(within_limit.render(), "starship/src/modules");
+        assert!(!within_limit.components[0].abbreviated);
+        assert!(within_limit.components[0].is_repo_root);
+
+        // When deeper than truncation_length inside the repo, only components from the repo root
+        // onwards are abbreviated (#7086).
+        let deeper_than_limit = synthetic_layout(
+            PathPrefix::Root,
+            &["tmp", "foo", "bar", "baz", "quox", "quzz"],
+            Some(2),
+            LayoutOptions {
+                truncation_length: 1,
+                truncate_to_repo: true,
+                fish_style_pwd_dir_length: 1,
+                truncation_symbol: "",
+            },
+        );
+        assert_eq!(deeper_than_limit.render(), "b/b/q/quzz");
+        assert!(deeper_than_limit.components[0].abbreviated);
+        assert!(deeper_than_limit.components[0].is_repo_root);
+        assert!(!deeper_than_limit.components[3].abbreviated);
+
+        // With truncate_to_repo = false, ancestors above the repo are preserved and abbreviated.
+        let keep_ancestors = synthetic_layout(
+            PathPrefix::Home("~".into()),
+            &["projects", "above", "starship", "src", "modules"],
+            Some(2),
+            LayoutOptions {
+                truncation_length: 2,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 1,
+                truncation_symbol: "",
+            },
+        );
+        assert_eq!(keep_ancestors.render(), "~/p/a/s/src/modules");
+        assert!(keep_ancestors.components[2].abbreviated);
+        assert!(keep_ancestors.components[2].is_repo_root);
     }
 
     #[test]
@@ -1184,7 +1237,8 @@ mod tests {
             ]
         );
 
-        // Root before boundary with fish mode -> visible and abbreviated, still highlighted
+        // Root before boundary with fish mode + truncate_to_repo = true ->
+        // ancestors above repo omitted, root visible and abbreviated, still highlighted
         let abbreviated = layout_path(
             &input,
             LayoutOptions {
@@ -1198,12 +1252,34 @@ mod tests {
         assert_eq!(
             parts,
             [
-                "~/p/".to_string(),
+                String::new(),
                 "s".to_string(),
                 "/s/modules/directory".to_string()
             ]
         );
         assert_eq!(parts.concat(), abbreviated.render());
+
+        // Root before boundary with fish mode + truncate_to_repo = false ->
+        // ancestors above repo preserved and abbreviated, root highlighted
+        let abbreviated_with_before = layout_path(
+            &input,
+            LayoutOptions {
+                truncation_length: 2,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 1,
+                truncation_symbol: "",
+            },
+        );
+        let parts = render_layout_parts(&abbreviated_with_before, true);
+        assert_eq!(
+            parts,
+            [
+                "~/p/".to_string(),
+                "s".to_string(),
+                "/s/modules/directory".to_string()
+            ]
+        );
+        assert_eq!(parts.concat(), abbreviated_with_before.render());
     }
 
     #[test]
@@ -1956,11 +2032,35 @@ mod tests {
             .collect();
         let expected = Some(format!(
             "{} ",
-            Color::Cyan.bold().paint(convert_path_sep(&format!(
-                "{}/rocket-controls/src/meters/fuel-gauge",
-                abbreviate_path(1, &tmp_dir.path().join("above-repo"))
-            )))
+            Color::Cyan
+                .bold()
+                .paint(convert_path_sep("rocket-controls/src/meters/fuel-gauge"))
         ));
+
+        assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn fish_path_directory_in_git_repo_truncate_to_repo_true_abbreviates_inside_repo()
+    -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("foo").join("bar");
+        let dir = repo_dir.join("baz/quox/quzz");
+        fs::create_dir_all(&dir)?;
+        init_repo(&repo_dir)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 1
+                truncate_to_repo = true
+                fish_style_pwd_dir_length = 1
+                use_os_path_sep = false
+            })
+            .path(&dir)
+            .collect();
+        let expected = Some(format!("{} ", Color::Cyan.bold().paint("b/b/q/quzz")));
 
         assert_eq!(expected, actual);
         tmp_dir.close()
@@ -2168,13 +2268,81 @@ mod tests {
             .collect();
         let expected = Some(format!(
             "{} ",
-            Color::Cyan.bold().paint(convert_path_sep(&format!(
-                "{}/rocket-controls-symlink/src/meters/fuel-gauge",
-                abbreviate_path(1, &tmp_dir.path().join("above-repo"))
-            )))
+            Color::Cyan.bold().paint(convert_path_sep(
+                "rocket-controls-symlink/src/meters/fuel-gauge"
+            ))
         ));
 
         assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn truncate_to_repo_inside_symlinked_parent() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let real_parent = tmp_dir.path().join("real-parent");
+        let repo_dir = real_parent.join("my_repo");
+        let src_dir = repo_dir.join("src");
+        let symlink_parent = tmp_dir.path().join("Dev");
+        let symlink_src_dir = symlink_parent.join("my_repo").join("src");
+        fs::create_dir_all(&src_dir)?;
+        init_repo(&repo_dir)?;
+        symlink(&real_parent, &symlink_parent)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = true
+                use_os_path_sep = false
+            })
+            .path(&symlink_src_dir)
+            .collect();
+        let expected = Some(format!("{} ", Color::Cyan.bold().paint("my_repo/src")));
+
+        assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn home_directory_as_git_repo_with_repo_root_format() -> io::Result<()> {
+        let (renderer, tmp_dir) = ModuleRenderer::new_with_home("directory")?;
+        let config_dir = tmp_dir.path().join(".config");
+        fs::create_dir_all(&config_dir)?;
+        init_repo(tmp_dir.path())?;
+
+        // Home is the git repo root: repo_root_format should not duplicate the path
+        // or populate $before_root_path (#4024).
+        let actual_truncated = renderer
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = true
+                format = "[$path]($style) "
+                repo_root_format = "[$before_root_path]($style)[$repo_root]($repo_root_style)[$path]($style) "
+                repo_root_style = "bold yellow"
+                use_os_path_sep = false
+            })
+            .path(&config_dir)
+            .collect();
+        let expected_truncated = Some(format!("{} ", Color::Cyan.bold().paint("~/.config")));
+        assert_eq!(expected_truncated, actual_truncated);
+
+        let home = dunce::canonicalize(tmp_dir.path())?;
+        let actual_fish = ModuleRenderer::new("directory")
+            .env("HOME", home.to_str().unwrap())
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = false
+                fish_style_pwd_dir_length = 2
+                format = "[ $path ]($style)"
+                repo_root_format = "[ $before_root_path]($style)[$repo_root]($repo_root_style)[$path ]($style)"
+                repo_root_style = "bold yellow"
+                use_os_path_sep = false
+            })
+            .path(&config_dir)
+            .collect();
+        let expected_fish = Some(format!("{}", Color::Cyan.bold().paint(" ~/.config ")));
+        assert_eq!(expected_fish, actual_fish);
+
         tmp_dir.close()
     }
 
@@ -2726,12 +2894,34 @@ mod tests {
             .path(&dir)
             .collect();
         let expected = Some(format!(
-            "{}{tmp_prefix}/a/{}s{} ",
+            "{}{}s{} ",
             Color::Blue.prefix(),
             Color::Red.bold().prefix(),
             Color::Cyan.paint("/s/modules/directory")
         ));
         assert_eq!(expected, actual);
+
+        // With truncate_to_repo = false, abbreviated ancestors above the repo stay visible
+        // and use before_repo_root_style.
+        let actual_with_before = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 2
+                truncate_to_repo = false
+                fish_style_pwd_dir_length = 1
+                before_repo_root_style = "blue"
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+            })
+            .path(&dir)
+            .collect();
+        let expected_with_before = Some(format!(
+            "{}{tmp_prefix}/a/{}s{} ",
+            Color::Blue.prefix(),
+            Color::Red.bold().prefix(),
+            Color::Cyan.paint("/s/modules/directory")
+        ));
+        assert_eq!(expected_with_before, actual_with_before);
 
         // Changing styles alone must preserve the exact visible path text.
         let unstyled_root = ModuleRenderer::new("directory")
@@ -2746,9 +2936,7 @@ mod tests {
             .collect();
         let expected_plain = Some(format!(
             "{} ",
-            Color::Cyan
-                .bold()
-                .paint(format!("{tmp_prefix}/a/s/s/modules/directory"))
+            Color::Cyan.bold().paint("s/s/modules/directory")
         ));
         assert_eq!(expected_plain, unstyled_root);
 
