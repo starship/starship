@@ -610,7 +610,6 @@ mod tests {
     use crate::utils::create_command;
     use crate::utils::home_dir;
     use nu_ansi_term::Color;
-    use path_slash::PathExt;
     #[cfg(not(target_os = "windows"))]
     use std::os::unix::fs::symlink;
     #[cfg(target_os = "windows")]
