@@ -193,9 +193,10 @@ jobs:
           # cargo-wix does not require static crt
           RUSTFLAGS: ""
 
-      - name: Setup | Mercurial and Zsh (linux)
+      # Install Mercurial
+      - name: Setup | Mercurial (linux)
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends mercurial zsh
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends mercurial
 
       - name: Setup | Mercurial (macos)
         if: matrix.os == 'macOS-latest'
