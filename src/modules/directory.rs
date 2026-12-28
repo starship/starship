@@ -1761,18 +1761,14 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 format = "[$path]($style)"
+                separator = "/"
                 truncation_length = 0
                 substitutions = [
                     { from = "foo", to = "qux", regex = true },
                 ]
             })
             .collect();
-        let expected = Some(format!(
-            "{}",
-            Color::Cyan
-                .bold()
-                .paint(convert_path_sep("/qux/bar/qux/baz/qux"))
-        ));
+        let expected = Some(format!("{}", Color::Cyan.bold().paint("/qux/bar/qux/baz/qux")));
 
         assert_eq!(expected, actual);
     }
@@ -2732,7 +2728,7 @@ mod tests {
             "{} ",
             Color::Cyan
                 .bold()
-                .paint(convert_path_sep("/a/four/element/path"))
+                .paint(format!("/{}", convert_path_sep("a/four/element/path")))
         ));
         assert_eq!(expected, actual);
     }
