@@ -39,9 +39,15 @@ it would have been `nixpkgs/pkgs`.
 | `fish_style_pwd_dir_length` | `0`     | The number of characters to use when applying fish shell pwd path logic.                                                                                               |
 | `use_logical_path`          | `true`  | If `true` render the logical path sourced from the shell via `PWD` or `--logical-path`. If `false` instead render the physical filesystem path with symlinks resolved. |
 
-`substitutions` allows you to define arbitrary replacements for literal strings that occur in the path, for example long network
-prefixes or development directories of Java. Note that this will disable the fish style PWD. It takes an array of the following
-key/value pairs:
+`substitutions` allows you to define ordered text replacements applied **after** contraction, truncation, and `fish_style_pwd_dir_length` abbreviation. Substitutions work alongside `fish_style_pwd_dir_length` and repository root highlighting (`repo_root_style` / `before_repo_root_style`).
+
+Each rule runs in order on the visible path (or independently on each non-empty region `before_root_path`, `repo_root`, and `path` when repository root styling is active):
+
+- Literal rules (`regex = false`, the default) replace all occurrences within each region.
+- Regex rules (`regex = true`) use [Rust's regular expressions](https://docs.rs/regex/latest/regex/#syntax) and replace the first match within each region, supporting capture expansion (`$1`, `${name}`, etc.).
+- Replacement text is never re-parsed as a path, so inserting `/` does not change which directories fit within `truncation_length`.
+
+It takes an array of the following key/value pairs:
 
 | Value   | Type    | Description                              |
 | ------- | ------- | ---------------------------------------- |
@@ -49,26 +55,36 @@ key/value pairs:
 | `to`    | String  | The replacement for that value, if found |
 | `regex` | Boolean | (Optional) Whether `from` is a regex     |
 
-By using `regex = true`, you can use [Rust's regular expressions](https://docs.rs/regex/latest/regex/#syntax) in `from`.
-For instance you can replace every slash except the first with the following:
+By using `regex = true`, you can use regular expressions in `from`. For instance, you can replace every slash except a leading one:
 
 ```toml
+[directory]
 substitutions = [
+  { from = "Documents", to = "󰈙 " },
   { from = "^/", to = "<root>/", regex = true },
   { from = "/", to = " | " },
   { from = "^<root>", to = "/", regex = true },
 ]
 ```
 
-This will replace `/var/log` to `/ | var | log`.
+This turns `/var/log` into `/ | var | log`.
 
-The old syntax still works, although it doesn't support regular expressions:
+The table syntax also works for literal rules (without regular expressions):
 
 ```toml
 [directory.substitutions]
-'/Volumes/network/path' = '/net'
-'src/com/long/java/path' = 'mypath'
+"Documents" = "󰈙 "
+"Downloads" = " "
 ```
+
+Because substitutions run **after** `fish_style_pwd_dir_length`, a rule sees the already-abbreviated path. For example, if `/Documents/src` is abbreviated to `/D/src` (`truncation_length = 1`, `fish_style_pwd_dir_length = 1`), a rule for `"Documents"` will not match, whereas a rule for `"/D/"` or `"D"` will.
+
+#### Migrating `substitutions` from v1
+
+In v1, substitutions ran on the entire path before truncation and disabled `fish_style_pwd_dir_length`. Because v2 runs substitutions **after** layout and abbreviation:
+
+- **Truncated or abbreviated ancestors are no longer matched by their full names:** a rule that shortened a long hidden prefix to fit within `truncation_length` (such as `'/some/long/network/path' = '/net'`) only matches if that prefix is still visible (for example, with `truncation_length = 0`).
+- **Repository styling preserves region boundaries:** when `repo_root_style` or `before_repo_root_style` is set, substitutions run separately on `before_root_path`, `repo_root`, and `path`, so a rule will not match across the `repo_root` boundary.
 
 `fish_style_pwd_dir_length` interacts with the standard truncation options in a way that can be surprising at first: if it's non-zero,
 the components of the path that would normally be truncated are instead displayed with that many characters. For example, the path
