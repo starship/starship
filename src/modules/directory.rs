@@ -54,17 +54,30 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let highlight_repo_root =
         config.repo_root_style.is_some() || config.before_repo_root_style.is_some();
 
-    // Attempt repository path contraction (if we are in a git repository)
-    // Otherwise use the logical path, automatically contracting
-    let repo = if config.truncate_to_repo || highlight_repo_root {
-        context.get_git_repo().ok()
+    // Resolve the repository root position at most once per module render,
+    // skipping repository discovery when neither contraction nor styling needs it.
+    let repo_workdir = if config.truncate_to_repo || highlight_repo_root {
+        context
+            .get_git_repo()
+            .ok()
+            .and_then(|r| r.workdir.as_deref())
     } else {
         None
     };
-    let dir_string = if config.truncate_to_repo {
-        repo.and_then(|r| r.workdir.as_ref())
-            .filter(|&root| root != &home_dir)
-            .and_then(|root| contract_repo_path(display_dir, root))
+    let repo_is_home = repo_workdir.is_some_and(|root| root == home_dir);
+    let needs_repo_root = (config.truncate_to_repo && !repo_is_home) || highlight_repo_root;
+    let repo_contracted = if needs_repo_root {
+        repo_workdir
+            .and_then(|root| find_repo_root_depth(display_dir, root))
+            .and_then(|depth| contract_repo_path_at_depth(display_dir, depth))
+    } else {
+        None
+    };
+
+    // Attempt repository path contraction (if we are in a git repository not at home)
+    // Otherwise use the selected path, automatically contracting the home directory.
+    let dir_string = if config.truncate_to_repo && !repo_is_home {
+        repo_contracted.clone()
     } else {
         None
     };
@@ -115,28 +128,27 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     };
 
     // The path is only split around the repo root when there is a root to
-    // highlight and the logical path actually lies under it. A symlink pointing
+    // highlight and the displayed path actually lies under it. A symlink pointing
     // sideways into a subdirectory of the repo resolves into it without sharing
     // a prefix with it, so it has no contracted form and is not split.
-    let split_at_repo_root = repo
-        .and_then(|r| r.workdir.as_ref())
-        .filter(|_| highlight_repo_root)
-        .and_then(|repo_root| contract_repo_path(display_dir, repo_root))
-        .and_then(|contracted_path| {
-            let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
-            let after_repo_root = contracted_path.replacen(repo_path_vec[0], "", 1);
-            let num_segments_after_root = after_repo_root.split('/').count();
+    let split_at_repo_root =
+        repo_contracted
+            .filter(|_| highlight_repo_root)
+            .and_then(|contracted_path| {
+                let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
+                let after_repo_root = contracted_path.replacen(repo_path_vec[0], "", 1);
+                let num_segments_after_root = after_repo_root.split('/').count();
 
-            (config.truncation_length == 0
-                || ((num_segments_after_root - 1) as i64) < config.truncation_length)
-                .then(|| {
-                    [
-                        before_root_dir(&dir_string, &contracted_path).to_string(),
-                        repo_path_vec[0].to_string(),
-                        after_repo_root,
-                    ]
-                })
-        });
+                (config.truncation_length == 0
+                    || ((num_segments_after_root - 1) as i64) < config.truncation_length)
+                    .then(|| {
+                        [
+                            before_root_dir(&dir_string, &contracted_path).to_string(),
+                            repo_path_vec[0].to_string(),
+                            after_repo_root,
+                        ]
+                    })
+            });
 
     let path_vec = match split_at_repo_root {
         Some([before_root, root, after_root]) => [prefix + &before_root, root, after_root],
@@ -255,39 +267,41 @@ fn contract_path<'a>(
     ))
 }
 
-/// Contract the root component of a path based on the real path
+/// Find the repository root's depth from the end of `display_dir` by walking
+/// ancestors and comparing their real paths.
 ///
-/// Replaces the `top_level_path` in a given `full_path` with the provided
-/// `top_level_replacement` by walking ancestors and comparing its real path.
-fn contract_repo_path(full_path: &Path, top_level_path: &Path) -> Option<String> {
-    let top_level_real_path = real_path(top_level_path);
-    // Walk ancestors to preserve logical path in `full_path`.
-    // If we'd just `full_real_path.strip_prefix(top_level_real_path)`,
-    // then it wouldn't preserve logical path. It would've returned physical path.
-    for (i, ancestor) in full_path.ancestors().enumerate() {
-        let ancestor_real_path = real_path(ancestor);
-        if ancestor_real_path != top_level_real_path {
-            continue;
+/// Returns `Some(0)` when `display_dir` itself resolves to `repo_workdir`,
+/// `Some(1)` for its direct child, etc., or `None` if no ancestor matches.
+fn find_repo_root_depth(display_dir: &Path, repo_workdir: &Path) -> Option<usize> {
+    let top_level_real_path = real_path(repo_workdir);
+    // Walk ancestors to preserve the logical path in `display_dir`.
+    // Stripping `top_level_real_path` from the canonical path would lose symlink aliases.
+    for (depth, ancestor) in display_dir.ancestors().enumerate() {
+        if real_path(ancestor) == top_level_real_path {
+            return Some(depth);
         }
-
-        let components: Vec<_> = full_path.components().collect();
-        let repo_name = components[components.len() - i - 1]
-            .as_os_str()
-            .to_string_lossy();
-
-        if i == 0 {
-            return Some(repo_name.to_string());
-        }
-
-        let path = PathBuf::from_iter(&components[components.len() - i..]);
-        return Some(format!(
-            "{repo_name}{separator}{path}",
-            repo_name = repo_name,
-            separator = "/",
-            path = path.to_slash_lossy()
-        ));
     }
     None
+}
+
+/// Build the repository-contracted slash path (e.g. `"repo/src"`) from `display_dir`
+/// using the depth returned by `find_repo_root_depth`.
+fn contract_repo_path_at_depth(display_dir: &Path, depth: usize) -> Option<String> {
+    let components: Vec<_> = display_dir.components().collect();
+    let root_idx = components.len().checked_sub(depth + 1)?;
+    let repo_name = components[root_idx].as_os_str().to_string_lossy();
+
+    if depth == 0 {
+        return Some(repo_name.into_owned());
+    }
+
+    let path = PathBuf::from_iter(&components[root_idx + 1..]);
+    Some(format!(
+        "{repo_name}{separator}{path}",
+        repo_name = repo_name,
+        separator = "/",
+        path = path.to_slash_lossy()
+    ))
 }
 
 fn real_path<P: AsRef<Path>>(path: P) -> PathBuf {
@@ -428,7 +442,8 @@ mod tests {
         let repo_variations = [repo_dir.clone(), dunce::canonicalize(repo_dir).unwrap()];
         for src_dir in &src_variations {
             for repo_dir in &repo_variations {
-                let output = contract_repo_path(src_dir, repo_dir);
+                let output = find_repo_root_depth(src_dir, repo_dir)
+                    .and_then(|depth| contract_repo_path_at_depth(src_dir, depth));
                 assert_eq!(output, Some("rocket-controls/src".to_string()));
             }
         }
@@ -1805,6 +1820,68 @@ mod tests {
             Color::Red.prefix(),
             Color::Cyan.paint(convert_path_sep("/src/sub/path"))
         ));
+        assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn highlight_symlinked_git_repo_root_displays_alias_once() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("rocket-controls");
+        let src_dir = repo_dir.join("src");
+        let symlink_dir = tmp_dir.path().join("rocket-controls-symlink");
+        let symlink_src_dir = symlink_dir.join("src");
+        fs::create_dir_all(&src_dir)?;
+        init_repo(&repo_dir)?;
+        symlink(&repo_dir, &symlink_dir)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = true
+                repo_root_style = "bold red"
+            })
+            .path(&symlink_src_dir)
+            .collect();
+        let expected = Some(format!(
+            "{}{}rocket-controls-symlink{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Red.prefix(),
+            Color::Cyan.paint(convert_path_sep("/src"))
+        ));
+
+        assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn highlight_symlinked_git_repo_root_physical_mode() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("rocket-controls");
+        let src_dir = repo_dir.join("src");
+        let symlink_dir = tmp_dir.path().join("rocket-controls-symlink");
+        let symlink_src_dir = symlink_dir.join("src");
+        fs::create_dir_all(&src_dir)?;
+        init_repo(&repo_dir)?;
+        symlink(&repo_dir, &symlink_dir)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                use_logical_path = false
+                truncate_to_repo = true
+                repo_root_style = "bold red"
+            })
+            .path(&src_dir)
+            .logical_path(&symlink_src_dir)
+            .collect();
+        let expected = Some(format!(
+            "{}{}rocket-controls{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Red.prefix(),
+            Color::Cyan.paint(convert_path_sep("/src"))
+        ));
+
         assert_eq!(expected, actual);
         tmp_dir.close()
     }
