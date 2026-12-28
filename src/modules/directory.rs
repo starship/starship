@@ -836,17 +836,18 @@ mod tests {
         assert_eq!(output, "/foo/baz");
     }
 
-    fn abbreviate_slash_path(pwd_dir_length: usize, path: &str) -> String {
-        path.split('/')
-            .map(|part| {
-                if part.is_empty() {
-                    String::new()
-                } else {
-                    abbreviate_component(part, pwd_dir_length)
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("/")
+    fn abbreviate_path(pwd_dir_length: usize, path: &Path) -> String {
+        let (prefix, components) = split_raw_path(path);
+        let leading = match prefix {
+            PathPrefix::None => LayoutLeading::None,
+            prefix => LayoutLeading::Prefix(prefix),
+        };
+        let abbreviated: Vec<String> = components
+            .iter()
+            .map(|part| abbreviate_component(part, pwd_dir_length))
+            .collect();
+        let names: Vec<&str> = abbreviated.iter().map(String::as_str).collect();
+        render_leading_and_components(&leading, &names)
     }
 
     fn synthetic_layout(
@@ -1755,10 +1756,7 @@ mod tests {
             "{} ",
             Color::Cyan
                 .bold()
-                .paint(convert_path_sep(&abbreviate_slash_path(
-                    100,
-                    &dir.to_slash_lossy()
-                )))
+                .paint(convert_path_sep(&abbreviate_path(100, &dir)))
         ));
 
         assert_eq!(expected, actual);
@@ -1807,7 +1805,7 @@ mod tests {
             "{} ",
             Color::Cyan.bold().paint(convert_path_sep(&format!(
                 "{}/thrusters/rocket",
-                abbreviate_slash_path(1, &tmp_dir.path().to_slash_lossy())
+                abbreviate_path(1, tmp_dir.path())
             )))
         ));
 
@@ -1929,7 +1927,7 @@ mod tests {
             "{} ",
             Color::Cyan.bold().paint(convert_path_sep(&format!(
                 "{}/above-repo/rocket-controls/src/meters/fuel-gauge",
-                abbreviate_slash_path(1, &tmp_dir.path().to_slash_lossy())
+                abbreviate_path(1, tmp_dir.path())
             )))
         ));
 
@@ -1960,7 +1958,7 @@ mod tests {
             "{} ",
             Color::Cyan.bold().paint(convert_path_sep(&format!(
                 "{}/rocket-controls/src/meters/fuel-gauge",
-                abbreviate_slash_path(1, &tmp_dir.path().join("above-repo").to_slash_lossy())
+                abbreviate_path(1, &tmp_dir.path().join("above-repo"))
             )))
         ));
 
@@ -2135,7 +2133,7 @@ mod tests {
             "{} ",
             Color::Cyan.bold().paint(convert_path_sep(&format!(
                 "{}/above-repo/rocket-controls-symlink/src/meters/fuel-gauge",
-                abbreviate_slash_path(1, &tmp_dir.path().to_slash_lossy())
+                abbreviate_path(1, tmp_dir.path())
             )))
         ));
 
@@ -2172,7 +2170,7 @@ mod tests {
             "{} ",
             Color::Cyan.bold().paint(convert_path_sep(&format!(
                 "{}/rocket-controls-symlink/src/meters/fuel-gauge",
-                abbreviate_slash_path(1, &tmp_dir.path().join("above-repo").to_slash_lossy())
+                abbreviate_path(1, &tmp_dir.path().join("above-repo"))
             )))
         ));
 
@@ -2713,7 +2711,7 @@ mod tests {
         fs::create_dir_all(&dir)?;
         init_repo(&repo_dir)?;
 
-        let tmp_prefix = abbreviate_slash_path(1, &tmp_dir.path().to_slash_lossy());
+        let tmp_prefix = abbreviate_path(1, tmp_dir.path());
 
         let actual = ModuleRenderer::new("directory")
             .config(toml::toml! {
