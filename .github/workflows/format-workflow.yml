@@ -19,7 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Docs | Format
-        uses: dprint/check@371a959e3c77f34a76a03d2c50df2e3f2302d016 # v2.6
+        uses: dprint/check@84bad67496489d795764b52b60d0667746b2961f # v2.7
 
   # Validate preset files
   taplo:
