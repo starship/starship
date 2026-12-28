@@ -212,7 +212,7 @@ jobs:
           save-if: ${{ env.CACHE_SAVE }}
 
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-llvm-cov
 
