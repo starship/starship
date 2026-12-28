@@ -42,21 +42,21 @@ jobs:
           permission-pull-requests: write
 
       - name: Crowdin | Upload sources
-        uses: crowdin/github-action@5b9790df740c85af5412a3a3a91b24988d5d324f # v3.5.1
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           upload_sources: true
           download_translations: false
           crowdin_branch_name: main
 
       - name: Crowdin | Auto-translate with TM
-        uses: crowdin/github-action@5b9790df740c85af5412a3a3a91b24988d5d324f # v3.5.1
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           upload_sources: false
           command: auto-translate
           command_args: --method tm --branch main --no-progress --no-colors
 
       - name: Crowdin | Download translations
-        uses: crowdin/github-action@5b9790df740c85af5412a3a3a91b24988d5d324f # v3.5.1
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           upload_sources: false
           download_translations: true
