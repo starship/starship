@@ -1768,7 +1768,10 @@ mod tests {
                 ]
             })
             .collect();
-        let expected = Some(format!("{}", Color::Cyan.bold().paint("/qux/bar/qux/baz/qux")));
+        let expected = Some(format!(
+            "{}",
+            Color::Cyan.bold().paint("/qux/bar/qux/baz/qux")
+        ));
 
         assert_eq!(expected, actual);
     }

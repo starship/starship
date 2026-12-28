@@ -28,7 +28,7 @@ it would have been `nixpkgs/pkgs`.
 | `repo_root_style`        |                                                                                                                              | The style for the root of the git repo. The default value is equivalent to `style`.                        |
 | `repo_root_format`       | `'[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style) '` | The format of a git repo when `before_repo_root_style` or `repo_root_style` is defined.                    |
 | `home_symbol`            | `'~'`                                                                                                                        | The symbol indicating home directory.                                                                      |
-| `separator`              | OS default                                                                                                                   | String between directories, e.g. `" ❯ "`. Use `""` to join names directly. |
+| `separator`              | OS default                                                                                                                   | String between directories, e.g. `" ❯ "`. Use `""` to join names directly.                                 |
 
 With `separator = " ❯ "`, `~/work/src` becomes `~ ❯ work ❯ src` and `/var/log` becomes `/var ❯ log`. The filesystem root and the inside of a UNC prefix stay intact. The truncation symbol is literal, so include any desired spacing or separator in it, for example `truncation_symbol = "… ❯ "`.
 
