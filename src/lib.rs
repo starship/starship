@@ -33,12 +33,27 @@ pub fn num_configured_starship_threads() -> Option<usize> {
         .and_then(|s| s.parse().ok())
 }
 
-/// Return the maximum number of threads for the global thread-pool.
+/// Number of render workers. Zero selects all available cores.
 pub fn num_rayon_threads() -> usize {
-    num_configured_starship_threads()
-        // Default to the number of logical cores,
-        // but restrict the number of threads to 8
-        .unwrap_or_else(|| available_parallelism().map_or(1, usize::from).min(8))
+    thread_count(num_configured_starship_threads(), || {
+        available_parallelism().map_or(1, usize::from)
+    })
+}
+
+fn thread_count(configured: Option<usize>, cores: impl FnOnce() -> usize) -> usize {
+    match configured {
+        Some(0) => cores(),
+        Some(n) => n,
+        None => cores().min(8),
+    }
+}
+
+#[test]
+fn explicit_thread_counts_override_the_default_cap() {
+    for (configured, expected) in [(None, 8), (Some(0), 16), (Some(1), 1), (Some(12), 12)] {
+        assert_eq!(thread_count(configured, || 16), expected);
+    }
+    assert_eq!(thread_count(None, || 2), 2);
 }
 
 /// Prevent child processes on Windows from inheriting Starship's standard handles.
