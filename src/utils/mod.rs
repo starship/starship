@@ -14,7 +14,7 @@ use std::fmt::Debug;
 use std::fs;
 use std::io::{Error, ErrorKind, Read, Result, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::context::Context;
@@ -220,6 +220,20 @@ pub fn get_command_string_output(command: CommandOutput) -> String {
     } else {
         command.stdout
     }
+}
+
+/// On Apple platforms a second child can inherit a pipe between its creation
+/// and setting close-on-exec. Serialize just the spawn so a shell reading a
+/// script from stdin can see EOF while other commands are still running.
+pub fn spawn(command: &mut Command) -> Result<Child> {
+    #[cfg(target_vendor = "apple")]
+    static SPAWNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    #[cfg(target_vendor = "apple")]
+    let _spawning = SPAWNING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    #[allow(clippy::disallowed_methods)]
+    command.spawn()
 }
 
 /// Attempt to resolve `binary_name` from and creates a new `Command` pointing at it
@@ -815,7 +829,7 @@ pub fn run_command(
     if stdin.is_some() {
         cmd.stdin(Stdio::piped());
     }
-    let mut process = cmd.spawn().map_err(io_error)?;
+    let mut process = spawn(cmd).map_err(io_error)?;
     let output = std::thread::scope(|scope| {
         if let (Some(input), Some(mut pipe)) = (stdin, process.stdin.take()) {
             let program = &program;
