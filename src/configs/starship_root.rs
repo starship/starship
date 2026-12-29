@@ -3,10 +3,16 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub fn default_profiles() -> IndexMap<String, String> {
-    IndexMap::from_iter([(
-        "claude-code".to_string(),
-        "$claude_model$git_branch$claude_context$claude_cost".to_string(),
-    )])
+    IndexMap::from_iter([
+        (
+            "claude-code".to_string(),
+            "$claude_model$git_branch$claude_context$claude_cost".to_string(),
+        ),
+        (
+            "tmux".to_string(),
+            "$directory$git_branch$git_status".to_string(),
+        ),
+    ])
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]

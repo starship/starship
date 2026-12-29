@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use nu_ansi_term::{AnsiString, AnsiStrings, Style as AnsiStyle};
+use nu_ansi_term::{AnsiString, AnsiStrings, Color, Style as AnsiStyle};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::config::Style;
@@ -54,6 +54,32 @@ impl<'a> Painted<'a> {
         .to_string()
     }
 
+    /// Render a single tmux status segment, isolated from surrounding styles.
+    pub fn for_tmux(&self) -> String {
+        let mut output = String::new();
+        for (index, line) in self.lines.iter().enumerate() {
+            if index != 0 {
+                output.push(' ');
+            }
+            for run in line {
+                write_tmux_style(&mut output, run.style);
+                let mut performer = TmuxAnsi {
+                    output: &mut output,
+                    style: run.style,
+                    text: String::new(),
+                };
+                let mut parser =
+                    anstyle_parse::Parser::<anstyle_parse::DefaultCharAccumulator>::new();
+                for byte in run.text.bytes() {
+                    parser.advance(&mut performer, byte);
+                }
+                performer.flush();
+            }
+        }
+        output.push_str("#[default]");
+        output
+    }
+
     /// Preserve line breaks while allowing ANSI sequences to collapse.
     fn ansi_strings<'s>(
         &'s self,
@@ -80,6 +106,174 @@ impl<'a> Painted<'a> {
             }
         }
         strings
+    }
+}
+
+fn write_tmux_style(output: &mut String, style: AnsiStyle) {
+    use std::fmt::Write;
+    output.push_str("#[default");
+    if let Some(color) = style.foreground {
+        write!(output, ",fg={}", tmux_color(color)).unwrap();
+    }
+    if let Some(color) = style.background {
+        write!(output, ",bg={}", tmux_color(color)).unwrap();
+    }
+    for (enabled, attribute) in [
+        (style.is_bold, "bold"),
+        (style.is_dimmed, "dim"),
+        (style.is_italic, "italics"),
+        (style.is_underline, "underscore"),
+        (style.is_blink, "blink"),
+        (style.is_reverse, "reverse"),
+        (style.is_hidden, "hidden"),
+        (style.is_strikethrough, "strikethrough"),
+    ] {
+        if enabled {
+            write!(output, ",{attribute}").unwrap();
+        }
+    }
+    output.push(']');
+}
+
+struct TmuxAnsi<'a> {
+    output: &'a mut String,
+    style: AnsiStyle,
+    text: String,
+}
+
+impl TmuxAnsi<'_> {
+    fn flush(&mut self) {
+        for ch in self.text.drain(..) {
+            // tmux expands job output and interprets styles when drawing it.
+            if ch == '#' {
+                self.output.push('#');
+            }
+            self.output.push(ch);
+        }
+    }
+}
+
+impl anstyle_parse::Perform for TmuxAnsi<'_> {
+    fn print(&mut self, ch: char) {
+        if !ch.is_control() {
+            self.text.push(ch);
+        }
+    }
+
+    fn csi_dispatch(
+        &mut self,
+        params: &anstyle_parse::Params,
+        intermediates: &[u8],
+        ignore: bool,
+        action: u8,
+    ) {
+        if ignore || !intermediates.is_empty() || action != b'm' {
+            return;
+        }
+        self.flush();
+        let groups: Vec<&[u16]> = params.iter().collect();
+        let mut i = 0;
+        while i < groups.len() {
+            let group = groups[i];
+            match group[0] {
+                0 => self.style = AnsiStyle::default(),
+                1 => self.style.is_bold = true,
+                2 => self.style.is_dimmed = true,
+                3 => self.style.is_italic = true,
+                4 => self.style.is_underline = true,
+                5 | 6 => self.style.is_blink = true,
+                7 => self.style.is_reverse = true,
+                8 => self.style.is_hidden = true,
+                9 => self.style.is_strikethrough = true,
+                22 => {
+                    self.style.is_bold = false;
+                    self.style.is_dimmed = false;
+                }
+                23 => self.style.is_italic = false,
+                24 => self.style.is_underline = false,
+                25 => self.style.is_blink = false,
+                27 => self.style.is_reverse = false,
+                28 => self.style.is_hidden = false,
+                29 => self.style.is_strikethrough = false,
+                code @ (30..=37 | 90..=97) => self.style.foreground = Some(sgr_basic_color(code)),
+                code @ (40..=47 | 100..=107) => {
+                    self.style.background = Some(sgr_basic_color(code - 10))
+                }
+                39 => self.style.foreground = None,
+                49 => self.style.background = None,
+                target @ (38 | 48) => {
+                    let mut values: Vec<u16> = group[1..].to_vec();
+                    if values.is_empty() {
+                        if let Some(mode) = groups.get(i + 1) {
+                            let needed = match mode[0] {
+                                5 => 2,
+                                2 => 4,
+                                _ => 0,
+                            };
+                            if needed != 0 && i + needed < groups.len() {
+                                values.extend(groups[i + 1..=i + needed].iter().map(|p| p[0]));
+                                i += needed;
+                            }
+                        }
+                    }
+                    let color = match values.as_slice() {
+                        [5, n] => u8::try_from(*n).ok().map(Color::Fixed),
+                        [2, r, g, b] | [2, _, r, g, b] => {
+                            match (u8::try_from(*r), u8::try_from(*g), u8::try_from(*b)) {
+                                (Ok(r), Ok(g), Ok(b)) => Some(Color::Rgb(r, g, b)),
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    if let Some(color) = color {
+                        if target == 38 {
+                            self.style.foreground = Some(color);
+                        } else {
+                            self.style.background = Some(color);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        if groups.is_empty() {
+            self.style = AnsiStyle::default();
+        }
+        write_tmux_style(self.output, self.style);
+    }
+}
+
+fn sgr_basic_color(code: u16) -> Color {
+    Color::Fixed(if code >= 90 {
+        (code - 90 + 8) as u8
+    } else {
+        (code - 30) as u8
+    })
+}
+
+fn tmux_color(color: Color) -> String {
+    match color {
+        Color::Black => "black".into(),
+        Color::Red => "red".into(),
+        Color::Green => "green".into(),
+        Color::Yellow => "yellow".into(),
+        Color::Blue => "blue".into(),
+        Color::Purple => "magenta".into(),
+        Color::Cyan => "cyan".into(),
+        Color::White => "white".into(),
+        Color::DarkGray => "colour8".into(),
+        Color::LightRed => "colour9".into(),
+        Color::LightGreen => "colour10".into(),
+        Color::LightYellow => "colour11".into(),
+        Color::LightBlue => "colour12".into(),
+        Color::LightPurple => "colour13".into(),
+        Color::LightCyan => "colour14".into(),
+        Color::LightGray => "colour15".into(),
+        Color::Fixed(n) => format!("colour{n}"),
+        Color::Rgb(r, g, b) => format!("#{r:02x}{g:02x}{b:02x}"),
+        _ => "default".into(),
     }
 }
 
@@ -244,6 +438,58 @@ mod tests {
 
     fn fill(value: &str) -> Segment {
         Segment::fill(None, value)
+    }
+
+    #[test]
+    fn tmux_styles_and_literal_text_are_isolated() {
+        let segments = [
+            text("bold fg:#112233 bg:42", "a#[fg=red] #tag"),
+            Segment::LineBreak,
+            text("", "next"),
+        ];
+        assert_eq!(
+            Painted::new(&segments, None).for_tmux(),
+            "#[default,fg=#112233,bg=colour42,bold]a##[fg=red] ##tag #[default]next#[default]"
+        );
+    }
+
+    #[test]
+    fn tmux_converts_embedded_ansi_and_resets_at_run_boundaries() {
+        let segments = [
+            Segment::untrusted(
+                parse_style_string("blue", None),
+                "a\x1b[1;38;5;123mb\x1b[48:2::1:2:3mc\x1b[0md",
+            )
+            .remove(0),
+            text("green", "e"),
+        ];
+        assert_eq!(
+            Painted::new(&segments, None).for_tmux(),
+            "#[default,fg=blue]a#[default,fg=colour123,bold]b#[default,fg=colour123,bg=#010203,bold]c#[default]d#[default,fg=green]e#[default]"
+        );
+    }
+
+    #[test]
+    fn tmux_discards_non_sgr_terminal_controls() {
+        let segments =
+            [
+                Segment::untrusted(None, "a\x1b]8;;https://example.com\x07link\x1b]8;;\x07b")
+                    .remove(0),
+            ];
+        assert_eq!(
+            Painted::new(&segments, None).for_tmux(),
+            "#[default]alinkb#[default]"
+        );
+    }
+
+    #[test]
+    fn tmux_converts_ansi_partial_resets_and_truecolor() {
+        let segments =
+            [Segment::untrusted(None, "\x1b[1;31;48;2;12;34;56m猫\x1b[22;39;49m!").remove(0)];
+        assert_eq!(
+            Painted::new(&segments, None).for_tmux(),
+            "#[default]#[default,fg=colour1,bg=#0c2238,bold]猫#[default]!#[default]"
+        );
     }
 
     #[test]
