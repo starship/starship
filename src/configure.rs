@@ -380,7 +380,7 @@ fn get_editor_internal(visual: Option<String>, editor: Option<String>) -> String
 mod tests {
     use std::{
         fs::{File, create_dir},
-        io::{self, Write},
+        io::{self, Read, Write},
         path::PathBuf,
     };
 
@@ -687,7 +687,10 @@ mod tests {
 
         let error = try_get_configuration_edit_with_path(&context).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
-        assert_eq!(std::fs::read(path)?, [0xff]);
+        let mut file = File::open(&path)?;
+        let mut buf = [0_u8; 8];
+        let n = file.read(&mut buf)?;
+        assert_eq!(&buf[..n], &[0xff]);
         dir.close()
     }
 

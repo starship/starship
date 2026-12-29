@@ -455,10 +455,9 @@ exit 0
         dir.close()?;
         Ok(())
     }
-}
 
-#[cfg(all(test, unix))]
-const TCSH_REDRAW_DRIVER: &str = r#"
+    #[cfg(unix)]
+    const TCSH_REDRAW_DRIVER: &str = r#"
 import os, pty, select, sys, time
 
 init_path, log_path = sys.argv[1], sys.argv[2]
@@ -568,3 +567,4 @@ expect_counts("re-source", counts, [1, 1, 1, 2])
 
 print("tcsh redraw checks passed")
 "#;
+}
