@@ -1,5 +1,4 @@
 use pest::error::Error as PestError;
-use rayon::prelude::*;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -26,8 +25,8 @@ impl Default for VariableValue<'_> {
     }
 }
 
-type VariableMapType<'a> =
-    BTreeMap<String, Option<Result<VariableValue<'a>, StringFormatterError>>>;
+type VariableResult<'a> = Result<VariableValue<'a>, StringFormatterError>;
+type VariableMapType<'a> = BTreeMap<String, Option<VariableResult<'a>>>;
 type StyleVariableMapType<'a> =
     BTreeMap<String, Option<Result<Cow<'a, str>, StringFormatterError>>>;
 
@@ -113,17 +112,12 @@ impl<'a> StringFormatter<'a> {
     /// A value may hold text from outside the configuration, so it is shown without the
     /// terminal control characters it may contain: see `Segment::untrusted`.
     #[must_use]
-    pub fn map<T, M>(mut self, mapper: M) -> Self
+    pub fn map<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into())));
-            });
+        self.fill(|key| mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into()))));
         self
     }
 
@@ -135,18 +129,14 @@ impl<'a> StringFormatter<'a> {
     /// See `StringFormatter::map` for description on the parameters.
     ///
     #[must_use]
-    pub fn map_no_escaping<T, M>(mut self, mapper: M) -> Self
+    pub fn map_no_escaping<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key)
-                    .map(|var| var.map(|var| VariableValue::NoEscapingPlain(var.into())));
-            });
+        self.fill(|key| {
+            mapper(key).map(|var| var.map(|var| VariableValue::NoEscapingPlain(var.into())))
+        });
         self
     }
 
@@ -157,9 +147,9 @@ impl<'a> StringFormatter<'a> {
     ///
     /// See `StringFormatter::map` for description on the parameters.
     #[must_use]
-    pub fn map_meta<M>(mut self, mapper: M) -> Self
+    pub fn map_meta<M>(mut self, mut mapper: M) -> Self
     where
-        M: Fn(&str, &BTreeSet<String>) -> Option<&'a str> + Sync,
+        M: FnMut(&str, &BTreeSet<String>) -> Option<&'a str>,
     {
         let variables = self.get_variables();
         let (variables, style_variables) = self
@@ -199,16 +189,11 @@ impl<'a> StringFormatter<'a> {
     ///
     /// See `StringFormatter::map` for description on the parameters.
     #[must_use]
-    pub fn map_variables_to_segments<M>(mut self, mapper: M) -> Self
+    pub fn map_variables_to_segments<M>(mut self, mut mapper: M) -> Self
     where
-        M: Fn(&str) -> Option<Result<Vec<Segment>, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<Vec<Segment>, StringFormatterError>>,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key).map(|var| var.map(VariableValue::Styled));
-            });
+        self.fill(|key| mapper(key).map(|var| var.map(VariableValue::Styled)));
         self
     }
 
@@ -216,18 +201,25 @@ impl<'a> StringFormatter<'a> {
     ///
     /// See `StringFormatter::map` for description on the parameters.
     #[must_use]
-    pub fn map_style<T, M>(mut self, mapper: M) -> Self
+    pub fn map_style<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.style_variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
+        for (key, value) in &mut self.style_variables {
+            if value.is_none() {
                 *value = mapper(key).map(|var| var.map(Into::into));
-            });
+            }
+        }
         self
+    }
+
+    fn fill(&mut self, mut mapper: impl FnMut(&str) -> Option<VariableResult<'a>>) {
+        for (key, value) in &mut self.variables {
+            if value.is_none() {
+                *value = mapper(key);
+            }
+        }
     }
 
     /// Parse the format string and consume self.
