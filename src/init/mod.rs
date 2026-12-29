@@ -505,6 +505,35 @@ def redraw_counts():
             fail(f"could not parse redraw-count from log line {line!r}")
     return counts
 
+def drain(fd, timeout=0.2):
+    return read_all(fd, timeout)
+
+def wait_for_prompt_count(fd, previous, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        drain(fd, 0.1)
+        if len(redraw_counts()) > previous:
+            drain(fd, 0.15)
+            return
+    fail(
+        "timed out waiting for a prompt redraw "
+        f"(had {previous}, now {redraw_counts()})\n"
+        f"prompt log:\n{read_log()}"
+    )
+
+def wait_for_quiet_log(fd, quiet=0.3, timeout=2.0):
+    end = time.time() + timeout
+    last = read_log()
+    stable_at = time.time()
+    while time.time() < end:
+        drain(fd, 0.1)
+        now = read_log()
+        if now != last:
+            last = now
+            stable_at = time.time()
+        elif time.time() - stable_at >= quiet:
+            return
+
 def stop_session(pid, fd):
     try:
         os.close(fd)
@@ -549,16 +578,26 @@ def run_session(setup, actions, source_twice=False):
     transcript = ""
     for command in setup:
         transcript += send(command + "\n")
+    before = len(redraw_counts())
     transcript += send("source " + init_path + "\n", 0.7)
+    wait_for_prompt_count(fd, before)
     if source_twice:
+        before = len(redraw_counts())
         transcript += send("source " + init_path + "\n", 0.7)
+        wait_for_prompt_count(fd, before)
     for action in actions:
+        before = len(redraw_counts())
         if isinstance(action, bytes):
             transcript += send(action)
+            # Ctrl-L reprints the prompt without running precmd, so the log
+            # does not grow. Wait until any in-flight draw has settled.
+            wait_for_quiet_log(fd)
         else:
             transcript += send(action + "\n", 0.6)
+            wait_for_prompt_count(fd, before)
     # Do not send `exit`: some tcsh builds leave the shell before drawing
     # another prompt, so the log must contain only the draws under test.
+    wait_for_quiet_log(fd)
     counts = redraw_counts()
     log = read_log()
     stop_session(pid, fd)
