@@ -14,7 +14,6 @@ use unicode_width::UnicodeWidthStr;
 use crate::configs::PROMPT_ORDER;
 use crate::context::{Context, Properties, Shell, Target};
 use crate::formatter::{StringFormatter, VariableHolder};
-use crate::module::ALL_MODULES;
 use crate::module::Module;
 use crate::modules;
 use crate::painted::Painted;
@@ -424,7 +423,7 @@ impl<'a> Plan<'a> {
         } else if name.starts_with("custom.") || name.starts_with("env_var.") {
             // Named modules check their own nested configuration.
             self.names.push(name.into());
-        } else if ALL_MODULES.contains(&name) {
+        } else if modules::is_builtin(name) {
             if !context.is_module_disabled_in_config(name) {
                 self.names.push(name.into());
             }
