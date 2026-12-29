@@ -636,6 +636,25 @@ mod tests {
     }
 
     #[test]
+    fn repeated_variables_share_one_lookup_across_mappers() {
+        let mut lookups = Vec::new();
+        let segments = StringFormatter::new("$b$a$b")
+            .unwrap()
+            .map(|name| (name == "a").then_some(Ok("A")))
+            .map(|name| {
+                lookups.push(name.to_owned());
+                Some(Ok("B"))
+            })
+            .parse(None, None)
+            .unwrap();
+        assert_eq!(lookups, ["b"]);
+        assert_eq!(
+            segments.iter().map(Segment::value).collect::<String>(),
+            "BAB"
+        );
+    }
+
+    #[test]
     fn test_conditional() {
         const FORMAT_STR: &str = "($some) should render but ($none) shouldn't";
 
