@@ -447,7 +447,8 @@ exit 0
             .output()?;
         assert!(
             output.status.success(),
-            "tcsh redraw driver failed:\nstdout:\n{}\nstderr:\n{}",
+            "tcsh redraw driver failed with {}:\nstdout:\n{}\nstderr:\n{}",
+            output.status,
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
@@ -458,9 +459,13 @@ exit 0
 
     #[cfg(unix)]
     const TCSH_REDRAW_DRIVER: &str = r#"
-import os, pty, select, sys, time
+import os, pty, select, signal, sys, time
 
 init_path, log_path = sys.argv[1], sys.argv[2]
+
+def fail(message):
+    print(message, file=sys.stderr)
+    raise SystemExit(1)
 
 def read_all(fd, timeout=0.5):
     out = b""
@@ -480,18 +485,52 @@ def read_all(fd, timeout=0.5):
             break
     return out.decode("utf-8", "replace")
 
-def redraw_counts():
+def read_log():
     try:
         with open(log_path, encoding="utf-8") as handle:
-            lines = handle.read().splitlines()
+            return handle.read()
     except FileNotFoundError:
-        return []
+        return ""
+
+def redraw_counts():
     counts = []
-    for line in lines:
+    for line in read_log().splitlines():
         marker = "--redraw-count "
-        if marker in line:
-            counts.append(int(line.rsplit(marker, 1)[1]))
+        if marker not in line:
+            continue
+        raw = line.rsplit(marker, 1)[1].strip()
+        try:
+            counts.append(int(raw))
+        except ValueError:
+            fail(f"could not parse redraw-count from log line {line!r}")
     return counts
+
+def stop_session(pid, fd):
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    try:
+        os.kill(pid, signal.SIGHUP)
+    except OSError:
+        pass
+    deadline = time.time() + 2
+    while time.time() < deadline:
+        try:
+            waited, _ = os.waitpid(pid, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if waited == pid:
+            return
+        time.sleep(0.05)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        os.waitpid(pid, 0)
+    except ChildProcessError:
+        pass
 
 def run_session(setup, actions, source_twice=False):
     open(log_path, "w", encoding="utf-8").close()
@@ -518,52 +557,52 @@ def run_session(setup, actions, source_twice=False):
             transcript += send(action)
         else:
             transcript += send(action + "\n", 0.6)
-    send("exit\n", 0.4)
-    try:
-        os.close(fd)
-    except OSError:
-        pass
-    os.waitpid(pid, 0)
-    return transcript, redraw_counts()
+    # Do not send `exit`: some tcsh builds leave the shell before drawing
+    # another prompt, so the log must contain only the draws under test.
+    counts = redraw_counts()
+    log = read_log()
+    stop_session(pid, fd)
+    return transcript, counts, log
 
-def expect_counts(label, counts, expected):
-    # Drop the prompt drawn for `exit`, which is a real command.
-    got = counts[:-1] if counts else counts
-    if got != expected:
-        raise SystemExit(f"{label}: expected redraw counts {expected}, got {counts}")
+def expect_counts(label, counts, expected, log):
+    if counts != expected:
+        fail(
+            f"{label}: expected redraw counts {expected}, got {counts}\n"
+            f"prompt log:\n{log}"
+        )
 
 # source, two identical commands, empty ENTER, Ctrl-L, empty ENTER, command.
 # Ctrl-L reprints the current prompt without running precmd, so it adds no draw.
-transcript, counts = run_session([], ["echo same", "echo same", "", b"\x0c", "", "echo same"])
-expect_counts("default", counts, [1, 1, 1, 2, 3, 1])
+transcript, counts, log = run_session([], ["echo same", "echo same", "", b"\x0c", "", "echo same"])
+expect_counts("default", counts, [1, 1, 1, 2, 3, 1], log)
 
-_, counts = run_session(["set histdup=all"], ["echo same", "echo same", ""])
-expect_counts("histdup=all", counts, [1, 1, 1, 2])
+_, counts, log = run_session(["set histdup=all"], ["echo same", "echo same", ""])
+expect_counts("histdup=all", counts, [1, 1, 1, 2], log)
 
-_, counts = run_session(["set histdup=prev"], ["echo same", "echo same", ""])
-expect_counts("histdup=prev", counts, [1, 1, 1, 2])
+_, counts, log = run_session(["set histdup=prev"], ["echo same", "echo same", ""])
+expect_counts("histdup=prev", counts, [1, 1, 1, 2], log)
 
-_, counts = run_session(['set history=(1000 "%R\\n")'], ["echo same", "echo same", ""])
-expect_counts("custom history format", counts, [1, 1, 1, 2])
+_, counts, log = run_session(['set history=(1000 "%R\\n")'], ["echo same", "echo same", ""])
+expect_counts("custom history format", counts, [1, 1, 1, 2], log)
 
-transcript, counts = run_session(
+transcript, counts, log = run_session(
     ["alias precmd 'echo USERPRE'", "alias postcmd 'echo USERPOST'"],
     ["echo hi", ""],
 )
 if "USERPRE" not in transcript or "USERPOST" not in transcript:
-    raise SystemExit("user precmd/postcmd aliases were not preserved")
-expect_counts("user aliases", counts, [1, 1, 2])
+    fail("user precmd/postcmd aliases were not preserved\n" + transcript)
+expect_counts("user aliases", counts, [1, 1, 2], log)
 
-transcript, counts = run_session(
+transcript, counts, log = run_session(
     ["alias precmd 'echo USERPRE'", "alias postcmd 'echo USERPOST'"],
     ["echo hi", ""],
     source_twice=True,
 )
 if "USERPRE" not in transcript or "USERPOST" not in transcript:
-    raise SystemExit("user aliases were lost after re-sourcing init")
+    fail("user aliases were lost after re-sourcing init\n" + transcript)
 if "Variable name" in transcript or "Too many" in transcript:
-    raise SystemExit("re-sourcing tcsh init produced a shell error:\n" + transcript)
-expect_counts("re-source", counts, [1, 1, 1, 2])
+    fail("re-sourcing tcsh init produced a shell error:\n" + transcript)
+expect_counts("re-source", counts, [1, 1, 1, 2], log)
 
 print("tcsh redraw checks passed")
 "#;
