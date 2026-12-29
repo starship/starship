@@ -26,7 +26,7 @@ use terminal_size::terminal_size;
 
 pub use crate::utils::env::Env;
 pub use crate::utils::statusline::{
-    ClaudeCodeData, ContextWindow, CostInfo, CurrentUsage, ModelInfo, Workspace,
+    AiStatuslineData, ContextWindow, CostInfo, CurrentUsage, EffortInfo, ModelInfo, Workspace,
 };
 
 mod command;
@@ -95,8 +95,8 @@ pub struct Context<'a> {
     /// Starship root config
     pub root_config: StarshipRootConfig,
 
-    /// Claude Code session data (when running as statusline)
-    pub claude_code_data: Option<Box<ClaudeCodeData>>,
+    /// AI session data (when running as an AI statusline)
+    pub ai_statusline_data: Option<Box<AiStatuslineData>>,
 
     /// Avoid issues with unused lifetimes when features are disabled
     _marker: PhantomData<&'a ()>,
@@ -202,7 +202,7 @@ impl<'a> Context<'a> {
             #[cfg(feature = "battery")]
             battery_info_provider: &crate::modules::BatteryInfoProviderImpl,
             root_config,
-            claude_code_data: None,
+            ai_statusline_data: None,
             _marker: PhantomData,
         }
     }
@@ -218,9 +218,9 @@ impl<'a> Context<'a> {
         self
     }
 
-    /// Sets the Claude Code session data
-    pub fn with_claude_code_data(mut self, data: ClaudeCodeData) -> Self {
-        self.claude_code_data = Some(Box::new(data));
+    /// Sets the AI statusline session data
+    pub fn with_ai_statusline_data(mut self, data: AiStatuslineData) -> Self {
+        self.ai_statusline_data = Some(Box::new(data));
         self
     }
 

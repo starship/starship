@@ -2,11 +2,21 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub fn default_profiles() -> IndexMap<String, String> {
-    IndexMap::from_iter([(
-        "claude-code".to_string(),
-        "$claude_model$git_branch$claude_context$claude_cost".to_string(),
-    )])
+pub const BUILTIN_PROFILES: &[(&str, &str)] =
+    &[("ai-statusline", "$ai_model$git_branch$ai_context$ai_cost")];
+
+pub fn builtin_profile(name: &str) -> Option<&'static str> {
+    BUILTIN_PROFILES
+        .iter()
+        .find_map(|&(k, v)| (k == name).then_some(v))
+}
+
+#[cfg(feature = "config-schema")]
+fn default_profiles() -> IndexMap<String, String> {
+    BUILTIN_PROFILES
+        .iter()
+        .map(|&(k, v)| (k.to_string(), v.to_string()))
+        .collect()
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -29,11 +39,17 @@ pub struct StarshipRootConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub palette: Option<String>,
     pub palettes: HashMap<String, Palette>,
-    #[serde(rename = "profiles")]
     #[cfg_attr(feature = "config-schema", schemars(default = "default_profiles"))]
-    pub user_profiles: IndexMap<String, String>,
-    #[serde(skip)]
-    pub internal_profiles: IndexMap<String, String>,
+    pub profiles: IndexMap<String, String>,
+}
+
+impl StarshipRootConfig {
+    pub fn get_profile(&self, name: &str) -> Option<&str> {
+        self.profiles
+            .get(name)
+            .map(String::as_str)
+            .or_else(|| builtin_profile(name))
+    }
 }
 
 pub type Palette = HashMap<String, String>;
@@ -158,8 +174,7 @@ impl Default for StarshipRootConfig {
             format: "$all".to_string(),
             right_format: String::new(),
             continuation_prompt: "[∙](bright-black) ".to_string(),
-            user_profiles: IndexMap::new(),
-            internal_profiles: default_profiles(),
+            profiles: IndexMap::new(),
             scan_timeout: 30,
             command_timeout: 500,
             add_newline: true,

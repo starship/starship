@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
     schemars(deny_unknown_fields)
 )]
 #[serde(default)]
-pub struct ClaudeContextConfig<'a> {
+pub struct AiContextConfig<'a> {
     pub format: &'a str,
     pub symbol: &'a str,
     pub gauge_width: u8,
@@ -15,11 +15,11 @@ pub struct ClaudeContextConfig<'a> {
     pub gauge_partial_symbol: &'a str,
     pub gauge_empty_symbol: &'a str,
     #[serde(borrow)]
-    pub display: Vec<ClaudeDisplayConfig<'a>>,
+    pub display: Vec<AiDisplayConfig<'a>>,
     pub disabled: bool,
 }
 
-impl Default for ClaudeContextConfig<'_> {
+impl Default for AiContextConfig<'_> {
     fn default() -> Self {
         Self {
             format: "[$gauge $percentage]($style) ",
@@ -29,22 +29,22 @@ impl Default for ClaudeContextConfig<'_> {
             gauge_partial_symbol: "▒",
             gauge_empty_symbol: "░",
             display: vec![
-                ClaudeDisplayConfig {
+                AiDisplayConfig {
                     threshold: 0.,
                     hidden: true,
                     ..Default::default()
                 },
-                ClaudeDisplayConfig {
+                AiDisplayConfig {
                     threshold: 30.,
                     style: "bold green",
                     ..Default::default()
                 },
-                ClaudeDisplayConfig {
+                AiDisplayConfig {
                     threshold: 60.,
                     style: "bold yellow",
                     ..Default::default()
                 },
-                ClaudeDisplayConfig {
+                AiDisplayConfig {
                     threshold: 80.,
                     style: "bold red",
                     ..Default::default()
@@ -62,13 +62,13 @@ impl Default for ClaudeContextConfig<'_> {
     schemars(deny_unknown_fields)
 )]
 #[serde(default)]
-pub struct ClaudeDisplayConfig<'a> {
+pub struct AiDisplayConfig<'a> {
     pub threshold: f32,
     pub style: &'a str,
     pub hidden: bool,
 }
 
-impl Default for ClaudeDisplayConfig<'_> {
+impl Default for AiDisplayConfig<'_> {
     fn default() -> Self {
         Self {
             threshold: 0.,

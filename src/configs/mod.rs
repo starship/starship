@@ -2,6 +2,9 @@ use crate::config::LazyConfig;
 use indexmap::IndexMap;
 use serde::{self, Deserialize, Serialize};
 
+pub mod ai_context;
+pub mod ai_cost;
+pub mod ai_model;
 pub mod aws;
 pub mod azure;
 pub mod battery;
@@ -10,9 +13,6 @@ pub mod bun;
 pub mod c;
 pub mod cc;
 pub mod character;
-pub mod claude_context;
-pub mod claude_cost;
-pub mod claude_model;
 pub mod cmake;
 pub mod cmd_duration;
 pub mod cobol;
@@ -134,6 +134,12 @@ pub struct FullConfig<'a> {
     root: StarshipRootConfig,
     // modules
     #[serde(borrow)]
+    ai_context: ai_context::AiContextConfig<'a>,
+    #[serde(borrow)]
+    ai_cost: ai_cost::AiCostConfig<'a>,
+    #[serde(borrow)]
+    ai_model: ai_model::AiModelConfig<'a>,
+    #[serde(borrow)]
     aws: aws::AwsConfig<'a>,
     #[serde(borrow)]
     azure: azure::AzureConfig<'a>,
@@ -146,12 +152,6 @@ pub struct FullConfig<'a> {
     c: LazyConfig<c::CConfig>,
     #[serde(borrow)]
     character: character::CharacterConfig<'a>,
-    #[serde(borrow)]
-    claude_context: claude_context::ClaudeContextConfig<'a>,
-    #[serde(borrow)]
-    claude_cost: claude_cost::ClaudeCostConfig<'a>,
-    #[serde(borrow)]
-    claude_model: claude_model::ClaudeModelConfig<'a>,
     #[serde(borrow)]
     cmake: cmake::CMakeConfig<'a>,
     #[serde(borrow)]

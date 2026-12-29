@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
     schemars(deny_unknown_fields)
 )]
 #[serde(default)]
-pub struct ClaudeModelConfig<'a> {
+pub struct AiModelConfig<'a> {
     pub format: &'a str,
     pub symbol: &'a str,
     pub style: &'a str,
@@ -16,7 +16,7 @@ pub struct ClaudeModelConfig<'a> {
     pub disabled: bool,
 }
 
-impl Default for ClaudeModelConfig<'_> {
+impl Default for AiModelConfig<'_> {
     fn default() -> Self {
         Self {
             format: "[$symbol$model]($style) ",

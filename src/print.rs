@@ -133,12 +133,33 @@ pub fn prompt(args: Properties, target: Target) {
     write!(handle, "{}", get_prompt(&context)).unwrap();
 }
 
-pub fn prompt_with_claude_code(args: Properties, target: Target) {
-    let claude_data = serde_json::from_reader(io::stdin())
-        .inspect_err(|e| log::error!("Failed to read Claude Code JSON from stdin: {e}"))
+fn resolve_ai_statusline_profile(
+    root_config: &crate::configs::StarshipRootConfig,
+    provider_profile: &str,
+    explicit_profile: Option<String>,
+) -> String {
+    explicit_profile.unwrap_or_else(|| {
+        if root_config.profiles.contains_key(provider_profile) {
+            provider_profile.to_string()
+        } else {
+            "ai-statusline".to_string()
+        }
+    })
+}
+
+pub fn prompt_with_ai_statusline(
+    args: Properties,
+    provider_profile: &str,
+    explicit_profile: Option<String>,
+) {
+    let ai_data = serde_json::from_reader(io::stdin())
+        .inspect_err(|e| log::error!("Failed to read AI statusline JSON from stdin: {e}"))
         .unwrap_or_default();
 
-    let mut context = Context::new(args, target).with_claude_code_data(claude_data);
+    let mut context = Context::new(args, Target::Main).with_ai_statusline_data(ai_data);
+    let profile =
+        resolve_ai_statusline_profile(&context.root_config, provider_profile, explicit_profile);
+    context.target = Target::Profile(profile);
     context.shell = Shell::Unknown;
     let stdout = io::stdout();
     let mut handle = stdout.lock();
@@ -505,11 +526,7 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
     let (left_format_str, right_format_str): (&str, &str) = match context.target {
         Target::Main | Target::Right => (&config.format, &config.right_format),
         Target::Profile(ref name) => {
-            if let Some(lf) = config
-                .user_profiles
-                .get(name)
-                .or_else(|| config.internal_profiles.get(name))
-            {
+            if let Some(lf) = config.get_profile(name) {
                 (lf, "")
             } else {
                 log::error!("Profile {name:?} not found");
@@ -939,12 +956,65 @@ mod test {
         let mut context = default_context().set_config(toml::toml! {
             add_newline = false
             [profiles]
-            claude-code = "user profile"
+            ai-statusline = "user profile"
         });
-        context.target = Target::Profile("claude-code".to_string());
+        context.target = Target::Profile("ai-statusline".to_string());
 
         let expected = "user profile";
         let actual = get_prompt(&context);
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn test_builtin_ai_statusline_profile_with_user_config() {
+        let mut context = default_context().set_config(toml::toml! {
+            add_newline = false
+        });
+        context.ai_statusline_data = Some(Box::new(crate::utils::statusline::AiStatuslineData {
+            model: crate::utils::statusline::ModelInfo {
+                id: "claude-sonnet-4-5".to_string(),
+                display_name: "Sonnet 4.5".to_string(),
+                effort: None,
+            },
+            ..Default::default()
+        }));
+        context.target = Target::Profile("ai-statusline".to_string());
+
+        let actual = get_prompt(&context);
+        assert!(
+            actual.contains("Sonnet 4.5"),
+            "expected built-in ai-statusline profile to render model, got: {actual:?}"
+        );
+    }
+
+    #[test]
+    fn test_resolve_ai_statusline_profile_precedence() {
+        let context = default_context().set_config(toml::toml! {
+            [profiles]
+            copilot = "copilot profile"
+            ai-statusline = "shared ai profile"
+        });
+
+        // Explicit --profile always wins
+        assert_eq!(
+            resolve_ai_statusline_profile(
+                &context.root_config,
+                "copilot",
+                Some("custom".to_string())
+            ),
+            "custom"
+        );
+
+        // Provider-specific user profile is preferred over ai-statusline
+        assert_eq!(
+            resolve_ai_statusline_profile(&context.root_config, "copilot", None),
+            "copilot"
+        );
+
+        // Falls back to ai-statusline when no provider-specific profile is configured
+        assert_eq!(
+            resolve_ai_statusline_profile(&context.root_config, "antigravity", None),
+            "ai-statusline"
+        );
     }
 }

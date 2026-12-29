@@ -1,3 +1,6 @@
+mod ai_context;
+mod ai_cost;
+mod ai_model;
 mod aws;
 mod azure;
 mod buf;
@@ -5,9 +8,6 @@ mod bun;
 mod c;
 mod cc;
 mod character;
-mod claude_context;
-mod claude_cost;
-mod claude_model;
 mod cmake;
 mod cmd_duration;
 mod cobol;
@@ -151,6 +151,9 @@ struct Builtin {
 
 // Keep these ordered alphabetically.
 builtin_modules! {
+    ai_context: "Context window usage for an AI coding assistant session",
+    ai_cost: "Cost and session statistics for an AI coding assistant session",
+    ai_model: "AI model name for an AI coding assistant session",
     aws: "The current AWS region and profile",
     azure: "The current Azure subscription",
     #[cfg(feature = "battery")]
@@ -159,9 +162,6 @@ builtin_modules! {
     bun: "The currently installed version of the Bun",
     c: "Your C compiler type",
     character: "A character (usually an arrow) beside where the text is entered in your terminal",
-    claude_context: "Context window usage for Claude Code session",
-    claude_cost: "Cost info for Claude Code session",
-    claude_model: "AI model name for Claude Code session",
     cmake: "The currently installed version of CMake",
     cmd_duration: "How long the last command took to execute",
     cobol: "The currently installed version of COBOL/GNUCOBOL",

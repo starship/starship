@@ -59,8 +59,9 @@ fn generate_completions(shell: CompletionShell) {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum Statuslines {
-    #[clap(alias = "claude")]
     ClaudeCode,
+    Copilot,
+    Antigravity,
 }
 
 #[derive(Subcommand, Debug)]
@@ -301,14 +302,17 @@ fn main() {
             provider,
             profile,
             properties,
-        } => {
-            let profile = profile.unwrap_or_else(|| match provider {
-                Statuslines::ClaudeCode => "claude-code".to_string(),
-            });
-
-            let target = Target::Profile(profile);
-            print::prompt_with_claude_code(properties, target);
-        }
+        } => match provider {
+            Statuslines::ClaudeCode => {
+                print::prompt_with_ai_statusline(properties, "claude-code", profile);
+            }
+            Statuslines::Copilot => {
+                print::prompt_with_ai_statusline(properties, "copilot", profile);
+            }
+            Statuslines::Antigravity => {
+                print::prompt_with_ai_statusline(properties, "antigravity", profile);
+            }
+        },
         #[cfg(feature = "config-schema")]
         Commands::ConfigSchema => print::print_schema(),
     }

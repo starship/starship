@@ -1,21 +1,21 @@
 use super::{Context, Module, ModuleConfig};
-use crate::configs::claude_context::ClaudeContextConfig;
+use crate::configs::ai_context::AiContextConfig;
 use crate::formatter::StringFormatter;
 use crate::utils::humanize_int;
 
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
-    let mut module = context.new_module("claude_context");
-    let config = ClaudeContextConfig::try_load(module.config);
+    let mut module = context.new_module("ai_context");
+    let config = AiContextConfig::try_load(module.config);
 
     if config.disabled {
         return None;
     }
 
-    // Read Claude Code data from Context
-    let claude_data = context.claude_code_data.as_ref()?;
+    // Read AI statusline data from Context
+    let ai_data = context.ai_statusline_data.as_ref()?;
 
-    let total_tokens = claude_data.context_window.context_window_size;
-    let percentage_float = claude_data.context_window.used_percentage.clamp(0.0, 100.0);
+    let total_tokens = ai_data.context_window.context_window_size;
+    let percentage_float = ai_data.context_window.used_percentage.clamp(0.0, 100.0);
     let percentage = percentage_float.round() as u8;
 
     // Determine style based on percentage
@@ -74,29 +74,26 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                         Some(Ok(gauge))
                     }
                     "percentage" => Some(Ok(format!("{percentage}%"))),
-                    "input_tokens" => Some(Ok(humanize_int(
-                        claude_data.context_window.total_input_tokens,
-                    ))),
-                    "output_tokens" => Some(Ok(humanize_int(
-                        claude_data.context_window.total_output_tokens,
-                    ))),
+                    "input_tokens" => {
+                        Some(Ok(humanize_int(ai_data.context_window.total_input_tokens)))
+                    }
+                    "output_tokens" => {
+                        Some(Ok(humanize_int(ai_data.context_window.total_output_tokens)))
+                    }
                     "curr_input_tokens" => Some(Ok(humanize_int(
-                        claude_data.context_window.current_usage.input_tokens,
+                        ai_data.context_window.current_input_tokens(),
                     ))),
                     "curr_output_tokens" => Some(Ok(humanize_int(
-                        claude_data.context_window.current_usage.output_tokens,
+                        ai_data.context_window.current_usage.output_tokens,
                     ))),
                     "curr_cache_creation_tokens" => Some(Ok(humanize_int(
-                        claude_data
+                        ai_data
                             .context_window
                             .current_usage
                             .cache_creation_input_tokens,
                     ))),
                     "curr_cache_read_tokens" => Some(Ok(humanize_int(
-                        claude_data
-                            .context_window
-                            .current_usage
-                            .cache_read_input_tokens,
+                        ai_data.context_window.current_usage.cache_read_input_tokens,
                     ))),
                     "total_tokens" => Some(Ok(humanize_int(total_tokens))),
                     _ => None,
@@ -107,7 +104,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         module.set_segments(match parsed {
             Ok(segments) => segments,
             Err(error) => {
-                log::warn!("Error in module `claude_context`: {error}");
+                log::warn!("Error in module `ai_context`: {error}");
                 return None;
             }
         });
@@ -125,36 +122,36 @@ mod tests {
 
     #[test]
     fn test_without_data() {
-        let actual = ModuleRenderer::new("claude_context").collect();
+        let actual = ModuleRenderer::new("ai_context").collect();
         assert_eq!(actual, None);
     }
 
     #[test]
     fn test_disabled() {
-        let data = get_test_claude_data(50.0);
-        let actual = ModuleRenderer::new("claude_context")
+        let data = get_test_ai_data(50.0);
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
+                [ai_context]
                 disabled = true
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
         assert_eq!(actual, None);
     }
 
     #[test]
     fn test_token_format_variables() {
-        let data = get_test_claude_data(0.0);
+        let data = get_test_ai_data(0.0);
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
+                [ai_context]
                 format = "[$input_tokens/$output_tokens/$total_tokens/$curr_input_tokens/$curr_output_tokens/$curr_cache_creation_tokens/$curr_cache_read_tokens]($style) "
-                [[claude_context.display]]
+                [[ai_context.display]]
                 threshold = 0
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         assert_eq!(
@@ -167,18 +164,41 @@ mod tests {
     }
 
     #[test]
-    fn test_zero_total_tokens() {
-        let mut data = get_test_claude_data(0.0);
-        data.context_window.context_window_size = 0;
+    fn test_copilot_last_call_input_tokens() {
+        let mut data = get_test_ai_data(42.0);
+        data.context_window.current_usage.input_tokens = 0;
+        data.context_window.last_call_input_tokens = 85_000;
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
-                [[claude_context.display]]
+                [ai_context]
+                format = "[$curr_input_tokens]($style) "
+                [[ai_context.display]]
                 threshold = 0
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
+            .collect();
+
+        assert_eq!(
+            actual,
+            Some(format!("{} ", Color::Green.bold().paint("85k")))
+        );
+    }
+
+    #[test]
+    fn test_zero_total_tokens() {
+        let mut data = get_test_ai_data(0.0);
+        data.context_window.context_window_size = 0;
+
+        let actual = ModuleRenderer::new("ai_context")
+            .config(toml::toml! {
+                [ai_context]
+                [[ai_context.display]]
+                threshold = 0
+                style = "bold green"
+            })
+            .ai_statusline_data(data)
             .collect();
 
         assert_eq!(
@@ -188,12 +208,12 @@ mod tests {
         );
     }
 
-    fn get_test_claude_data(used_percentage: f32) -> crate::context::ClaudeCodeData {
-        crate::context::ClaudeCodeData {
-            cwd: None,
+    fn get_test_ai_data(used_percentage: f32) -> crate::context::AiStatuslineData {
+        crate::context::AiStatuslineData {
             model: crate::context::ModelInfo {
                 id: "claude-3-5-sonnet".to_string(),
                 display_name: "Claude 3.5 Sonnet".to_string(),
+                effort: None,
             },
             context_window: crate::context::ContextWindow {
                 context_window_size: 200000,
@@ -206,24 +226,23 @@ mod tests {
                     cache_creation_input_tokens: 1000,
                     cache_read_input_tokens: 2000,
                 },
+                last_call_input_tokens: 0,
             },
-            cost: None,
-            workspace: None,
-            effort: None,
+            ..Default::default()
         }
     }
 
     #[test]
     fn test_render_with_data() {
-        let data = get_test_claude_data(50.0);
+        let data = get_test_ai_data(50.0);
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context.display]
+                [ai_context.display]
                 threshold = 0
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         let expected = Some(format!("{} ", Color::Green.bold().paint("██▒░░ 50%")));
@@ -232,41 +251,41 @@ mod tests {
 
     #[test]
     fn test_multiple_thresholds() {
-        let data_low = get_test_claude_data(25.0);
-        let data_medium = get_test_claude_data(65.0);
-        let data_high = get_test_claude_data(85.0);
+        let data_low = get_test_ai_data(25.0);
+        let data_medium = get_test_ai_data(65.0);
+        let data_high = get_test_ai_data(85.0);
 
         let config = toml::toml! {
-            [claude_context]
+            [ai_context]
             format = "[$gauge]($style) "
-            [[claude_context.display]]
+            [[ai_context.display]]
             threshold = 0
             style = "bold green"
-            [[claude_context.display]]
+            [[ai_context.display]]
             threshold = 60
             style = "bold yellow"
-            [[claude_context.display]]
+            [[ai_context.display]]
             threshold = 80
             style = "bold red"
         };
 
-        let actual_low = ModuleRenderer::new("claude_context")
+        let actual_low = ModuleRenderer::new("ai_context")
             .config(config.clone())
-            .claude_code_data(data_low)
+            .ai_statusline_data(data_low)
             .collect();
         let expected_low = Some(format!("{} ", Color::Green.bold().paint("█▒░░░")));
         assert_eq!(actual_low, expected_low);
 
-        let actual_medium = ModuleRenderer::new("claude_context")
+        let actual_medium = ModuleRenderer::new("ai_context")
             .config(config.clone())
-            .claude_code_data(data_medium)
+            .ai_statusline_data(data_medium)
             .collect();
         let expected_medium = Some(format!("{} ", Color::Yellow.bold().paint("███▒░")));
         assert_eq!(actual_medium, expected_medium);
 
-        let actual_high = ModuleRenderer::new("claude_context")
+        let actual_high = ModuleRenderer::new("ai_context")
             .config(config)
-            .claude_code_data(data_high)
+            .ai_statusline_data(data_high)
             .collect();
         let expected_high = Some(format!("{} ", Color::Red.bold().paint("████▒")));
         assert_eq!(actual_high, expected_high);
@@ -274,17 +293,17 @@ mod tests {
 
     #[test]
     fn test_gauge_width() {
-        let data = get_test_claude_data(50.0);
+        let data = get_test_ai_data(50.0);
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
+                [ai_context]
                 gauge_width = 10
-                [[claude_context.display]]
+                [[ai_context.display]]
                 threshold = 0
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         let expected = Some(format!("{} ", Color::Green.bold().paint("█████░░░░░ 50%")));
@@ -293,17 +312,17 @@ mod tests {
 
     #[test]
     fn test_no_partial_symbol_rounds() {
-        let data = get_test_claude_data(50.0);
+        let data = get_test_ai_data(50.0);
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
+                [ai_context]
                 gauge_partial_symbol = ""
-                [[claude_context.display]]
+                [[ai_context.display]]
                 threshold = 0
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         assert_eq!(
@@ -315,16 +334,16 @@ mod tests {
 
     #[test]
     fn test_partial_not_shown_when_remainder_below_threshold() {
-        let data = get_test_claude_data(22.0); // rem=0.1 < 0.25 at gauge_width=5
+        let data = get_test_ai_data(22.0); // rem=0.1 < 0.25 at gauge_width=5
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
-                [[claude_context.display]]
+                [ai_context]
+                [[ai_context.display]]
                 threshold = 0
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         assert_eq!(
@@ -336,16 +355,16 @@ mod tests {
 
     #[test]
     fn test_full_gauge_suppresses_partial() {
-        let data = get_test_claude_data(100.0);
+        let data = get_test_ai_data(100.0);
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
-                [[claude_context.display]]
+                [ai_context]
+                [[ai_context.display]]
                 threshold = 0
                 style = "bold red"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         assert_eq!(
@@ -357,10 +376,10 @@ mod tests {
 
     #[test]
     fn test_hidden_when_below_threshold() {
-        let data = get_test_claude_data(25.0); // below default threshold of 30
+        let data = get_test_ai_data(25.0); // below default threshold of 30
 
-        let actual = ModuleRenderer::new("claude_context")
-            .claude_code_data(data)
+        let actual = ModuleRenderer::new("ai_context")
+            .ai_statusline_data(data)
             .collect();
 
         assert_eq!(
@@ -371,16 +390,16 @@ mod tests {
 
     #[test]
     fn test_hidden_when_no_display_matches() {
-        let data = get_test_claude_data(10.0);
+        let data = get_test_ai_data(10.0);
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
-                [[claude_context.display]]
+                [ai_context]
+                [[ai_context.display]]
                 threshold = 50
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         assert_eq!(
@@ -391,20 +410,20 @@ mod tests {
 
     #[test]
     fn test_partial_gauge_symbols() {
-        let data = get_test_claude_data(27.5);
+        let data = get_test_ai_data(27.5);
 
-        let actual = ModuleRenderer::new("claude_context")
+        let actual = ModuleRenderer::new("ai_context")
             .config(toml::toml! {
-                [claude_context]
+                [ai_context]
                 gauge_full_symbol = "f"
                 gauge_partial_symbol = "p"
                 gauge_empty_symbol = "e"
                 gauge_width = 10
-                [[claude_context.display]]
+                [[ai_context.display]]
                 threshold = 0
                 style = "bold green"
             })
-            .claude_code_data(data)
+            .ai_statusline_data(data)
             .collect();
 
         // 27.5% of 10 is 2.75.
