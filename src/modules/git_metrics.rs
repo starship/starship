@@ -106,7 +106,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 )
                 .ok()?,
         );
-        let diff = parallel::sum(&status.changes, |changes| {
+        let diff = parallel::WORKERS.sum(&status.changes, |changes| {
             let repo = &repo.open();
             let tree_index_cache = &mut tree_index_cache.clone();
             let index_worktree_cache = &mut index_worktree_cache.clone();

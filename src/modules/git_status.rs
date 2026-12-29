@@ -62,7 +62,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             .unmapped_variables()
             .any(|name| name == "ahead_behind" || count_field(name, &config).is_some());
         let needs_stash = formatter.unmapped_variables().any(|name| name == "stashed");
-        let (status, stashed) = crate::parallel::join(
+        let (status, stashed) = crate::parallel::WORKERS.join(
             (needs_status, || shared_repo_status(context, repo, &config)),
             (needs_stash, || get_stashed_count(repo)),
         );

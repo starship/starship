@@ -126,12 +126,12 @@ impl<'a> StringFormatter<'a> {
     #[must_use]
     pub(crate) fn map_pair(
         self,
-        (a, left): (&str, impl FnOnce() -> Option<String> + Send),
-        (b, right): (&str, impl FnOnce() -> Option<String> + Send),
+        (a, left): (&str, impl FnOnce() -> Option<String>),
+        (b, right): (&str, impl Fn() -> Option<String> + Sync),
     ) -> Self {
         let needs = |key: &str| self.variables.get(key).is_some_and(Option::is_none);
         let (mut left, mut right) =
-            crate::parallel::join((needs(a), left), (a != b && needs(b), right));
+            crate::parallel::WORKERS.join((needs(a), left), (a != b && needs(b), right));
         self.map(|key| match key {
             _ if key == a => left.take().map(Ok),
             _ if key == b => right.take().map(Ok),

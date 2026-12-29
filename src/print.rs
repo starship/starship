@@ -433,7 +433,7 @@ impl<'a> Plan<'a> {
     }
 
     fn render<T: Send>(&self, render: impl Fn(&str) -> Option<T> + Sync) -> Vec<Option<T>> {
-        parallel::map(&self.names, |name| {
+        parallel::WORKERS.map(&self.names, |name| {
             panic::catch_unwind(AssertUnwindSafe(|| render(name))).unwrap_or_else(|_| {
                 log::error!("The {name} module panicked while rendering");
                 None
@@ -596,7 +596,7 @@ mod test {
         let (_, names) = load_formatter_and_modules(&context);
         let results = Plan::new(&context, &names, &names).render(|name| match name {
             "jobs" => {
-                let sum = parallel::sum::<_, usize>(&[1, 2], |batch| {
+                let sum = parallel::WORKERS.sum::<_, usize>(&[1, 2], |batch| {
                     assert!(!batch.contains(&2), "broken batch");
                     batch.iter().sum()
                 });

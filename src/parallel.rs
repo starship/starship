@@ -1,120 +1,185 @@
-//! Module rendering, independent lookups and file diffs share one work queue.
-//! A private pool leaves the embedding application's Rayon configuration alone.
-use rayon::{ThreadPool, ThreadPoolBuilder};
-use std::sync::LazyLock;
+//! The caller always works. A nested operation can borrow unused capacity,
+//! but never waits for it, even if its caller holds a lock another module needs.
+//! Helpers exist only as long as their work and return capacity on unwind.
 
-/// Skip pool initialization for trivial work. A failed spawn leaves the caller
-/// responsible for the same work, in order, on its own thread.
-fn pool(items: usize) -> Option<&'static ThreadPool> {
-    static POOL: LazyLock<Option<ThreadPool>> = LazyLock::new(|| {
-        let threads = crate::num_rayon_threads();
-        if threads == 1 {
-            return None;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{LazyLock, Mutex};
+use std::thread::{self, Scope, ScopedJoinHandle};
+
+pub(crate) static WORKERS: LazyLock<Workers> =
+    LazyLock::new(|| Workers::new(crate::num_rayon_threads()));
+
+pub(crate) struct Workers {
+    limit: usize,
+    free: AtomicUsize,
+}
+
+struct Permit<'a>(&'a AtomicUsize);
+
+impl Drop for Permit<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Relaxed);
+    }
+}
+
+impl Workers {
+    fn new(limit: usize) -> Self {
+        Self {
+            limit,
+            free: AtomicUsize::new(limit - 1),
         }
-        ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .inspect_err(|err| log::debug!("Rendering sequentially: {err}"))
+    }
+
+    /// Reserve capacity before spawning. The counter only tracks capacity.
+    /// The scope and the work queue synchronize the actual data.
+    fn spawn<'s, T: Send + 's>(
+        &'s self,
+        scope: &'s Scope<'s, '_>,
+        work: impl FnOnce() -> T + Send + 's,
+    ) -> Option<ScopedJoinHandle<'s, T>> {
+        self.free
+            .try_update(Relaxed, Relaxed, |n| n.checked_sub(1))
+            .ok()?;
+        let permit = Permit(&self.free);
+        thread::Builder::new()
+            .spawn_scoped(scope, move || {
+                let _permit = permit;
+                work()
+            })
+            .inspect_err(|err| log::debug!("Rendering on fewer threads: {err}"))
             .ok()
-    });
-    if items < 2 { None } else { POOL.as_ref() }
-}
-
-/// Collect in input order regardless of which worker finishes first.
-pub(crate) fn map<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> U + Sync + Send) -> Vec<U> {
-    use rayon::prelude::*;
-    match pool(items.len()) {
-        Some(pool) => pool.install(|| items.par_iter().map(f).collect()),
-        None => items.iter().map(f).collect(),
     }
-}
 
-/// Give each batch its own scratch space. A few batches per worker allow
-/// work stealing when individual files have very different diff costs.
-pub(crate) fn sum<T: Sync, U: Send + std::iter::Sum>(
-    items: &[T],
-    batch: impl Fn(&[T]) -> U + Sync + Send,
-) -> U {
-    use rayon::prelude::*;
-    if items.is_empty() {
-        return std::iter::empty::<U>().sum();
+    /// Each worker takes the next input together with its unique output slot.
+    /// Never hold the queue lock across a module call.
+    pub(crate) fn map<T: Sync, U: Send>(&self, items: &[T], f: impl Fn(&T) -> U + Sync) -> Vec<U> {
+        if items.len() < 2 || self.free.load(Relaxed) == 0 {
+            return items.iter().map(f).collect();
+        }
+        let mut output: Vec<_> = items.iter().map(|_| None).collect();
+        let queue = Mutex::new(items.iter().zip(&mut output));
+        let work = || loop {
+            let next = queue.lock().unwrap().next();
+            let Some((item, slot)) = next else { break };
+            *slot = Some(f(item));
+        };
+        thread::scope(|scope| {
+            for _ in 1..items.len().min(self.limit) {
+                if self.spawn(scope, work).is_none() || queue.lock().unwrap().len() < 2 {
+                    break;
+                }
+            }
+            work();
+        });
+        output.into_iter().map(Option::unwrap).collect()
     }
-    let Some(pool) = pool(items.len()) else {
-        return batch(items);
-    };
-    let size = items.len().div_ceil(4 * pool.current_num_threads());
-    pool.install(|| items.par_chunks(size).map(batch).sum())
-}
 
-/// Run both lookups only when requested, sharing idle render workers.
-pub(crate) fn join<A: Send, B: Send>(
-    (need_left, left): (bool, impl FnOnce() -> Option<A> + Send),
-    (need_right, right): (bool, impl FnOnce() -> Option<B> + Send),
-) -> (Option<A>, Option<B>) {
-    if need_left
-        && need_right
-        && let Some(pool) = pool(2)
-    {
-        return pool.join(left, right);
+    /// Each batch owns its diff caches. A second batch per worker lets fast
+    /// workers pick up more files without cloning the caches for every file.
+    pub(crate) fn sum<T: Sync, U: Send + std::iter::Sum>(
+        &self,
+        items: &[T],
+        batch: impl Fn(&[T]) -> U + Sync,
+    ) -> U {
+        if items.is_empty() {
+            return std::iter::empty::<U>().sum();
+        }
+        if items.len() == 1 || self.free.load(Relaxed) == 0 {
+            return batch(items);
+        }
+        let size = items.len().div_ceil(self.limit.saturating_mul(2));
+        let chunks: Vec<_> = items.chunks(size).collect();
+        self.map(&chunks, |chunk| batch(chunk)).into_iter().sum()
     }
-    (
-        need_left.then(left).flatten(),
-        need_right.then(right).flatten(),
-    )
+
+    /// Borrow the second lookup so the caller can still run it if spawning fails.
+    pub(crate) fn join<A, B: Send>(
+        &self,
+        (need_left, left): (bool, impl FnOnce() -> Option<A>),
+        (need_right, right): (bool, impl Fn() -> Option<B> + Sync),
+    ) -> (Option<A>, Option<B>) {
+        if !need_left || !need_right || self.free.load(Relaxed) == 0 {
+            return (
+                need_left.then(left).flatten(),
+                need_right.then(right).flatten(),
+            );
+        }
+        thread::scope(|scope| {
+            let helper = self.spawn(scope, &right);
+            let a = left();
+            let b = match helper {
+                Some(handle) => handle
+                    .join()
+                    .unwrap_or_else(|e| std::panic::resume_unwind(e)),
+                None => right(),
+            };
+            (a, b)
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::thread;
+    use std::sync::mpsc::sync_channel;
+    use std::time::Duration;
 
     #[test]
     fn trivial_work_stays_on_the_caller() {
         let here = thread::current().id();
-        assert!(map::<u8, ()>(&[], |_| unreachable!()).is_empty());
-        assert_eq!(map(&[1], |_| thread::current().id()), [here]);
-        assert_eq!(sum::<u8, usize>(&[], |_| unreachable!()), 0);
+        let workers = Workers::new(8);
+        assert!(workers.map::<u8, ()>(&[], |_| unreachable!()).is_empty());
+        assert_eq!(workers.map(&[1], |_| thread::current().id()), [here]);
+        assert_eq!(workers.sum::<u8, usize>(&[], |_| unreachable!()), 0);
         assert_eq!(
-            sum(&[7], |batch| {
-                assert_eq!(thread::current().id(), here);
-                batch[0]
-            }),
-            7
+            Workers::new(1).map(&[1, 2], |_| thread::current().id()),
+            [here; 2]
         );
     }
 
     #[test]
-    fn a_nested_join_can_use_an_idle_worker() {
-        let threads = crate::num_rayon_threads();
-        if threads == 1 {
-            let here = thread::current().id();
-            assert_eq!(map(&[1, 2], |_| thread::current().id()), [here; 2]);
-            return;
-        }
-        let pool = pool(2).expect("multiple workers requested");
-        assert_eq!(pool.current_num_threads(), threads);
-        // A rendezvous proves overlap. A serial regression fails within the
-        // timeout instead of blocking the test suite at a barrier forever.
-        let (send, recv) = std::sync::mpsc::sync_channel(0);
-        pool.install(|| {
-            let (left, right) = join(
-                (true, move || {
-                    recv.recv_timeout(std::time::Duration::from_secs(5)).ok()
-                }),
-                (true, move || send.send(thread::current().id()).ok()),
-            );
-            assert_eq!(right, Some(()));
-            assert_ne!(left.unwrap(), thread::current().id());
+    fn a_nested_join_uses_the_last_permit() {
+        let workers = Workers::new(3);
+        let (send, recv) = sync_channel(0);
+        thread::scope(|scope| {
+            let helper = workers.spawn(scope, || {
+                let (left, right) = workers.join(
+                    (true, move || recv.recv_timeout(Duration::from_secs(5)).ok()),
+                    (true, || send.send(thread::current().id()).ok()),
+                );
+                assert_eq!(right, Some(()));
+                assert_ne!(left.unwrap(), thread::current().id());
+            });
+            helper.unwrap().join().unwrap();
         });
+        assert_eq!(workers.free.load(Relaxed), 2);
+    }
+
+    #[test]
+    fn saturated_work_runs_inline_and_unwinding_returns_capacity() {
+        let workers = Workers::new(2);
+        let caught = std::panic::catch_unwind(|| {
+            workers.join(
+                (true, || Some(())),
+                (true, || -> Option<()> {
+                    let here = thread::current().id();
+                    assert_eq!(workers.map(&[1, 2], |_| thread::current().id()), [here; 2]);
+                    std::panic::resume_unwind(Box::new("worker"));
+                }),
+            )
+        });
+        assert_eq!(caught.unwrap_err().downcast_ref(), Some(&"worker"));
+        assert_eq!(workers.free.load(Relaxed), 1);
     }
 
     #[test]
     fn nested_batches_visit_every_item_once() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
+        let workers = Workers::new(4);
         let visits = [const { AtomicUsize::new(0) }; 257];
-        let counts = map(&[0..129, 129..257], |range| {
-            sum::<_, usize>(&visits[range.clone()], |batch| {
+        let counts = workers.map(&[0..129, 129..257], |range| {
+            workers.sum::<_, usize>(&visits[range.clone()], |batch| {
                 for item in batch {
                     assert_eq!(item.fetch_add(1, Ordering::Relaxed), 0);
                 }
