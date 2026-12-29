@@ -605,6 +605,48 @@ mod test {
     }
 
     #[test]
+    fn both_prompts_share_exclusions_and_diagnostics() {
+        let mut context = default_context().set_config(toml::toml! {
+            add_newline = false
+            format = "$env_var$character$character"
+            right_format = "${env_var.B}$character"
+            [character]
+            format = ">"
+            [env_var]
+            disabled = true
+            [env_var.B]
+            format = "$env_value"
+            [env_var.A]
+            format = "$env_value"
+            [env_var.C]
+            disabled = true
+        });
+        context.env.insert("A", "a".into());
+        context.env.insert("B", "b".into());
+        assert_eq!(get_prompt(&context), "a>>");
+        let modules = compute_modules(&context);
+        let names: Vec<_> = modules.iter().map(|m| m.get_name().as_str()).collect();
+        assert_eq!(names, ["character", "env_var.A", "env_var.B"]);
+        context.target = Target::Right;
+        assert_eq!(get_prompt(&context), "b>");
+    }
+
+    #[test]
+    fn an_invalid_main_format_keeps_right_prompt_diagnostics() {
+        let context = default_context().set_config(toml::toml! {
+            add_newline = false
+            format = "["
+            right_format = "$character"
+            [character]
+            format = ">"
+        });
+        assert_eq!(get_prompt(&context), ">");
+        let modules = compute_modules(&context);
+        assert_eq!(modules.len(), 1);
+        assert_eq!(modules[0].get_name(), "character");
+    }
+
+    #[test]
     fn main_prompt() {
         let mut context = default_context().set_config(toml::toml! {
                 add_newline=false
