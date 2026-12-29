@@ -6,8 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{LazyLock, Mutex};
 use std::thread::{self, Scope, ScopedJoinHandle};
 
-pub(crate) static WORKERS: LazyLock<Workers> =
-    LazyLock::new(|| Workers::new(crate::num_rayon_threads()));
+pub(crate) static WORKERS: LazyLock<Workers> = LazyLock::new(|| Workers::new(crate::num_threads()));
 
 pub(crate) struct Workers {
     limit: usize,

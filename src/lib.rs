@@ -34,8 +34,12 @@ pub fn num_configured_starship_threads() -> Option<usize> {
         .and_then(|s| s.parse().ok())
 }
 
-/// Number of render workers. Zero selects all available cores.
+/// Return the render thread limit. Kept for users of the library API.
 pub fn num_rayon_threads() -> usize {
+    num_threads()
+}
+
+pub(crate) fn num_threads() -> usize {
     thread_count(num_configured_starship_threads(), || {
         available_parallelism().map_or(1, usize::from)
     })
