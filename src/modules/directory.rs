@@ -57,16 +57,18 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     } else {
         None
     };
-    let dir_string = if config.truncate_to_repo {
+    let repo_is_home = repo.and_then(|r| r.workdir.as_ref()).is_some_and(|root| {
+        display_dir.normalised_starts_with(&home_dir)
+            && (root.normalised_equals(&home_dir) || real_path(root) == real_path(&home_dir))
+    });
+    let dir_string = if config.truncate_to_repo && !repo_is_home {
         repo.and_then(|r| r.workdir.as_ref())
-            .filter(|&root| root != &home_dir)
             .and_then(|root| contract_repo_path(display_dir, root))
     } else {
         None
     };
 
-    let is_repo_contracted = dir_string.is_some();
-    let mut is_truncated = is_repo_contracted;
+    let mut is_truncated = dir_string.is_some();
 
     // the home directory if required.
     let dir_string = dir_string
@@ -83,6 +85,11 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             dir_string
         }
     };
+
+    // Preserve the substituted home-contracted path before truncation so
+    // split_at_repo_root matches dir_string when $HOME itself is the repo (#4024).
+    let home_repo_path =
+        (repo_is_home && config.repo_root_style.is_some()).then(|| dir_string.clone());
 
     // Truncate the dir string to the maximum number of path components
     let dir_string =
@@ -118,20 +125,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let split_at_repo_root = repo
         .and_then(|r| r.workdir.as_ref())
         .filter(|_| config.repo_root_style.is_some())
-        .and_then(|repo_root| {
-            // When $HOME itself is the repo root and dir_string was contracted
-            // to home_symbol rather than the directory name, match against the
-            // home-contracted path so before_root_dir does not miss it (#4024).
-            if !is_repo_contracted
-                && display_dir.normalised_starts_with(&home_dir)
-                && (repo_root.normalised_equals(&home_dir)
-                    || real_path(repo_root) == real_path(&home_dir))
-            {
-                Some(contract_path(display_dir, &home_dir, config.home_symbol).into_owned())
-            } else {
-                contract_repo_path(display_dir, repo_root)
-            }
-        })
+        .and_then(|repo_root| home_repo_path.or_else(|| contract_repo_path(display_dir, repo_root)))
         .and_then(|contracted_path| {
             let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
             let after_repo_root = contracted_path.replacen(repo_path_vec[0], "", 1);
@@ -2204,6 +2198,84 @@ mod tests {
             Color::Cyan.bold().paint(convert_path_sep("/sr/sub/path"))
         ));
         assert_eq!(expected, actual);
+
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn highlight_git_root_dir_home_is_repo_with_substitution() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let home = tmp_dir.path().canonicalize()?;
+        let dir = home.join("src");
+        fs::create_dir_all(&dir)?;
+        init_repo(&home)?;
+
+        let expected = Some(format!(
+            "{}{}~{} ",
+            Color::Blue.prefix(),
+            Color::Green.prefix(),
+            Color::Cyan.bold().paint(convert_path_sep("/source"))
+        ));
+
+        for truncate_to_repo in [false, true] {
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    truncate_to_repo = truncate_to_repo
+                    repo_root_style = "green"
+                    before_repo_root_style = "blue"
+
+                    [directory.substitutions]
+                    "src" = "source"
+                })
+                .env("HOME", home.to_str().unwrap())
+                .path(&dir)
+                .collect();
+            assert_eq!(
+                expected, actual,
+                "truncate_to_repo = {truncate_to_repo} should apply substitutions before splitting"
+            );
+        }
+
+        tmp_dir.close()
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn highlight_git_root_dir_symlinked_home_is_repo() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let real_home = tmp_dir.path().canonicalize()?.join("real_home");
+        let link_home = tmp_dir.path().canonicalize()?.join("link_home");
+        let dir = real_home.join("src");
+        let link_dir = link_home.join("src");
+        fs::create_dir_all(&dir)?;
+        init_repo(&real_home)?;
+        symlink(&real_home, &link_home)?;
+
+        let expected = Some(format!(
+            "{}{}~{} ",
+            Color::Blue.prefix(),
+            Color::Green.prefix(),
+            Color::Cyan.bold().paint(convert_path_sep("/src"))
+        ));
+
+        for truncate_to_repo in [false, true] {
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    truncate_to_repo = truncate_to_repo
+                    repo_root_style = "green"
+                    before_repo_root_style = "blue"
+                })
+                .env("HOME", link_home.to_str().unwrap())
+                .path(&dir)
+                .logical_path(&link_dir)
+                .collect();
+            assert_eq!(
+                expected, actual,
+                "truncate_to_repo = {truncate_to_repo} should contract symlinked $HOME repo to home_symbol"
+            );
+        }
 
         tmp_dir.close()
     }
