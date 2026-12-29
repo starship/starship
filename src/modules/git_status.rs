@@ -7,7 +7,6 @@ use crate::{context, num_configured_starship_threads, num_rayon_threads};
 use gix::bstr::ByteSlice;
 use gix::status::Submodule;
 use regex::Regex;
-use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 
@@ -194,7 +193,6 @@ struct GitStatusInfo<'a> {
     context: &'a Context<'a>,
     repo: &'a context::GitRepo,
     config: GitStatusConfig<'a>,
-    repo_status: OnceLock<Option<Arc<RepoStatus>>>,
     stashed_count: OnceLock<Option<usize>>,
 }
 
@@ -208,7 +206,6 @@ impl<'a> GitStatusInfo<'a> {
             context,
             repo,
             config,
-            repo_status: OnceLock::new(),
             stashed_count: OnceLock::new(),
         }
     }
@@ -218,14 +215,7 @@ impl<'a> GitStatusInfo<'a> {
     }
 
     pub fn get_repo_status(&self) -> Option<&RepoStatus> {
-        self.repo_status
-            .get_or_init(|| {
-                get_static_repo_status(self.context, self.repo, &self.config).or_else(|| {
-                    log::debug!("get_repo_status: git status execution failed");
-                    None
-                })
-            })
-            .as_deref()
+        shared_repo_status(self.context, self.repo, &self.config)
     }
 
     pub fn get_stashed(&self) -> &Option<usize> {
@@ -298,27 +288,15 @@ impl<'a> GitStatusInfo<'a> {
     }
 }
 
-/// Return a globally shared version the repository status so it can be reused.
-/// It's shared so those who received a copy can keep it, even if the next call uses a different
-/// path so the cache is trashed.
-///
-/// The trashing is only expected when tests run though, as otherwise one path is used with a variety of modules.
-pub fn get_static_repo_status(
+/// Cache failures too, so a timeout costs at most one status scan per render.
+pub(super) fn shared_repo_status<'a>(
     context: &Context,
-    repo: &context::GitRepo,
+    repo: &'a context::GitRepo,
     config: &GitStatusConfig,
-) -> Option<Arc<RepoStatus>> {
-    static REPO_STATUS: parking_lot::Mutex<Option<(Arc<RepoStatus>, PathBuf)>> =
-        parking_lot::Mutex::new(None);
-    let mut status = REPO_STATUS.lock();
-    let needs_update = status
+) -> Option<&'a RepoStatus> {
+    repo.status
+        .get_or_init(|| get_repo_status(context, repo, config))
         .as_ref()
-        .is_none_or(|(_status, status_path)| status_path != &context.current_dir);
-    if needs_update {
-        *status = get_repo_status(context, repo, config)
-            .map(|status| (Arc::new(status), context.current_dir.clone()));
-    }
-    status.as_ref().map(|(status, _)| Arc::clone(status))
 }
 
 /// Gets the number of files in various git states (staged, modified, deleted, etc...)

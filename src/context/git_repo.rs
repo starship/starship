@@ -1,6 +1,7 @@
 use std::ffi::OsStr;
 use std::fmt::Debug;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use gix::{Repository, ThreadSafeRepository, state as git_state};
 
@@ -11,6 +12,9 @@ use super::Context;
 
 pub struct GitRepo {
     pub repo: ThreadSafeRepository,
+
+    /// One snapshot for git_status and git_metrics in this render.
+    pub(crate) status: OnceLock<Option<crate::modules::git_status::RepoStatus>>,
 
     /// If `current_dir` is a git repository or is contained within one,
     /// this is the short name of the current branch name of that repo,

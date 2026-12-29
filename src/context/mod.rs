@@ -399,6 +399,7 @@ impl<'a> Context<'a> {
 
                 Ok(GitRepo {
                     repo: shared_repo,
+                    status: OnceLock::new(),
                     branch: branch.map(|b| b.shorten().to_string()),
                     workdir: repository.workdir().map(PathBuf::from),
                     path,

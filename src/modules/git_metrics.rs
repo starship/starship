@@ -77,7 +77,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 self.deleted += c.removals;
             }
         }
-        let status = super::git_status::get_static_repo_status(context, repo, &status_config)?;
+        let status = super::git_status::shared_repo_status(context, repo, &status_config)?;
         let tree_index_cache = prevent_external_diff(
             gix_repo
                 .diff_resource_cache(
