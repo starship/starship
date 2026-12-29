@@ -123,19 +123,20 @@ impl<'a> StringFormatter<'a> {
 
     /// Resolve two independent, potentially blocking lookups. Meta expansion
     /// and previous mappers determine which of them still need to run.
+    #[must_use]
     pub(crate) fn map_pair(
-        mut self,
+        self,
         (a, left): (&str, impl FnOnce() -> Option<String> + Send),
         (b, right): (&str, impl FnOnce() -> Option<String> + Send),
     ) -> Self {
         let needs = |key: &str| self.variables.get(key).is_some_and(Option::is_none);
-        let (left, right) = crate::parallel::join((needs(a), left), (needs(b), right));
-        for (key, value) in [(a, left), (b, right)] {
-            if let Some(text) = value {
-                *self.variables.get_mut(key).unwrap() = Some(Ok(VariableValue::Plain(text.into())));
-            }
-        }
-        self
+        let (mut left, mut right) =
+            crate::parallel::join((needs(a), left), (a != b && needs(b), right));
+        self.map(|key| match key {
+            _ if key == a => left.take().map(Ok),
+            _ if key == b => right.take().map(Ok),
+            _ => None,
+        })
     }
 
     /// Maps variable name into a value which is wrapped to prevent escaping later
@@ -675,6 +676,23 @@ mod tests {
             segments.iter().map(Segment::value).collect::<String>(),
             "BAB"
         );
+    }
+
+    #[test]
+    fn paired_lookups_respect_meta_expansion_and_previous_mappers() {
+        let result = StringFormatter::new("$meta$b$a")
+            .unwrap()
+            .map_meta(|key, _| (key == "meta").then_some("$c"))
+            .map(|key| (key == "a").then_some(Ok("A")))
+            .map_pair(
+                ("a", || panic!("already mapped")),
+                ("missing", || panic!("absent")),
+            )
+            .map_pair(("b", || None), ("c", || Some("C".into())))
+            .map(|key| (key == "b").then_some(Ok("B")))
+            .parse(None, None)
+            .unwrap();
+        assert_eq!(result.iter().map(Segment::value).collect::<String>(), "CBA");
     }
 
     #[test]
