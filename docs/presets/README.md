@@ -83,3 +83,11 @@ This is a pseudo minimalist preset inspired by the [geometry](https://github.com
 This preset is a minimally modified version of [Gruvbox Rainbow](./gruvbox-rainbow.md) using the [Catppuccin](https://github.com/catppuccin/catppuccin) theme palette.
 
 [![Screenshot of Catppuccin Powerline preset](/presets/img/catppuccin-powerline.png "Click to view Catppuccin Powerline preset")](./catppuccin-powerline)
+
+## [Midnight Requiem](./midnight-requiem.md)
+
+_A symphony of shadows, written in code._
+
+A Gothic-inspired preset combining muted colours, independent rounded segments, and a split prompt layout. Designed for those who find elegance in darkness.
+
+[![Screenshot of Midnight Requiem preset](/presets/img/midnight-requiem.png "Click to view Midnight Requiem preset")](./midnight-requiem)
