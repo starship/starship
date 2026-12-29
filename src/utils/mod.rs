@@ -1136,6 +1136,41 @@ mod tests {
         assert_eq!(result, expected);
     }
 
+    #[cfg(target_vendor = "apple")]
+    #[test]
+    fn concurrent_shells_receive_eof_independently() {
+        // Keep every other shell alive while the first one reads to EOF.
+        let start = std::sync::Barrier::new(12);
+        let mut shells = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..12)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        spawn(create_command("sh").unwrap().stdin(Stdio::piped())).unwrap()
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        let results: Vec<_> = shells
+            .iter_mut()
+            .map(|shell| {
+                shell.stdin.take().unwrap().write_all(b"exit 17").unwrap();
+                shell
+                    .controlled()
+                    .time_limit(Duration::from_secs(5))
+                    .terminate_for_timeout()
+                    .wait()
+                    .unwrap()
+                    .and_then(|s| s.code())
+            })
+            .collect();
+        assert_eq!(results, [Some(17); 12]);
+    }
+
     #[test]
     fn test_color_sequence_wrappers() {
         for (ansi, zsh, bash) in [
