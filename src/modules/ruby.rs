@@ -41,17 +41,17 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 "style" => Some(Ok(config.style)),
                 _ => None,
             })
-            .map(|variable| match variable {
-                "version" => format_ruby_version(
-                    &context.exec_cmd("ruby", &["-v"])?.stdout,
-                    config.version_format,
-                )
-                .map(Ok),
-                "gemset" => {
-                    format_rvm_gemset(&context.exec_cmd("rvm", &["current"])?.stdout).map(Ok)
-                }
-                _ => None,
-            })
+            .map_pair(
+                ("version", || {
+                    format_ruby_version(
+                        &context.exec_cmd("ruby", &["-v"])?.stdout,
+                        config.version_format,
+                    )
+                }),
+                ("gemset", || {
+                    format_rvm_gemset(&context.exec_cmd("rvm", &["current"])?.stdout)
+                }),
+            )
             .parse(None, Some(context))
     });
 
