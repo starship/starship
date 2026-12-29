@@ -28,3 +28,20 @@ pub(crate) fn map<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> U + Sync + Se
         None => items.iter().map(f).collect(),
     }
 }
+
+/// Give each batch its own scratch space. A few batches per worker allow
+/// work stealing when individual files have very different diff costs.
+pub(crate) fn sum<T: Sync, U: Send + std::iter::Sum>(
+    items: &[T],
+    batch: impl Fn(&[T]) -> U + Sync + Send,
+) -> U {
+    use rayon::prelude::*;
+    if items.is_empty() {
+        return std::iter::empty::<U>().sum();
+    }
+    let Some(pool) = pool(items.len()) else {
+        return batch(items);
+    };
+    let size = items.len().div_ceil(4 * pool.current_num_threads());
+    pool.install(|| items.par_chunks(size).map(batch).sum())
+}

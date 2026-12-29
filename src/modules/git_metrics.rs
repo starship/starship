@@ -1,9 +1,9 @@
+use std::iter::Sum;
 use std::num::Saturating;
 
 use gix::bstr::{BStr, ByteSlice};
 use gix::diff::blob::ResourceKind;
 use gix::diff::blob::pipeline::WorktreeRoots;
-use rayon::prelude::{IntoParallelRefIterator, ParallelIterator};
 use regex::Regex;
 
 use super::Context;
@@ -14,6 +14,7 @@ use crate::{
     formatter::StringFormatter,
     formatter::string_formatter::StringFormatterError,
     module::Module,
+    parallel,
 };
 
 /// Well-known empty tree object id for SHA1 repos.
@@ -77,6 +78,14 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 self.deleted += c.removals;
             }
         }
+        impl Sum for Diff {
+            fn sum<I: Iterator<Item = Self>>(diffs: I) -> Self {
+                diffs.fold(Self::default(), |a, b| Self {
+                    added: a.added + b.added,
+                    deleted: a.deleted + b.deleted,
+                })
+            }
+        }
         let status = super::git_status::shared_repo_status(context, repo, &status_config)?;
         let tree_index_cache = prevent_external_diff(
             gix_repo
@@ -97,18 +106,13 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 )
                 .ok()?,
         );
-        let diff = status
-            .changes
-            .par_iter()
-            .map_init(
-                || {
-                    (
-                        repo.open(),
-                        tree_index_cache.clone(),
-                        index_worktree_cache.clone(),
-                    )
-                },
-                |(repo, tree_index_cache, index_worktree_cache), change| {
+        let diff = parallel::sum(&status.changes, |changes| {
+            let repo = &repo.open();
+            let tree_index_cache = &mut tree_index_cache.clone();
+            let index_worktree_cache = &mut index_worktree_cache.clone();
+            changes
+                .iter()
+                .map(|change| {
                     use gix::status;
                     let mut diff = Diff::default();
                     match change {
@@ -259,12 +263,9 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                         }
                     }
                     diff
-                },
-            )
-            .reduce(Diff::default, |a, b| Diff {
-                added: a.added + b.added,
-                deleted: a.deleted + b.deleted,
-            });
+                })
+                .sum::<Diff>()
+        });
 
         GitDiff {
             added: diff.added.to_string(),
