@@ -65,7 +65,8 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         None
     };
 
-    let mut is_truncated = dir_string.is_some();
+    let is_repo_contracted = dir_string.is_some();
+    let mut is_truncated = is_repo_contracted;
 
     // the home directory if required.
     let dir_string = dir_string
@@ -117,7 +118,20 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let split_at_repo_root = repo
         .and_then(|r| r.workdir.as_ref())
         .filter(|_| config.repo_root_style.is_some())
-        .and_then(|repo_root| contract_repo_path(display_dir, repo_root))
+        .and_then(|repo_root| {
+            // When $HOME itself is the repo root and dir_string was contracted
+            // to home_symbol rather than the directory name, match against the
+            // home-contracted path so before_root_dir does not miss it (#4024).
+            if !is_repo_contracted
+                && display_dir.normalised_starts_with(&home_dir)
+                && (repo_root.normalised_equals(&home_dir)
+                    || real_path(repo_root) == real_path(&home_dir))
+            {
+                Some(contract_path(display_dir, &home_dir, config.home_symbol).into_owned())
+            } else {
+                contract_repo_path(display_dir, repo_root)
+            }
+        })
         .and_then(|contracted_path| {
             let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
             let after_repo_root = contracted_path.replacen(repo_path_vec[0], "", 1);
@@ -2056,6 +2070,142 @@ mod tests {
         // Empty repo root (filesystem root) or non-slash-terminated prefix
         assert_eq!(split_fish_prefix_at_repo_root("/a/", "b/c", 3), None);
         assert_eq!(split_fish_prefix_at_repo_root("", "b/c", 2), None);
+    }
+
+    #[test]
+    fn highlight_git_root_dir_when_home_is_repo() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let home = tmp_dir.path().canonicalize()?;
+        let dir = home.join("src");
+        fs::create_dir_all(&dir)?;
+        init_repo(&home)?;
+
+        let expected = Some(format!(
+            "{}{}~{} ",
+            Color::Blue.prefix(),
+            Color::Green.prefix(),
+            Color::Cyan.bold().paint(convert_path_sep("/src"))
+        ));
+
+        for truncate_to_repo in [false, true] {
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    truncate_to_repo = truncate_to_repo
+                    repo_root_style = "green"
+                    before_repo_root_style = "blue"
+                })
+                .env("HOME", home.to_str().unwrap())
+                .path(&dir)
+                .collect();
+            assert_eq!(
+                expected, actual,
+                "truncate_to_repo = {truncate_to_repo} should not duplicate repo name"
+            );
+        }
+
+        // $before_root_path should be empty when $HOME is the repo root
+        let before_only = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = true
+                repo_root_style = "green"
+                repo_root_format = "[$before_root_path]($before_repo_root_style)"
+            })
+            .env("HOME", home.to_str().unwrap())
+            .path(&dir)
+            .collect();
+        assert_eq!(Some(Color::Cyan.bold().paint("").to_string()), before_only);
+
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn highlight_git_root_dir_at_home_repo_root() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let home = tmp_dir.path().canonicalize()?;
+        init_repo(&home)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = false
+                repo_root_style = "green"
+                before_repo_root_style = "blue"
+            })
+            .env("HOME", home.to_str().unwrap())
+            .path(&home)
+            .collect();
+        let expected = Some(format!(
+            "{}{}~{} ",
+            Color::Blue.prefix(),
+            Color::Green.prefix(),
+            Color::Cyan.bold().paint("")
+        ));
+        assert_eq!(expected, actual);
+
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn highlight_git_root_dir_home_is_repo_custom_home_symbol() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let home = tmp_dir.path().canonicalize()?;
+        let dir = home.join("src");
+        fs::create_dir_all(&dir)?;
+        init_repo(&home)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = true
+                home_symbol = "🚀"
+                repo_root_style = "green"
+                before_repo_root_style = "blue"
+            })
+            .env("HOME", home.to_str().unwrap())
+            .path(&dir)
+            .collect();
+        let expected = Some(format!(
+            "{}{}🚀{} ",
+            Color::Blue.prefix(),
+            Color::Green.prefix(),
+            Color::Cyan.bold().paint(convert_path_sep("/src"))
+        ));
+        assert_eq!(expected, actual);
+
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn highlight_git_root_dir_home_is_repo_fish_style_shortened() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let home = tmp_dir.path().canonicalize()?;
+        let dir = home.join("src/sub/path");
+        fs::create_dir_all(&dir)?;
+        init_repo(&home)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 2
+                truncate_to_repo = false
+                fish_style_pwd_dir_length = 2
+                repo_root_style = "green"
+                before_repo_root_style = "blue"
+            })
+            .env("HOME", home.to_str().unwrap())
+            .path(&dir)
+            .collect();
+        let expected = Some(format!(
+            "{}{}~{} ",
+            Color::Blue.prefix(),
+            Color::Green.prefix(),
+            Color::Cyan.bold().paint(convert_path_sep("/sr/sub/path"))
+        ));
+        assert_eq!(expected, actual);
+
+        tmp_dir.close()
     }
 
     // sample for invalid unicode from https://doc.rust-lang.org/std/ffi/struct.OsStr.html#method.to_string_lossy
