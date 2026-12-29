@@ -20,7 +20,9 @@ If you spot anywhere that we could trim some time or reduce the prompt's workloa
 
 ## Architecture
 
-The project begins in [`main.rs`](src/main.rs), where the appropriate `print::` method is called based on which arguments are given to [clap](https://crates.io/crates/clap). When printing the full prompt, we use [rayon](https://crates.io/crates/rayon) to parallelize the computation of modules.
+[`main.rs`](src/main.rs) dispatches the command selected by [clap](https://crates.io/crates/clap). [`print.rs`](src/print.rs) expands prompt variables into an ordered list of modules before rendering. The prompt, `timings`, and `explain` share this planner.
+
+Modules, independent variable lookups, and Git diffs share the worker budget in [`parallel.rs`](src/parallel.rs). A single item stays on the calling thread. Set `STARSHIP_NUM_THREADS=1` to run serially or `0` to use every available core. The default is capped at eight.
 
 Any styling that is applied to a module is inherited by its segments. Module prefixes and suffixes by default don't have any styling applied to them.
 
