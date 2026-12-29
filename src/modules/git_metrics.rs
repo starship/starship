@@ -314,6 +314,8 @@ fn diff_two_opt(
     cache: &mut gix::diff::blob::Platform,
     find: &impl gix::objs::FindObjectOrHeader,
 ) -> Option<gix::diff::blob::DiffLineStats> {
+    // The cache keeps both sides of every diff, though none is diffed again.
+    cache.clear_resource_cache_keep_allocation();
     cache
         .set_resource(
             lhs_id,
