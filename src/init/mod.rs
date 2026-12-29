@@ -351,4 +351,220 @@ mod tests {
             "ion init should keep passing command duration without redraw-count"
         );
     }
+
+    #[test]
+    fn tcsh_init_detects_redraws_without_history_list() {
+        assert!(
+            !TCSH_INIT.contains("history"),
+            "tcsh init should not inspect the history list for redraws"
+        );
+        assert!(
+            TCSH_INIT.contains("STARSHIP_LAST_CMD"),
+            "tcsh init should remember the command that postcmd is about to run"
+        );
+        assert!(
+            TCSH_INIT.contains(r#"set STARSHIP_LAST_CMD = "\!#""#),
+            "tcsh postcmd should record the current command text"
+        );
+        assert!(
+            TCSH_INIT
+                .contains(r#"if ( "$STARSHIP_LAST_CMD" != "" ) set STARSHIP_REDRAW_COUNT = 1"#),
+            "tcsh precmd should treat a recorded command as the first draw"
+        );
+        assert!(
+            TCSH_INIT.contains("@ STARSHIP_REDRAW_COUNT = $STARSHIP_REDRAW_COUNT + 1"),
+            "tcsh precmd should increment redraw-count when no command ran"
+        );
+        assert!(
+            TCSH_INIT.contains("if ( ! $?STARSHIP_TCSH_INIT ) set USER_PRECMD"),
+            "tcsh init should keep user precmd aliases across re-sourcing"
+        );
+        assert!(
+            TCSH_INIT.contains("if ( ! $?STARSHIP_TCSH_INIT ) set USER_POSTCMD"),
+            "tcsh init should keep user postcmd aliases across re-sourcing"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tcsh_redraw_count_survives_history_and_alias_customizations() -> io::Result<()> {
+        if which("tcsh").is_err() || which("python3").is_err() {
+            return Ok(());
+        }
+
+        let dir = tempfile::tempdir()?;
+        let starship = dir.path().join("starship");
+        let init = dir.path().join("init.tcsh");
+        let driver = dir.path().join("driver.py");
+        let log = dir.path().join("calls.log");
+
+        {
+            use std::io::Write;
+            use std::os::unix::fs::PermissionsExt;
+
+            let mut fake = std::fs::File::create(&starship)?;
+            fake.write_all(
+                br#"#!/bin/sh
+log="$(dirname "$0")/calls.log"
+if [ "$1" = "time" ]; then
+  python3 -c 'import time; print(int(time.time()*1000))'
+  exit 0
+fi
+if [ "$1" = "session" ]; then
+  echo testsess
+  exit 0
+fi
+if [ "$1" = "prompt" ]; then
+  shift
+  echo "PROMPT_ARGS $*" >> "$log"
+  printf 'P> '
+  exit 0
+fi
+exit 0
+"#,
+            )?;
+            fake.sync_all()?;
+            let mut perms = fake.metadata()?.permissions();
+            perms.set_mode(0o755);
+            std::fs::set_permissions(&starship, perms)?;
+
+            let starship_path = starship
+                .to_str()
+                .ok_or_else(|| io::Error::other("starship path is not valid UTF-8"))?;
+            let mut init_file = std::fs::File::create(&init)?;
+            init_file.write_all(TCSH_INIT.replace("::STARSHIP::", starship_path).as_bytes())?;
+            init_file.sync_all()?;
+
+            let mut driver_file = std::fs::File::create(&driver)?;
+            driver_file.write_all(TCSH_REDRAW_DRIVER.as_bytes())?;
+            driver_file.sync_all()?;
+        }
+
+        let output = create_command("python3")?
+            .arg(&driver)
+            .arg(&init)
+            .arg(&log)
+            .output()?;
+        assert!(
+            output.status.success(),
+            "tcsh redraw driver failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+
+        dir.close()?;
+        Ok(())
+    }
 }
+
+#[cfg(all(test, unix))]
+const TCSH_REDRAW_DRIVER: &str = r#"
+import os, pty, select, sys, time
+
+init_path, log_path = sys.argv[1], sys.argv[2]
+
+def read_all(fd, timeout=0.5):
+    out = b""
+    end = time.time() + timeout
+    while time.time() < end:
+        ready, _, _ = select.select([fd], [], [], 0.1)
+        if fd in ready:
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            out += chunk
+            end = time.time() + 0.25
+        elif out:
+            break
+    return out.decode("utf-8", "replace")
+
+def redraw_counts():
+    try:
+        with open(log_path, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except FileNotFoundError:
+        return []
+    counts = []
+    for line in lines:
+        marker = "--redraw-count "
+        if marker in line:
+            counts.append(int(line.rsplit(marker, 1)[1]))
+    return counts
+
+def run_session(setup, actions, source_twice=False):
+    open(log_path, "w", encoding="utf-8").close()
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ["TERM"] = "xterm"
+        os.environ["HOME"] = os.path.dirname(init_path)
+        os.execvp("tcsh", ["tcsh", "-f"])
+
+    def send(data, wait=0.55):
+        os.write(fd, data if isinstance(data, bytes) else data.encode())
+        time.sleep(wait)
+        return read_all(fd, wait)
+
+    read_all(fd, 0.5)
+    transcript = ""
+    for command in setup:
+        transcript += send(command + "\n")
+    transcript += send("source " + init_path + "\n", 0.7)
+    if source_twice:
+        transcript += send("source " + init_path + "\n", 0.7)
+    for action in actions:
+        if isinstance(action, bytes):
+            transcript += send(action)
+        else:
+            transcript += send(action + "\n", 0.6)
+    send("exit\n", 0.4)
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    os.waitpid(pid, 0)
+    return transcript, redraw_counts()
+
+def expect_counts(label, counts, expected):
+    # Drop the prompt drawn for `exit`, which is a real command.
+    got = counts[:-1] if counts else counts
+    if got != expected:
+        raise SystemExit(f"{label}: expected redraw counts {expected}, got {counts}")
+
+# source, two identical commands, empty ENTER, Ctrl-L, empty ENTER, command.
+# Ctrl-L reprints the current prompt without running precmd, so it adds no draw.
+transcript, counts = run_session([], ["echo same", "echo same", "", b"\x0c", "", "echo same"])
+expect_counts("default", counts, [1, 1, 1, 2, 3, 1])
+
+_, counts = run_session(["set histdup=all"], ["echo same", "echo same", ""])
+expect_counts("histdup=all", counts, [1, 1, 1, 2])
+
+_, counts = run_session(["set histdup=prev"], ["echo same", "echo same", ""])
+expect_counts("histdup=prev", counts, [1, 1, 1, 2])
+
+_, counts = run_session(['set history=(1000 "%R\\n")'], ["echo same", "echo same", ""])
+expect_counts("custom history format", counts, [1, 1, 1, 2])
+
+transcript, counts = run_session(
+    ["alias precmd 'echo USERPRE'", "alias postcmd 'echo USERPOST'"],
+    ["echo hi", ""],
+)
+if "USERPRE" not in transcript or "USERPOST" not in transcript:
+    raise SystemExit("user precmd/postcmd aliases were not preserved")
+expect_counts("user aliases", counts, [1, 1, 2])
+
+transcript, counts = run_session(
+    ["alias precmd 'echo USERPRE'", "alias postcmd 'echo USERPOST'"],
+    ["echo hi", ""],
+    source_twice=True,
+)
+if "USERPRE" not in transcript or "USERPOST" not in transcript:
+    raise SystemExit("user aliases were lost after re-sourcing init")
+if "Variable name" in transcript or "Too many" in transcript:
+    raise SystemExit("re-sourcing tcsh init produced a shell error:\n" + transcript)
+expect_counts("re-source", counts, [1, 1, 1, 2])
+
+print("tcsh redraw checks passed")
+"#;
