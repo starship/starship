@@ -1220,6 +1220,27 @@ pub mod tests {
     }
 
     #[test]
+    fn a_new_render_sees_changes_in_the_same_directory() -> io::Result<()> {
+        let repo = fixture_repo(FixtureProvider::Git {
+            reftable: false,
+            bare: false,
+        })?;
+        let render = || {
+            ModuleRenderer::new("git_status")
+                .config(toml::toml! { [git_status]
+                    format = "$untracked"
+                })
+                .path(repo.path())
+                .collect()
+        };
+
+        assert_eq!(render(), None);
+        create_untracked(repo.path())?;
+        assert_eq!(render().as_deref(), Some("?"));
+        repo.close()
+    }
+
+    #[test]
     fn shows_untracked_file() -> io::Result<()> {
         for &mode in COMMON_GIT_PROVIDERS {
             let repo_dir = fixture_repo(mode)?;
