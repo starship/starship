@@ -634,55 +634,28 @@ mod tests {
     }
 
     #[test]
-    fn shows_all_changes_by_default_mode() -> io::Result<()> {
-        for &mode in COMMON_GIT_PROVIDERS {
-            let repo_dir = create_repo_with_commit(mode)?;
-            let path = repo_dir.path();
+    fn diff_batches_count_staged_files_only_in_all_mode() -> io::Result<()> {
+        for &provider in COMMON_GIT_PROVIDERS {
+            let repo = create_repo_with_commit(provider)?;
+            let path = repo.path();
 
-            let file_path = path.join("the_file");
-            write_file(file_path, "\nSecond Line\n\nModified\nAdded\n")?;
+            // Distinct blob sizes exercise cache reuse across uneven batches.
+            for lines in 1..=33 {
+                std::fs::write(path.join(lines.to_string()), "line\n".repeat(lines))?;
+            }
+            run_git_cmd(["add", "."], Some(path), true)?;
+            write_file(path.join("the_file"), "\nSecond Line\n\nModified\nAdded\n")?;
 
-            let file_staged = path.join("the_file_staged");
-            write_file(&file_staged, "Alpha\nBeta\nGamma\nDelta\n")?;
-            run_git_cmd(["add", "the_file_staged"], Some(path), true)?;
-
-            let actual = render_metrics(path);
-
-            let expected = Some(format!(
-                "{} {} ",
-                Color::Green.bold().paint("+8"),
-                Color::Red.bold().paint("-2")
-            ));
-
-            assert_eq!(expected, actual);
-            repo_dir.close()?;
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn shows_unstaged_changes_only_in_unstaged_mode() -> io::Result<()> {
-        for &mode in COMMON_GIT_PROVIDERS {
-            let repo_dir = create_repo_with_commit(mode)?;
-            let path = repo_dir.path();
-
-            let file_path = path.join("the_file");
-            write_file(file_path, "\nSecond Line\n\nModified\nAdded\n")?;
-
-            let file_staged = path.join("the_file_staged");
-            write_file(&file_staged, "Alpha\nBeta\nGamma\nDelta\n")?;
-            run_git_cmd(["add", "the_file_staged"], Some(path), true)?;
-
-            let actual = render_metrics_unstaged(path);
-
-            let expected = Some(format!(
-                "{} {} ",
-                Color::Green.bold().paint("+4"),
-                Color::Red.bold().paint("-2")
-            ));
-
-            assert_eq!(expected, actual);
-            repo_dir.close()?;
+            let expected = |added| {
+                Some(format!(
+                    "{} {} ",
+                    Color::Green.bold().paint(format!("+{added}")),
+                    Color::Red.bold().paint("-2")
+                ))
+            };
+            assert_eq!(render_metrics(path), expected(4 + (1..=33).sum::<usize>()));
+            assert_eq!(render_metrics_unstaged(path), expected(4));
+            repo.close()?;
         }
         Ok(())
     }
