@@ -3400,7 +3400,6 @@ dependencies = [
  "nu-ansi-term",
  "open",
  "os_info",
- "parking_lot 0.13.0",
  "path-slash",
  "pest",
  "pest_derive",
