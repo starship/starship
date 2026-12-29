@@ -7,8 +7,8 @@ use crate::{context, num_configured_starship_threads, num_rayon_threads};
 use gix::bstr::ByteSlice;
 use gix::status::Submodule;
 use regex::Regex;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, OnceLock};
 
 const ALL_STATUS_FORMAT: &str =
     "$conflicted$stashed$deleted$renamed$modified$typechanged$staged$untracked";
@@ -48,10 +48,8 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return Some(module);
     }
 
-    let info = GitStatusInfo::load(context, repo, config.clone());
-
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
-        formatter
+        let formatter = formatter
             .map_meta(|variable, _| match variable {
                 "all_status" => Some(ALL_STATUS_FORMAT),
                 _ => None,
@@ -59,14 +57,24 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             .map_style(|variable: &str| match variable {
                 "style" => Some(Ok(config.style)),
                 _ => None,
-            })
-            .map_variables_to_segments(|variable: &str| {
+            });
+        let needs_status = formatter
+            .unmapped_variables()
+            .any(|name| name == "ahead_behind" || count_field(name, &config).is_some());
+        let needs_stash = formatter.unmapped_variables().any(|name| name == "stashed");
+        let (status, stashed) = crate::parallel::join(
+            (needs_status, || shared_repo_status(context, repo, &config)),
+            (needs_stash, || get_stashed_count(repo)),
+        );
+
+        formatter
+            .map_variables_to_segments(|variable| {
                 let segments = match variable {
-                    "stashed" => info.get_stashed().and_then(|count| {
-                        format::count(config.stashed, "git_status.stashed", context, count)
-                    }),
-                    "ahead_behind" => info.get_ahead_behind().and_then(|(ahead, behind)| {
-                        let (ahead, behind) = (ahead?, behind?);
+                    "stashed" => {
+                        format::count(config.stashed, "git_status.stashed", context, stashed?)
+                    }
+                    "ahead_behind" => {
+                        let (ahead, behind) = (status?.ahead?, status?.behind?);
                         if ahead > 0 && behind > 0 {
                             format::text(
                                 config.diverged,
@@ -85,88 +93,15 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                         } else {
                             format::symbol(config.up_to_date, "git_status.up_to_date", context)
                         }
-                    }),
-                    "conflicted" => info.get_conflicted().and_then(|count| {
-                        format::count(config.conflicted, "git_status.conflicted", context, count)
-                    }),
-                    "deleted" => info.get_deleted().and_then(|count| {
-                        format::count(config.deleted, "git_status.deleted", context, count)
-                    }),
-                    "renamed" => info.get_renamed().and_then(|count| {
-                        format::count(config.renamed, "git_status.renamed", context, count)
-                    }),
-                    "modified" => info.get_modified().and_then(|count| {
-                        format::count(config.modified, "git_status.modified", context, count)
-                    }),
-                    "staged" => info.get_staged().and_then(|count| {
-                        format::count(config.staged, "git_status.staged", context, count)
-                    }),
-                    "untracked" => info.get_untracked().and_then(|count| {
-                        format::count(config.untracked, "git_status.untracked", context, count)
-                    }),
-                    "typechanged" => info.get_typechanged().and_then(|count| {
-                        format::count(config.typechanged, "git_status.typechanged", context, count)
-                    }),
-                    "worktree_added" => info.get_worktree_added().and_then(|count| {
-                        format::count(
-                            config.worktree_added,
-                            "git_status.worktree_added",
-                            context,
-                            count,
-                        )
-                    }),
-                    "worktree_deleted" => info.get_worktree_deleted().and_then(|count| {
-                        format::count(
-                            config.worktree_deleted,
-                            "git_status.worktree_deleted",
-                            context,
-                            count,
-                        )
-                    }),
-                    "worktree_modified" => info.get_worktree_modified().and_then(|count| {
-                        format::count(
-                            config.worktree_modified,
-                            "git_status.worktree_modified",
-                            context,
-                            count,
-                        )
-                    }),
-                    "worktree_typechanged" => info.get_worktree_typechanged().and_then(|count| {
-                        format::count(
-                            config.worktree_typechanged,
-                            "git_status.worktree_typechanged",
-                            context,
-                            count,
-                        )
-                    }),
-                    "index_added" => info.get_index_added().and_then(|count| {
-                        format::count(config.index_added, "git_status.index_added", context, count)
-                    }),
-                    "index_deleted" => info.get_index_deleted().and_then(|count| {
-                        format::count(
-                            config.index_deleted,
-                            "git_status.index_deleted",
-                            context,
-                            count,
-                        )
-                    }),
-                    "index_modified" => info.get_index_modified().and_then(|count| {
-                        format::count(
-                            config.index_modified,
-                            "git_status.index_modified",
-                            context,
-                            count,
-                        )
-                    }),
-                    "index_typechanged" => info.get_index_typechanged().and_then(|count| {
-                        format::count(
-                            config.index_typechanged,
-                            "git_status.index_typechanged",
-                            context,
-                            count,
-                        )
-                    }),
-                    _ => None,
+                    }
+                    name => {
+                        let (template, count) = count_field(name, &config)?;
+                        let count = count(status?);
+                        if count == 0 {
+                            return None;
+                        }
+                        format::count(template, &format!("git_status.{name}"), context, count)
+                    }
                 };
                 segments.map(Ok)
             })
@@ -189,103 +124,28 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     Some(module)
 }
 
-struct GitStatusInfo<'a> {
-    context: &'a Context<'a>,
-    repo: &'a context::GitRepo,
-    config: GitStatusConfig<'a>,
-    stashed_count: OnceLock<Option<usize>>,
-}
+/// Use the same list for deciding whether to run status and displaying its counts.
+type CountField<'a> = (&'a str, fn(&RepoStatus) -> usize);
 
-impl<'a> GitStatusInfo<'a> {
-    pub const fn load(
-        context: &'a Context,
-        repo: &'a context::GitRepo,
-        config: GitStatusConfig<'a>,
-    ) -> Self {
-        Self {
-            context,
-            repo,
-            config,
-            stashed_count: OnceLock::new(),
-        }
-    }
-
-    pub fn get_ahead_behind(&self) -> Option<(Option<usize>, Option<usize>)> {
-        self.get_repo_status().map(|data| (data.ahead, data.behind))
-    }
-
-    pub fn get_repo_status(&self) -> Option<&RepoStatus> {
-        shared_repo_status(self.context, self.repo, &self.config)
-    }
-
-    pub fn get_stashed(&self) -> &Option<usize> {
-        self.stashed_count.get_or_init(|| {
-            get_stashed_count(self.repo).or_else(|| {
-                log::debug!("get_stashed_count: git stash execution failed");
-                None
-            })
-        })
-    }
-
-    pub fn get_conflicted(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.conflicted)
-    }
-
-    pub fn get_deleted(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.deleted)
-    }
-
-    pub fn get_renamed(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.renamed)
-    }
-
-    pub fn get_modified(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.modified)
-    }
-
-    pub fn get_staged(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.staged)
-    }
-
-    pub fn get_untracked(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.untracked)
-    }
-
-    pub fn get_typechanged(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.typechanged)
-    }
-
-    pub fn get_worktree_added(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.worktree_added)
-    }
-
-    pub fn get_worktree_deleted(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.worktree_deleted)
-    }
-
-    pub fn get_worktree_modified(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.worktree_modified)
-    }
-
-    pub fn get_worktree_typechanged(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.worktree_typechanged)
-    }
-
-    pub fn get_index_added(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.index_added)
-    }
-
-    pub fn get_index_deleted(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.index_deleted)
-    }
-
-    pub fn get_index_modified(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.index_modified)
-    }
-
-    pub fn get_index_typechanged(&self) -> Option<usize> {
-        self.get_repo_status().map(|data| data.index_typechanged)
-    }
+fn count_field<'a>(name: &str, config: &GitStatusConfig<'a>) -> Option<CountField<'a>> {
+    Some(match name {
+        "conflicted" => (config.conflicted, |s| s.conflicted),
+        "deleted" => (config.deleted, |s| s.deleted),
+        "renamed" => (config.renamed, |s| s.renamed),
+        "modified" => (config.modified, |s| s.modified),
+        "staged" => (config.staged, |s| s.staged),
+        "untracked" => (config.untracked, |s| s.untracked),
+        "typechanged" => (config.typechanged, |s| s.typechanged),
+        "worktree_added" => (config.worktree_added, |s| s.worktree_added),
+        "worktree_deleted" => (config.worktree_deleted, |s| s.worktree_deleted),
+        "worktree_modified" => (config.worktree_modified, |s| s.worktree_modified),
+        "worktree_typechanged" => (config.worktree_typechanged, |s| s.worktree_typechanged),
+        "index_added" => (config.index_added, |s| s.index_added),
+        "index_deleted" => (config.index_deleted, |s| s.index_deleted),
+        "index_modified" => (config.index_modified, |s| s.index_modified),
+        "index_typechanged" => (config.index_typechanged, |s| s.index_typechanged),
+        _ => return None,
+    })
 }
 
 /// Cache failures too, so a timeout costs at most one status scan per render.

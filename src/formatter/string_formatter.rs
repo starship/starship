@@ -231,6 +231,12 @@ impl<'a> StringFormatter<'a> {
         self
     }
 
+    pub(crate) fn unmapped_variables(&self) -> impl Iterator<Item = &str> {
+        self.variables
+            .iter()
+            .filter_map(|(key, value)| value.is_none().then_some(key.as_str()))
+    }
+
     fn fill(&mut self, mut mapper: impl FnMut(&str) -> Option<VariableResult<'a>>) {
         for (key, value) in &mut self.variables {
             if value.is_none() {
