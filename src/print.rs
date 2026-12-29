@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Write as FmtWrite};
 use std::io::{self, Write};
 use std::ops::Range;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::time::Duration;
 use terminal_size::terminal_size;
@@ -433,7 +434,12 @@ impl<'a> Plan<'a> {
     }
 
     fn render<T: Send>(&self, render: impl Fn(&str) -> Option<T> + Sync) -> Vec<Option<T>> {
-        parallel::map(&self.names, |name| render(name))
+        parallel::map(&self.names, |name| {
+            panic::catch_unwind(AssertUnwindSafe(|| render(name))).unwrap_or_else(|_| {
+                log::error!("The {name} module panicked while rendering");
+                None
+            })
+        })
     }
 }
 
@@ -579,6 +585,23 @@ mod test {
         assert_eq!(
             "Starship disabled due to TERM=dumb > ",
             get_prompt(&context)
+        );
+    }
+
+    #[test]
+    fn a_panic_only_suppresses_its_own_module() {
+        let context = default_context().set_config(toml::toml! {
+            format = "$status$character$jobs$character"
+            right_format = "$jobs"
+        });
+        let (_, names) = load_formatter_and_modules(&context);
+        let results = Plan::new(&context, &names, &names).render(|name| match name {
+            "jobs" => panic!("broken module"),
+            other => Some(other.to_owned()),
+        });
+        assert_eq!(
+            results,
+            [Some("character".into()), None, Some("status".into())]
         );
     }
 
