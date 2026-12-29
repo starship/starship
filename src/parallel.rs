@@ -187,6 +187,46 @@ mod tests {
     }
 
     #[test]
+    fn a_busy_diff_picks_up_capacity_after_the_outer_queue_drains() {
+        let workers = Workers::new(2);
+        let (started, receiver) = std::sync::mpsc::channel();
+        let receiver = Mutex::new(receiver);
+        let (done, finished) = std::sync::mpsc::channel();
+        let finished = Mutex::new(finished);
+        let timeout = Duration::from_secs(5);
+        let results = workers.map(&[0, 1], |item| {
+            if *item == 0 {
+                receiver.lock().unwrap().recv_timeout(timeout).unwrap();
+                return 0;
+            }
+            let owner = thread::current().id();
+            workers.sum::<_, usize>(&[0, 1, 2, 3], |batch| {
+                if batch[0] == 0 {
+                    // Both workers are busy until the first diff starts.
+                    assert_eq!(workers.free.load(Relaxed), 0);
+                    started.send(()).unwrap();
+                    let start = std::time::Instant::now();
+                    while workers.free.load(Relaxed) == 0 {
+                        assert!(
+                            start.elapsed() < timeout,
+                            "caller kept its slot while joining"
+                        );
+                        thread::yield_now();
+                    }
+                } else if batch[0] == 1 {
+                    let helper = finished.lock().unwrap().recv_timeout(timeout).unwrap();
+                    assert_ne!(helper, owner);
+                } else if batch[0] == 3 {
+                    done.send(thread::current().id()).unwrap();
+                }
+                batch.len()
+            })
+        });
+        assert_eq!(results, [0, 4]);
+        assert_eq!(workers.free.load(Relaxed), 1);
+    }
+
+    #[test]
     fn saturated_work_runs_inline_and_unwinding_returns_capacity() {
         let workers = Workers::new(2);
         let caught = std::panic::catch_unwind(|| {
