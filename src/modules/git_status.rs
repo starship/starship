@@ -1198,6 +1198,38 @@ pub mod tests {
     }
 
     #[test]
+    fn only_status_fields_trigger_a_scan() -> io::Result<()> {
+        let repo = fixture_repo(FixtureProvider::Git {
+            reftable: false,
+            bare: false,
+        })?;
+        create_stash(repo.path())?;
+        create_untracked(repo.path())?;
+
+        for (format, expected, scanned) in [
+            ("$stashed$unknown", "$", false),
+            ("$stashed$untracked$stashed", "$?$", true),
+            ("$all_status", "$?", true),
+        ] {
+            let context = super::Context::from(
+                ModuleRenderer::new("git_status")
+                    .config(toml::toml! { [git_status]
+                        format = format
+                    })
+                    .path(repo.path()),
+            );
+            let rendered = crate::print::get_module("git_status", &context);
+            assert_eq!(rendered.as_deref(), Some(expected), "{format}");
+            assert_eq!(
+                context.get_git_repo().unwrap().status.get().is_some(),
+                scanned,
+                "{format}"
+            );
+        }
+        repo.close()
+    }
+
+    #[test]
     fn shows_stashed() -> io::Result<()> {
         for &mode in COMMON_GIT_PROVIDERS {
             let repo_dir = fixture_repo(mode)?;
