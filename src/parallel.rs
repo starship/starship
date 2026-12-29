@@ -2,7 +2,7 @@
 //! but never waits for it, even if its caller holds a lock another module needs.
 //! Helpers exist only as long as their work and return capacity on unwind.
 
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
 use std::sync::{LazyLock, Mutex};
 use std::thread::{self, Scope, ScopedJoinHandle};
 
@@ -10,10 +10,20 @@ pub(crate) static WORKERS: LazyLock<Workers> = LazyLock::new(|| Workers::new(cra
 
 pub(crate) struct Workers {
     limit: usize,
-    free: AtomicUsize,
+    free: AtomicIsize,
 }
 
-struct Permit<'a>(&'a AtomicUsize);
+struct Permit<'a>(&'a AtomicIsize);
+
+/// Return the caller's slot while it waits for scoped helpers. If another
+/// render borrowed it, defer the next spawn until that helper finishes.
+struct Waiting<'a>(&'a AtomicIsize);
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Relaxed);
+    }
+}
 
 impl Drop for Permit<'_> {
     fn drop(&mut self) {
@@ -25,7 +35,7 @@ impl Workers {
     fn new(limit: usize) -> Self {
         Self {
             limit,
-            free: AtomicUsize::new(limit - 1),
+            free: AtomicIsize::new(isize::try_from(limit - 1).unwrap_or(isize::MAX - 1)),
         }
     }
 
@@ -37,7 +47,7 @@ impl Workers {
         work: impl FnOnce() -> T + Send + 's,
     ) -> Option<ScopedJoinHandle<'s, T>> {
         self.free
-            .try_update(Relaxed, Relaxed, |n| n.checked_sub(1))
+            .try_update(Relaxed, Relaxed, |n| (n > 0).then(|| n - 1))
             .ok()?;
         let permit = Permit(&self.free);
         thread::Builder::new()
@@ -52,24 +62,33 @@ impl Workers {
     /// Each worker takes the next input together with its unique output slot.
     /// Never hold the queue lock across a module call.
     pub(crate) fn map<T: Sync, U: Send>(&self, items: &[T], f: impl Fn(&T) -> U + Sync) -> Vec<U> {
-        if items.len() < 2 || self.free.load(Relaxed) == 0 {
+        if items.len() < 2 || self.free.load(Relaxed) <= 0 {
             return items.iter().map(f).collect();
         }
         let mut output: Vec<_> = items.iter().map(|_| None).collect();
         let queue = Mutex::new(items.iter().zip(&mut output));
-        let work = || loop {
-            let next = queue.lock().unwrap().next();
+        let work = |back| loop {
+            // Adjacent modules often wait on the same repository or directory.
+            let next = if back {
+                queue.lock().unwrap().next_back()
+            } else {
+                queue.lock().unwrap().next()
+            };
             let Some((item, slot)) = next else { break };
             *slot = Some(f(item));
         };
-        thread::scope(|scope| {
-            for _ in 1..items.len().min(self.limit) {
-                if self.spawn(scope, work).is_none() || queue.lock().unwrap().len() < 2 {
+        drop(thread::scope(|scope| {
+            for i in 1..items.len().min(self.limit) {
+                if self.spawn(scope, move || work(i % 2 == 1)).is_none()
+                    || queue.lock().unwrap().len() < 2
+                {
                     break;
                 }
             }
-            work();
-        });
+            work(false);
+            self.free.fetch_add(1, Relaxed);
+            Waiting(&self.free)
+        }));
         output.into_iter().map(Option::unwrap).collect()
     }
 
@@ -83,12 +102,25 @@ impl Workers {
         if items.is_empty() {
             return std::iter::empty::<U>().sum();
         }
-        if items.len() == 1 || self.free.load(Relaxed) == 0 {
+        if items.len() == 1 || self.limit == 1 {
             return batch(items);
         }
         let size = items.len().div_ceil(self.limit.saturating_mul(2));
-        let chunks: Vec<_> = items.chunks(size).collect();
-        self.map(&chunks, |chunk| batch(chunk)).into_iter().sum()
+        let mut chunks = items.chunks(size);
+        // Other modules may finish during the first few diffs. Recheck
+        // capacity at batch boundaries instead of committing to a serial scan.
+        let mut results = Vec::new();
+        while self.free.load(Relaxed) <= 0 {
+            let Some(chunk) = chunks.next() else {
+                return results.into_iter().sum();
+            };
+            results.push(batch(chunk));
+        }
+        let chunks: Vec<_> = chunks.collect();
+        results
+            .into_iter()
+            .chain(self.map(&chunks, |chunk| batch(chunk)))
+            .sum()
     }
 
     /// Borrow the second lookup so the caller can still run it if spawning fails.
@@ -97,7 +129,7 @@ impl Workers {
         (need_left, left): (bool, impl FnOnce() -> Option<A>),
         (need_right, right): (bool, impl Fn() -> Option<B> + Sync),
     ) -> (Option<A>, Option<B>) {
-        if !need_left || !need_right || self.free.load(Relaxed) == 0 {
+        if !need_left || !need_right || self.free.load(Relaxed) <= 0 {
             return (
                 need_left.then(left).flatten(),
                 need_right.then(right).flatten(),
