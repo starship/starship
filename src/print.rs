@@ -1,9 +1,9 @@
 use clap::{ValueEnum, builder::PossibleValue};
-use rayon::prelude::*;
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Write as FmtWrite};
 use std::io::{self, Write};
+use std::ops::Range;
 use std::path::PathBuf;
 use std::time::Duration;
 use terminal_size::terminal_size;
@@ -17,7 +17,7 @@ use crate::module::ALL_MODULES;
 use crate::module::Module;
 use crate::modules;
 use crate::painted::Painted;
-use crate::segment::Segment;
+use crate::parallel;
 use crate::shadow;
 use crate::utils::wrap_colorseq_for_shell;
 
@@ -167,28 +167,16 @@ pub fn get_prompt(context: &Context) -> String {
 
     let (formatter, modules) = load_formatter_and_modules(context);
 
-    let formatter = formatter.map_variables_to_segments(|module| {
-        // Make $all display all modules not explicitly referenced
-        if module == "all" {
-            Some(Ok(all_modules_uniq(&modules)
-                .par_iter()
-                .flat_map(|module| {
-                    handle_module(module, context, &modules)
-                        .into_iter()
-                        .flat_map(|module| module.segments)
-                        .collect::<Vec<Segment>>()
-                })
-                .collect::<Vec<_>>()))
-        } else if module != "env_var" && context.is_module_disabled_in_config(module) {
-            // A disabled [env_var] hides only its own module, which hides itself
-            None
-        } else {
-            // Get segments from module
-            Some(Ok(handle_module(module, context, &modules)
-                .into_iter()
-                .flat_map(|module| module.segments)
-                .collect::<Vec<Segment>>()))
-        }
+    let selected = formatter.get_variables();
+    let plan = Plan::new(context, &selected, &modules);
+    let mut rendered = plan.render(|name| modules::handle(name, context));
+    let formatter = formatter.map_variables_to_segments(|variable| {
+        let range = plan.ranges[variable].clone();
+        Some(Ok(rendered[range]
+            .iter_mut()
+            .filter_map(Option::take)
+            .flat_map(|module| module.segments)
+            .collect()))
     });
 
     let segments = formatter
@@ -372,94 +360,81 @@ pub fn explain(args: Properties) {
 }
 
 fn compute_modules<'a>(context: &'a Context) -> Vec<Module<'a>> {
-    let mut prompt_order: Vec<Module<'a>> = Vec::new();
+    let (_, modules) = load_formatter_and_modules(context);
+    Plan::new(context, &modules, &modules)
+        .render(|name| modules::handle(name, context))
+        .into_iter()
+        .flatten()
+        .collect()
+}
 
-    let (_formatter, modules) = load_formatter_and_modules(context);
+/// Each distinct format variable owns a contiguous range of module results.
+/// Explicit names on either side take precedence over group expansions.
+struct Plan<'a> {
+    names: Vec<Cow<'a, str>>,
+    ranges: BTreeMap<&'a str, Range<usize>>,
+}
 
-    for module in &modules {
-        // Manually add all modules if `$all` is encountered
-        if module == "all" {
-            for module in all_modules_uniq(&modules) {
-                let modules = handle_module(&module, context, &modules);
-                prompt_order.extend(modules);
+impl<'a> Plan<'a> {
+    fn new(context: &Context, selected: &'a BTreeSet<String>, explicit: &BTreeSet<String>) -> Self {
+        let mut plan = Self {
+            names: Vec::with_capacity(selected.len()),
+            ranges: BTreeMap::new(),
+        };
+        for variable in selected {
+            let start = plan.names.len();
+            if variable == "all" {
+                for &name in PROMPT_ORDER {
+                    if !explicit.contains(name) {
+                        plan.expand(name, context, explicit);
+                    }
+                }
+            } else if variable != "custom" || !context.is_module_disabled_in_config("custom") {
+                plan.expand(variable, context, explicit);
+            }
+            plan.ranges.insert(variable, start..plan.names.len());
+        }
+        plan
+    }
+
+    fn expand(&mut self, name: &'a str, context: &Context, explicit: &BTreeSet<String>) {
+        if matches!(name, "custom" | "env_var") {
+            // Only env_var can render a value of its own alongside its children.
+            if name == "env_var" && !context.is_module_disabled_in_config(name) {
+                self.names.push(name.into());
+            }
+            if let Some(table) = context
+                .config
+                .get_config(&[name])
+                .and_then(toml::Value::as_table)
+            {
+                for (key, value) in table {
+                    if !value.is_table()
+                        || value.get("disabled").and_then(toml::Value::as_bool) == Some(true)
+                    {
+                        continue;
+                    }
+                    let child = format!("{name}.{key}");
+                    if !explicit.contains(&child) {
+                        self.names.push(child.into());
+                    }
+                }
+            }
+        } else if name.starts_with("custom.") || name.starts_with("env_var.") {
+            // Named modules check their own nested configuration.
+            self.names.push(name.into());
+        } else if ALL_MODULES.contains(&name) {
+            if !context.is_module_disabled_in_config(name) {
+                self.names.push(name.into());
             }
         } else {
-            let modules = handle_module(module, context, &modules);
-            prompt_order.extend(modules);
+            log::debug!("Unknown prompt variable {name:?}");
         }
     }
 
-    prompt_order
-}
-
-fn handle_module<'a>(
-    module: &str,
-    context: &'a Context,
-    module_list: &BTreeSet<String>,
-) -> Vec<Module<'a>> {
-    let mut modules: Vec<Module> = Vec::new();
-
-    if ALL_MODULES.contains(&module) {
-        // Write out a module if it isn't disabled
-        if !context.is_module_disabled_in_config(module) {
-            modules.extend(modules::handle(module, context));
-        }
-    } else if module.starts_with("custom.") || module.starts_with("env_var.") {
-        // custom.<name> and env_var.<name> are special cases and handle disabled modules themselves
-        modules.extend(modules::handle(module, context));
-    } else if matches!(module, "custom" | "env_var") {
-        // Write out all named custom/env_var modules, except for those that are explicitly set
-        modules.extend(
-            context
-                .config
-                .get_config(&[module])
-                .and_then(|config| config.as_table().map(toml::map::Map::iter))
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .par_iter()
-                .filter_map(|(child, config)| {
-                    if !config.is_table() {
-                        None
-                    } else if should_add_implicit_module(module, child, config, module_list) {
-                        Some(modules::handle(&format!("{module}.{child}"), context))
-                    } else {
-                        None
-                    }
-                })
-                .flatten()
-                .collect::<Vec<Module>>(),
-        );
-    } else {
-        log::debug!(
-            "Expected top level format to contain value from {ALL_MODULES:?}. Instead received {module}",
-        );
+    fn render<T: Send>(&self, render: impl Fn(&str) -> Option<T> + Sync) -> Vec<Option<T>> {
+        parallel::map(&self.names, |name| render(name))
     }
-
-    modules
-}
-
-fn should_add_implicit_module(
-    parent_module: &str,
-    child_module: &str,
-    config: &toml::Value,
-    module_list: &BTreeSet<String>,
-) -> bool {
-    let explicit_module_name = format!("{parent_module}.{child_module}");
-    let is_explicitly_specified = module_list.contains(&explicit_module_name);
-
-    if is_explicitly_specified {
-        // The module is already specified explicitly, so we skip it
-        return false;
-    }
-
-    let false_value = toml::Value::Boolean(false);
-
-    !config
-        .get("disabled")
-        .unwrap_or(&false_value)
-        .as_bool()
-        .unwrap_or(false)
 }
 
 pub fn format_duration(duration: &Duration) -> String {
@@ -469,18 +444,6 @@ pub fn format_duration(duration: &Duration) -> String {
     } else {
         format!("{milis:?}ms")
     }
-}
-
-/// Return the modules from $all that are not already in the list
-fn all_modules_uniq(module_list: &BTreeSet<String>) -> Vec<String> {
-    let mut prompt_order: Vec<String> = Vec::new();
-    for module in PROMPT_ORDER {
-        if !module_list.contains(*module) {
-            prompt_order.push(String::from(*module));
-        }
-    }
-
-    prompt_order
 }
 
 /// Load the correct formatter for the context (ie left prompt or right prompt)
@@ -548,10 +511,10 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
         Target::Continuation => unreachable!("Continuation prompt should have been handled above"),
     };
 
-    match main_formatter {
-        Ok(f) => (f, modules),
-        _ => (StringFormatter::raw(">"), BTreeSet::new()),
-    }
+    (
+        main_formatter.unwrap_or_else(|_| StringFormatter::raw(">")),
+        modules,
+    )
 }
 
 #[cfg(feature = "config-schema")]
