@@ -85,9 +85,14 @@ mod tests {
 
     #[test]
     fn a_nested_join_can_use_an_idle_worker() {
-        let Some(pool) = pool(2) else {
+        let threads = crate::num_rayon_threads();
+        if threads == 1 {
+            let here = thread::current().id();
+            assert_eq!(map(&[1, 2], |_| thread::current().id()), [here; 2]);
             return;
-        };
+        }
+        let pool = pool(2).expect("multiple workers requested");
+        assert_eq!(pool.current_num_threads(), threads);
         // A rendezvous proves overlap. A serial regression fails within the
         // timeout instead of blocking the test suite at a barrier forever.
         let (send, recv) = std::sync::mpsc::sync_channel(0);
