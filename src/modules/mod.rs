@@ -26,6 +26,7 @@ mod dotnet;
 mod elixir;
 mod elm;
 mod env_var;
+mod envmgr;
 mod erlang;
 mod fennel;
 mod fill;
@@ -178,6 +179,7 @@ builtin_modules! {
     dotnet: "The relevant version of the .NET Core SDK for the current directory",
     elixir: "The currently installed versions of Elixir and OTP",
     elm: "The currently installed version of Elm",
+    envmgr: "The active envmgr profile and config server",
     erlang: "Current OTP version",
     fennel: "The currently installed version of Fennel",
     fill: "Fills the remaining space on the line with a pad string",

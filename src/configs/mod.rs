@@ -31,6 +31,7 @@ pub mod dotnet;
 pub mod elixir;
 pub mod elm;
 pub mod env_var;
+pub mod envmgr;
 pub mod erlang;
 pub mod fennel;
 pub mod fill;
@@ -185,6 +186,7 @@ pub struct FullConfig<'a> {
     elm: elm::ElmConfig<'a>,
     #[serde(borrow)]
     env_var: IndexMap<String, env_var::EnvVarConfig<'a>>,
+    envmgr: LazyConfig<envmgr::EnvmgrConfig>,
     #[serde(borrow)]
     erlang: erlang::ErlangConfig<'a>,
     #[serde(borrow)]

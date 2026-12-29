@@ -132,6 +132,7 @@ pub const PROMPT_ORDER: &[&str] = &[
     "scaleway",
     "direnv",
     "env_var",
+    "envmgr",
     "mise",
     "crystal",
     "custom",

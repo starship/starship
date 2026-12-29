@@ -143,6 +143,7 @@ $azure\
 $scaleway\
 $direnv\
 $env_var\
+$envmgr\
 $mise\
 $crystal\
 $custom\

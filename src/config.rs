@@ -544,6 +544,7 @@ macro_rules! define_typed_modules {
 define_typed_modules! {
     c: crate::configs::c::CConfig,
     cpp: crate::configs::cpp::CppConfig,
+    envmgr: crate::configs::envmgr::EnvmgrConfig,
     fortran: crate::configs::fortran::FortranConfig,
     golang: crate::configs::go::GoConfig,
     nodejs: crate::configs::nodejs::NodejsConfig,

@@ -66,6 +66,9 @@ format = '\[[$symbol($version \(OTP $otp_version\))]($style)\]'
 [elm]
 format = '\[[$symbol($version)]($style)\]'
 
+[envmgr]
+format = '(\[[envmgr:$profile]($style)\])(\[[cfg:$server$write_symbol]($server_style)\])'
+
 [erlang]
 format = '\[[$symbol($version)]($style)\]'
 

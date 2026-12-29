@@ -566,6 +566,16 @@
       },
       "default": {}
     },
+    "envmgr": {
+      "$ref": "#/$defs/EnvmgrConfig",
+      "default": {
+        "format": "([envmgr:$profile]($style) )([cfg:$server$write_symbol]($server_style) )",
+        "style": "bold yellow",
+        "write_style": "bold red",
+        "write_symbol": "!",
+        "disabled": false
+      }
+    },
     "erlang": {
       "$ref": "#/$defs/ErlangConfig",
       "default": {
@@ -3669,6 +3679,32 @@
           "default": "<env_var module>"
         },
         "unsafe_no_escape": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvmgrConfig": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "default": "([envmgr:$profile]($style) )([cfg:$server$write_symbol]($server_style) )"
+        },
+        "style": {
+          "type": "string",
+          "default": "bold yellow"
+        },
+        "write_style": {
+          "type": "string",
+          "default": "bold red"
+        },
+        "write_symbol": {
+          "type": "string",
+          "default": "!"
+        },
+        "disabled": {
           "type": "boolean",
           "default": false
         }
