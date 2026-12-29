@@ -595,7 +595,13 @@ mod test {
         });
         let (_, names) = load_formatter_and_modules(&context);
         let results = Plan::new(&context, &names, &names).render(|name| match name {
-            "jobs" => panic!("broken module"),
+            "jobs" => {
+                let sum = parallel::sum::<_, usize>(&[1, 2], |batch| {
+                    assert!(!batch.contains(&2), "broken batch");
+                    batch.iter().sum()
+                });
+                Some(sum.to_string())
+            }
             other => Some(other.to_owned()),
         });
         assert_eq!(
