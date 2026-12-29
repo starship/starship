@@ -145,7 +145,8 @@ const sidebar = (lang: string | undefined, override: SidebarOverride = {}) => {
     ].map(localizeItem);
 };
 
-const editLinkPattern = 'https://github.com/starship/starship/edit/main/docs/:path';
+const githubEditLinkPattern = "https://github.com/starship/starship/edit/main/docs/:path";
+const crowdinEditLinkPattern = "https://translate.starship.rs/";
 
 export default defineConfig({
     locales: {
@@ -165,7 +166,7 @@ export default defineConfig({
                 // Enable edit links
                 editLink: {
                     text: "Edit this page on GitHub",
-                    pattern: editLinkPattern,
+                    pattern: githubEditLinkPattern,
                 },
             }
         },
@@ -203,8 +204,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Bearbeite diese Seite auf GitHub",
-                    pattern: editLinkPattern,
+                    text: "Bearbeite diese Seite auf Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             }
         },
@@ -242,8 +243,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Edita esta página en GitHub",
-                    pattern: editLinkPattern,
+                    text: "Edita esta página en Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -278,8 +279,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Éditez cette page sur GitHub",
-                    pattern: editLinkPattern,
+                    text: "Éditez cette page sur Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -315,8 +316,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Sunting halaman ini di Github",
-                    pattern: editLinkPattern,
+                    text: "Sunting halaman ini di Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -351,8 +352,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Modifica questa pagina in Github",
-                    pattern: editLinkPattern,
+                    text: "Modifica questa pagina in Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -388,8 +389,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "GitHub で編集する",
-                    pattern: editLinkPattern,
+                    text: "Crowdin で編集する",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -427,8 +428,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Edite esta página no Github",
-                    pattern: editLinkPattern,
+                    text: "Edite esta página no Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -467,8 +468,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Редактировать эту страницу на GitHub",
-                    pattern: editLinkPattern,
+                    text: "Редактировать эту страницу на Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -508,8 +509,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Редагувати цю сторінку на GitHub",
-                    pattern: editLinkPattern,
+                    text: "Редагувати цю сторінку на Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -545,8 +546,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "Chỉnh sửa trang này trên GitHub",
-                    pattern: editLinkPattern,
+                    text: "Chỉnh sửa trang này trên Crowdin",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -586,8 +587,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "在 GitHub 上修改此页",
-                    pattern: editLinkPattern,
+                    text: "在 Crowdin 上修改此页",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
@@ -623,8 +624,8 @@ export default defineConfig({
                     },
                 }),
                 editLink: {
-                    text: "在 GitHub 上修改此頁面",
-                    pattern: editLinkPattern,
+                    text: "在 Crowdin 上修改此頁面",
+                    pattern: crowdinEditLinkPattern,
                 },
             },
         },
