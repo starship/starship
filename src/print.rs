@@ -828,6 +828,25 @@ mod test {
     }
 
     #[test]
+    fn a_disabled_custom_group_does_not_hide_an_explicit_child() {
+        let mut context = default_context().set_config(toml::toml! {
+            format = "$custom${custom.a}"
+            [custom]
+            disabled = true
+            [custom.a]
+            when = true
+            format = "a"
+            [custom.b]
+            when = true
+            format = "b"
+        });
+        context.current_dir = context.root_dir.path().to_owned();
+        let (_, names) = load_formatter_and_modules(&context);
+        assert_eq!(Plan::new(&context, &names, &names).names, ["custom.a"]);
+        assert_eq!(get_prompt(&context), "\na");
+    }
+
+    #[test]
     fn custom_expands() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         let mut context = default_context().set_config(toml::toml! {
