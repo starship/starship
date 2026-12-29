@@ -121,6 +121,23 @@ impl<'a> StringFormatter<'a> {
         self
     }
 
+    /// Resolve two independent, potentially blocking lookups. Meta expansion
+    /// and previous mappers determine which of them still need to run.
+    pub(crate) fn map_pair(
+        mut self,
+        (a, left): (&str, impl FnOnce() -> Option<String> + Send),
+        (b, right): (&str, impl FnOnce() -> Option<String> + Send),
+    ) -> Self {
+        let needs = |key: &str| self.variables.get(key).is_some_and(Option::is_none);
+        let (left, right) = crate::parallel::join((needs(a), left), (needs(b), right));
+        for (key, value) in [(a, left), (b, right)] {
+            if let Some(text) = value {
+                *self.variables.get_mut(key).unwrap() = Some(Ok(VariableValue::Plain(text.into())));
+            }
+        }
+        self
+    }
+
     /// Maps variable name into a value which is wrapped to prevent escaping later
     ///
     /// This should be used for variables that should not be escaped before inclusion in the prompt.

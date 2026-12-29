@@ -45,3 +45,20 @@ pub(crate) fn sum<T: Sync, U: Send + std::iter::Sum>(
     let size = items.len().div_ceil(4 * pool.current_num_threads());
     pool.install(|| items.par_chunks(size).map(batch).sum())
 }
+
+/// Run both lookups only when requested, sharing idle render workers.
+pub(crate) fn join<A: Send, B: Send>(
+    (need_left, left): (bool, impl FnOnce() -> Option<A> + Send),
+    (need_right, right): (bool, impl FnOnce() -> Option<B> + Send),
+) -> (Option<A>, Option<B>) {
+    if need_left
+        && need_right
+        && let Some(pool) = pool(2)
+    {
+        return pool.join(left, right);
+    }
+    (
+        need_left.then(left).flatten(),
+        need_right.then(right).flatten(),
+    )
+}
