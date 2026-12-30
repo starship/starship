@@ -272,7 +272,6 @@ jobs:
   # Notarize starship binaries for MacOS and build notarized pkg installers
   notarize_and_pkgbuild:
     runs-on: macos-latest
-    continue-on-error: true
     needs: [release_plz_release, github_build, merge_crowdin_pr]
     if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && needs.github_build.result == 'success' && (needs.merge_crowdin_pr.result == 'success' || needs.merge_crowdin_pr.result == 'skipped') }}
     strategy:
@@ -377,14 +376,38 @@ jobs:
           KEYCHAIN_PATH="$RUNNER_TEMP/$KEYCHAIN_FILENAME"
           security delete-keychain $KEYCHAIN_PATH
 
+  # Open an issue assigned to @chipbuster if macOS signing/notarization fails
+  report_macos_notarize_failure:
+    name: Report macOS Notarization Failure
+    needs: [release_plz_release, notarize_and_pkgbuild]
+    if: ${{ !cancelled() && needs.notarize_and_pkgbuild.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Report | Open issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.release_plz_release.outputs.tag_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create \
+            --repo starship/starship \
+            --title "macOS notarization and packaging failed for ${RELEASE_TAG}" \
+            --body "The \`notarize_and_pkgbuild\` job failed during the ${RELEASE_TAG} release: ${RUN_URL}" \
+            --assignee chipbuster \
+            --label "🐛 bug"
+
   # Create GitHub release with Rust build targets and release notes
   upload_artifacts:
     name: Add Build Artifacts to Release
     needs: [release_plz_release, github_build, notarize_and_pkgbuild]
-    if: ${{ needs.release_plz_release.outputs.releases_created == 'true' }}
+    if: ${{ !cancelled() && needs.release_plz_release.result == 'success' && needs.release_plz_release.outputs.releases_created == 'true' && needs.github_build.result == 'success' && (needs.notarize_and_pkgbuild.result == 'success' || needs.notarize_and_pkgbuild.result == 'failure') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Setup | Artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -392,8 +415,13 @@ jobs:
       - name: Setup | Checksums
         run: for file in starship-*/starship-*; do openssl dgst -sha256 -r "$file" | awk '{print $1}' > "${file}.sha256"; done
 
+      - name: Build | Attest Artifacts
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: starship-*/starship-*
+
       - name: Build | Add Artifacts to Release
-        run: gh release upload "$RELEASE_TAG" starship-*/starship-* --repo starship/starship
+        run: gh release upload "$RELEASE_TAG" starship-*/starship-* --clobber --repo starship/starship
         env:
           RELEASE_TAG: ${{ needs.release_plz_release.outputs.tag_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
