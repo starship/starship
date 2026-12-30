@@ -948,7 +948,7 @@ fn parse_color_string(
     log::trace!("Parsing color_string: {color_string}");
     if color_string.starts_with('#') {
         log::trace!("Attempting to read hexadecimal color string: {color_string}");
-        if color_string.len() != 7 {
+        if color_string.len() != 7 || !color_string.is_ascii() {
             log::debug!("Could not parse hexadecimal string: {color_string}");
             return None;
         }
@@ -1213,6 +1213,11 @@ mod tests {
         assert!(<StyleWrapper>::from_config(&config).is_err());
 
         let config = Value::from("#NOTHEX");
+        assert!(<StyleWrapper>::from_config(&config).is_err());
+
+        // 7 bytes long, but the rocket emoji is 4 bytes, so slicing the
+        // string at fixed byte offsets would split a char and panic.
+        let config = Value::from("#🚀ab");
         assert!(<StyleWrapper>::from_config(&config).is_err());
 
         let config = Value::from("#a12BcD");
