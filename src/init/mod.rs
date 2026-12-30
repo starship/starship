@@ -629,6 +629,10 @@ exit 0
     fn redraw_driver_runner_executes_python_without_optional_shells() -> io::Result<()> {
         use std::io::Write;
 
+        if which("python3").is_err() {
+            return Ok(());
+        }
+
         let dir = tempfile::tempdir()?;
         let driver = dir.path().join("driver.py");
         let init = dir.path().join("init");
