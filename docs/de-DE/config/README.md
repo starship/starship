@@ -882,10 +882,10 @@ Das Modul wird nur angezeigt wenn der letzte Befehl länger als zwei Sekunden au
 
 > [!WARNING] Do not hook the DEBUG trap in Bash
 >
-> If you are running Starship in `bash`, do not hook the `DEBUG` trap after running `eval $(starship init $0)`, or this module **will** break.
+> If you are running Starship in `bash`, do not hook the `DEBUG` trap after running `eval "$(starship init bash)"`, or this module **will** break.
 
 Bash users who need preexec-like functionality can use [rcaloras's bash_preexec framework](https://github.com/rcaloras/bash-preexec).
-Definieren Sie einfach die Arrays `preexec_functions` und `precmd_functions` bevor sie `eval $(starship init $0)` ausführen, und fahren Sie dann wie gewohnt fort.
+Definieren Sie einfach die Arrays `preexec_functions` und `precmd_functions` bevor sie `eval "$(starship init bash)"` ausführen, und fahren Sie dann wie gewohnt fort.
 
 ### Optionen
 

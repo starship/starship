@@ -221,7 +221,7 @@ load(io.popen('starship init cmd'):read("*a"))()
 Thêm các dòng sau vào cuối tệp `~/.config/elvish/rc.elv` (`%AppData%\elvish\rc.elv` trên Windows):
 
 ```sh
-eval (starship init elvish)
+eval (starship init elvish | slurp)
 ```
 
 Lưu ý: Chỉ hỗ trợ Elvish v0.18+ Đối với các phiên bản elvish trước v0.21.0 tệp cấu hình có thể là `~/.elvish/rc.elv`
@@ -266,7 +266,7 @@ Lưu ý: Chỉ hỗ trợ Nushell v0.96+
 Add the following to the end of your PowerShell configuration (find it by running `$PROFILE`):
 
 ```powershell
-Invoke-Expression (&starship init powershell)
+starship init powershell | Out-String | Invoke-Expression
 ```
 
 </details>
@@ -296,7 +296,7 @@ execx($(starship init xonsh))
 Thêm đoạn sau vào cuối tệp tin `~/.zshrc`:
 
 ```sh
-eval "$(starship init zsh)"
+source <(starship init zsh)
 ```
 
 </details>

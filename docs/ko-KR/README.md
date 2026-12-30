@@ -102,7 +102,7 @@ onMounted(() => {
    ```sh
    # ~/.zshrc
 
-   eval "$(starship init zsh)"
+   source <(starship init zsh)
    ```
 
    #### Powershell
@@ -110,7 +110,7 @@ onMounted(() => {
    `Microsoft.PowerShell_profile.ps1`의 끝부분에 아래 내용을 추가합니다. 해당 설정파일은 파워쉘에서 `$PROFILE` 변수 확인을 통해 확인 가능합니다. 일반적으로 해당 파일은 `~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1` 혹은 -Nix의 경우 `~/.config/powershell/Microsoft.PowerShell_profile.ps1`에 있습니다.
 
    ```sh
-   Invoke-Expression (&starship init powershell)
+   starship init powershell | Out-String | Invoke-Expression
    ```
 
    #### Ion
@@ -132,7 +132,7 @@ onMounted(() => {
    ```sh
    # ~/.elvish/rc.elv
 
-   eval (starship init elvish)
+   eval (starship init elvish | slurp)
    ```
 
    v0.21.0 이전 버전의 Elvish에서는 설정 파일이 `~/.elvish/rc.elv`일 수 있습니다.

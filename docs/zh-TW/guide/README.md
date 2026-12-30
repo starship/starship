@@ -221,7 +221,7 @@ load(io.popen('starship init cmd'):read("*a"))()
 Add the following to the end of `~/.config/elvish/rc.elv` (`%AppData%\elvish\rc.elv` on Windows):
 
 ```sh
-eval (starship init elvish)
+eval (starship init elvish | slurp)
 ```
 
 注意：只支援 Elvish v0.18+ 以上的版本. For elvish versions prior to v0.21.0 the config file might instead be `~/.elvish/rc.elv`
@@ -266,7 +266,7 @@ starship init nu | save -f ($nu.data-dir | path join "vendor/autoload/starship.n
 新增下列的內容至你的 PowerShell 設定檔最下方（執行  `$PROFILE` 找到它）：
 
 ```powershell
-Invoke-Expression (&starship init powershell)
+starship init powershell | Out-String | Invoke-Expression
 ```
 
 </details>
@@ -296,7 +296,7 @@ execx($(starship init xonsh))
 將以下內容放到 `~/.zshrc` 的結尾：
 
 ```sh
-eval "$(starship init zsh)"
+source <(starship init zsh)
 ```
 
 </details>

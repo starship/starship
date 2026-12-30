@@ -29,7 +29,6 @@ $null = New-Module starship {
             StandardOutputEncoding = [System.Text.Encoding]::UTF8;
             RedirectStandardOutput = $true;
             RedirectStandardError = $true;
-            CreateNoWindow = $true;
             UseShellExecute = $false;
         };
         if ($startInfo.ArgumentList.Add) {

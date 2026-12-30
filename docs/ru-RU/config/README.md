@@ -881,10 +881,10 @@ By default, the module will be shown if any of the following conditions are met:
 
 > [!WARNING] Do not hook the DEBUG trap in Bash
 >
-> If you are running Starship in `bash`, do not hook the `DEBUG` trap after running `eval $(starship init $0)`, or this module **will** break.
+> If you are running Starship in `bash`, do not hook the `DEBUG` trap after running `eval "$(starship init bash)"`, or this module **will** break.
 
 Bash users who need preexec-like functionality can use [rcaloras's bash_preexec framework](https://github.com/rcaloras/bash-preexec).
-Просто определите массивы `preexec_functions` и `precmd_functions` перед запуском `eval $(starship init $0)`, а затем продолжайте нормально.
+Просто определите массивы `preexec_functions` и `precmd_functions` перед запуском `eval "$(starship init bash)"`, а затем продолжайте нормально.
 
 ### Опции
 
