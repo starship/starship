@@ -286,7 +286,7 @@ fn parse_path_components(
                     home_is_repo_root: false,
                 };
             }
-            if truncate_to_repo {
+            if truncate_to_repo && depth > home_components.len() {
                 let (prefix, components) = split_raw_path(display_dir);
                 let repo_root_index = components.len().checked_sub(depth + 1);
                 return PathComponents {
@@ -550,6 +550,12 @@ fn legacy_substituted_parts(
     } else {
         String::new()
     };
+
+    // The repo root can only be split off if the path still ends with the repo path.
+    let highlight_repo_root = highlight_repo_root
+        && repo_contracted
+            .as_ref()
+            .is_some_and(|path| dir_string.ends_with(path));
 
     let split_at_repo_root =
         repo_contracted
@@ -2384,6 +2390,50 @@ mod tests {
         ));
         assert_eq!(expected_fish, actual_fish);
 
+        let actual_substituted = ModuleRenderer::new("directory")
+            .env("HOME", home.to_str().unwrap())
+            .config(toml::toml! {
+                [directory]
+                repo_root_style = "bold yellow"
+                [directory.substitutions]
+                ".config" = "cfg"
+            })
+            .path(&config_dir)
+            .collect();
+        let expected_substituted = Some(format!("{} ", Color::Cyan.bold().paint("~/cfg")));
+        assert_eq!(expected_substituted, actual_substituted);
+
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn symlinked_home_directory_as_git_repo() -> io::Result<()> {
+        let tmp_dir = TempDir::new()?;
+        let real_home = dunce::canonicalize(tmp_dir.path())?.join("real-home");
+        let home = tmp_dir.path().join("home");
+        fs::create_dir_all(real_home.join("src"))?;
+        init_repo(&real_home)?;
+        symlink(&real_home, &home)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .env("HOME", home.to_str().unwrap())
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = true
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+            })
+            .path(real_home.join("src"))
+            .logical_path(home.join("src"))
+            .collect();
+        let expected = Some(format!(
+            "{}{}~{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Red.prefix(),
+            Color::Cyan.paint("/src")
+        ));
+
+        assert_eq!(expected, actual);
         tmp_dir.close()
     }
 
