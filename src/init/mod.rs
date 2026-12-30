@@ -337,11 +337,77 @@ mod tests {
             ("cmd", CMDEXE_INIT),
         ];
 
+        // Each snippet is the prompt invocation, or the argument list that invocation uses.
+        let prompt_invocations: &[(&str, &[&str])] = &[
+            (
+                "bash",
+                &[
+                    "--cmd-duration=\"${STARSHIP_DURATION}\"",
+                    "--redraw-count=\"${STARSHIP_REDRAW_COUNT}\"",
+                    "prompt \"${ARGS[@]}\"",
+                ],
+            ),
+            (
+                "zsh",
+                &[
+                    "--cmd-duration=\"${STARSHIP_DURATION:-}\"",
+                    "--redraw-count=\"${STARSHIP_REDRAW_COUNT}\"",
+                ],
+            ),
+            (
+                "fish",
+                &[
+                    "--cmd-duration=$STARSHIP_DURATION --jobs=$STARSHIP_JOBS --redraw-count=$STARSHIP_REDRAW_COUNT",
+                ],
+            ),
+            (
+                "powershell",
+                &[
+                    "--cmd-duration=$($duration)",
+                    "--redraw-count=$($redrawCount)",
+                    "Invoke-Native -Executable ::STARSHIP:: -Arguments $arguments",
+                ],
+            ),
+            (
+                "elvish",
+                &[
+                    "--cmd-duration=$cmd-duration --status=$cmd-status-code --logical-path=$pwd --redraw-count=$starship-redraw-count",
+                ],
+            ),
+            (
+                "tcsh",
+                &["--cmd-duration $STARSHIP_DURATION --redraw-count $STARSHIP_REDRAW_COUNT"],
+            ),
+            (
+                "nu",
+                &[
+                    "--cmd-duration $cmd_duration",
+                    "--redraw-count $redraw_count",
+                ],
+            ),
+            (
+                "xonsh",
+                &["--cmd-duration=@(duration) --redraw-count=@(redraw_count)"],
+            ),
+            (
+                "cmd",
+                &[
+                    "--cmd-duration=\"..math.floor(curr_duration*1000)",
+                    "--redraw-count=\"..redraw_count",
+                ],
+            ),
+        ];
+
         for (shell, script) in scripts {
-            if script.contains("cmd-duration") || script.contains("cmd_duration") {
+            let required = prompt_invocations
+                .iter()
+                .find(|(name, _)| *name == shell)
+                .map(|(_, snippets)| *snippets)
+                .expect("missing prompt invocation check");
+            for snippet in required {
                 assert!(
-                    script.contains("redraw-count") || script.contains("redraw_count"),
-                    "{shell} init passes command duration but not redraw-count"
+                    script.contains(snippet),
+                    "{shell} prompt invocation is missing {snippet}"
                 );
             }
         }
@@ -363,8 +429,8 @@ mod tests {
             "tcsh init should remember the command that postcmd is about to run"
         );
         assert!(
-            TCSH_INIT.contains(r#"set STARSHIP_LAST_CMD = "\!#""#),
-            "tcsh postcmd should record the current command text"
+            TCSH_INIT.contains("STARSHIP_CMD_REF") && TCSH_INIT.contains("histchars"),
+            "tcsh postcmd should record the current command using the active histchars"
         );
         assert!(
             TCSH_INIT
@@ -509,12 +575,13 @@ def drain(fd, timeout=0.2):
     return read_all(fd, timeout)
 
 def wait_for_prompt_count(fd, previous, timeout=4.0):
+    drained = ""
     end = time.time() + timeout
     while time.time() < end:
-        drain(fd, 0.1)
+        drained += drain(fd, 0.1)
         if len(redraw_counts()) > previous:
-            drain(fd, 0.15)
-            return
+            drained += drain(fd, 0.15)
+            return drained
     fail(
         "timed out waiting for a prompt redraw "
         f"(had {previous}, now {redraw_counts()})\n"
@@ -522,17 +589,19 @@ def wait_for_prompt_count(fd, previous, timeout=4.0):
     )
 
 def wait_for_quiet_log(fd, quiet=0.3, timeout=2.0):
+    drained = ""
     end = time.time() + timeout
     last = read_log()
     stable_at = time.time()
     while time.time() < end:
-        drain(fd, 0.1)
+        drained += drain(fd, 0.1)
         now = read_log()
         if now != last:
             last = now
             stable_at = time.time()
         elif time.time() - stable_at >= quiet:
-            return
+            return drained
+    return drained
 
 def stop_session(pid, fd):
     try:
@@ -580,24 +649,24 @@ def run_session(setup, actions, source_twice=False):
         transcript += send(command + "\n")
     before = len(redraw_counts())
     transcript += send("source " + init_path + "\n", 0.7)
-    wait_for_prompt_count(fd, before)
+    transcript += wait_for_prompt_count(fd, before)
     if source_twice:
         before = len(redraw_counts())
         transcript += send("source " + init_path + "\n", 0.7)
-        wait_for_prompt_count(fd, before)
+        transcript += wait_for_prompt_count(fd, before)
     for action in actions:
         before = len(redraw_counts())
         if isinstance(action, bytes):
             transcript += send(action)
             # Ctrl-L reprints the prompt without running precmd, so the log
             # does not grow. Wait until any in-flight draw has settled.
-            wait_for_quiet_log(fd)
+            transcript += wait_for_quiet_log(fd)
         else:
             transcript += send(action + "\n", 0.6)
-            wait_for_prompt_count(fd, before)
+            transcript += wait_for_prompt_count(fd, before)
     # Do not send `exit`: some tcsh builds leave the shell before drawing
     # another prompt, so the log must contain only the draws under test.
-    wait_for_quiet_log(fd)
+    transcript += wait_for_quiet_log(fd)
     counts = redraw_counts()
     log = read_log()
     stop_session(pid, fd)
@@ -624,6 +693,9 @@ expect_counts("histdup=prev", counts, [1, 1, 1, 2], log)
 _, counts, log = run_session(['set history=(1000 "%R\\n")'], ["echo same", "echo same", ""])
 expect_counts("custom history format", counts, [1, 1, 1, 2], log)
 
+_, counts, log = run_session(["set histchars='^;'"], ["echo same", "echo same", ""])
+expect_counts("custom histchars", counts, [1, 1, 1, 2], log)
+
 transcript, counts, log = run_session(
     ["alias precmd 'echo USERPRE'", "alias postcmd 'echo USERPOST'"],
     ["echo hi", ""],
@@ -644,5 +716,141 @@ if "Variable name" in transcript or "Too many" in transcript:
 expect_counts("re-source", counts, [1, 1, 1, 2], log)
 
 print("tcsh redraw checks passed")
+"#;
+
+    #[cfg(unix)]
+    #[test]
+    fn fish_redraw_count_tracks_commands_and_repaints() -> io::Result<()> {
+        if which("fish").is_err() || which("python3").is_err() {
+            return Ok(());
+        }
+
+        let dir = tempfile::tempdir()?;
+        let starship = dir.path().join("starship");
+        let init = dir.path().join("init.fish");
+        let driver = dir.path().join("driver.py");
+        let log = dir.path().join("calls.log");
+
+        {
+            use std::io::Write;
+            use std::os::unix::fs::PermissionsExt;
+
+            let mut fake = std::fs::File::create(&starship)?;
+            fake.write_all(
+                br#"#!/bin/sh
+log="$(dirname "$0")/calls.log"
+if [ "$1" = "prompt" ]; then
+  shift
+  echo "PROMPT_ARGS $*" >> "$log"
+  printf 'P> '
+  exit 0
+fi
+exit 0
+"#,
+            )?;
+            fake.sync_all()?;
+            let mut perms = fake.metadata()?.permissions();
+            perms.set_mode(0o755);
+            std::fs::set_permissions(&starship, perms)?;
+
+            let starship_path = starship
+                .to_str()
+                .ok_or_else(|| io::Error::other("starship path is not valid UTF-8"))?;
+            let mut init_file = std::fs::File::create(&init)?;
+            init_file.write_all(FISH_INIT.replace("::STARSHIP::", starship_path).as_bytes())?;
+            init_file.sync_all()?;
+
+            let mut driver_file = std::fs::File::create(&driver)?;
+            driver_file.write_all(FISH_REDRAW_DRIVER.as_bytes())?;
+            driver_file.sync_all()?;
+        }
+
+        let output = create_command("python3")?
+            .arg(&driver)
+            .arg(&init)
+            .arg(&log)
+            .output()?;
+        assert!(
+            output.status.success(),
+            "fish redraw driver failed with {}:\nstdout:\n{}\nstderr:\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+
+        dir.close()?;
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    const FISH_REDRAW_DRIVER: &str = r#"
+import os, pty, select, sys, time
+
+init_path, log_path = sys.argv[1], sys.argv[2]
+
+def fail(message):
+    print(message, file=sys.stderr)
+    raise SystemExit(1)
+
+def read_all(fd, timeout=0.4):
+    end = time.time() + timeout
+    while time.time() < end:
+        ready, _, _ = select.select([fd], [], [], 0.1)
+        if fd in ready:
+            try:
+                if not os.read(fd, 4096):
+                    break
+            except OSError:
+                break
+        else:
+            break
+
+def left_counts():
+    counts = []
+    try:
+        lines = open(log_path, encoding="utf-8").read().splitlines()
+    except FileNotFoundError:
+        return counts
+    for line in lines:
+        if "--right" in line or "--redraw-count=" not in line:
+            continue
+        counts.append(int(line.rsplit("--redraw-count=", 1)[1].strip()))
+    return counts
+
+def wait_for_count(fd, previous, timeout=4.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        read_all(fd, 0.1)
+        if len(left_counts()) > previous:
+            read_all(fd, 0.15)
+            return
+    fail(f"timed out waiting for fish prompt (had {previous}, now {left_counts()})")
+
+open(log_path, "w", encoding="utf-8").close()
+pid, fd = pty.fork()
+if pid == 0:
+    os.environ["TERM"] = "xterm"
+    os.environ["HOME"] = os.path.dirname(init_path)
+    os.execvp("fish", ["fish", "--no-config", "-i"])
+
+def send(data, wait=0.5):
+    os.write(fd, data if isinstance(data, bytes) else data.encode())
+    time.sleep(wait)
+    read_all(fd, wait)
+
+read_all(fd, 0.4)
+before = len(left_counts())
+send("source " + init_path + "\n", 0.6)
+wait_for_count(fd, before)
+for action in ["echo same\n", "echo same\n", "\n", b"\x0c", "\n", "echo same\n"]:
+    before = len(left_counts())
+    send(action, 0.5)
+    wait_for_count(fd, before)
+
+counts = left_counts()
+expected = [1, 1, 1, 2, 3, 4, 1]
+if counts != expected:
+    fail(f"expected fish redraw counts {expected}, got {counts}")
+print("fish redraw checks passed")
 "#;
 }
