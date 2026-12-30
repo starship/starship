@@ -2395,6 +2395,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 repo_root_style = "bold yellow"
+                use_os_path_sep = false
                 [directory.substitutions]
                 ".config" = "cfg"
             })
