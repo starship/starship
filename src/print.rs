@@ -399,10 +399,6 @@ impl<'a> Plan<'a> {
 
     fn expand(&mut self, name: &'a str, context: &Context, explicit: &BTreeSet<String>) {
         if matches!(name, "custom" | "env_var") {
-            // Only env_var can render a value of its own alongside its children.
-            if name == "env_var" && !context.is_module_disabled_in_config(name) {
-                self.names.push(name.into());
-            }
             if let Some(table) = context
                 .config
                 .get_config(&[name])
@@ -901,6 +897,9 @@ mod test {
         });
         context.env.insert("legacy", "legacy".to_string());
         context.env.insert("a", "a".to_string());
+
+        let (_, names) = load_formatter_and_modules(&context);
+        assert_eq!(Plan::new(&context, &names, &names).names, ["env_var.a"]);
 
         let expected = String::from("\na");
         let actual = get_prompt(&context);
