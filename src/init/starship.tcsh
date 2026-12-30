@@ -11,6 +11,6 @@ if ( $?histchars ) set STARSHIP_HISTCHAR = `printf %s "$histchars" | cut -c1`;
 if ( "$STARSHIP_HISTCHAR" == "" ) set STARSHIP_HISTCHAR = "!";
 set STARSHIP_CMD_REF = "${STARSHIP_HISTCHAR}#";
 alias precmd "$STARSHIP_PRECMD;$USER_PRECMD";
-alias postcmd 'set STARSHIP_START_TIME = `::STARSHIP:: time`;set STARSHIP_LAST_CMD = "'$STARSHIP_CMD_REF'";'$USER_POSTCMD;
+alias postcmd 'set STARSHIP_START_TIME = `::STARSHIP:: time`;set STARSHIP_LAST_CMD = "'"$STARSHIP_CMD_REF"'";'"$USER_POSTCMD";
 set STARSHIP_START_TIME = `::STARSHIP:: time`;
 set STARSHIP_TCSH_INIT = 1;

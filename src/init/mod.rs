@@ -704,6 +704,32 @@ if "USERPRE" not in transcript or "USERPOST" not in transcript:
     fail("user precmd/postcmd aliases were not preserved\n" + transcript)
 expect_counts("user aliases", counts, [1, 1, 2], log)
 
+# A glob in a user hook must stay literal in the alias, as it did on main.
+# The driver inherits the test cwd, so move into the temp home first.
+glob_home = os.path.dirname(init_path)
+open(os.path.join(glob_home, "glob-marker"), "w", encoding="utf-8").close()
+transcript, counts, log = run_session(
+    [
+        "cd " + glob_home,
+        "alias precmd 'echo USERPRE *'",
+        "alias postcmd 'echo USERPOST *'",
+    ],
+    ["alias precmd", "alias postcmd", "echo hi", ""],
+)
+alias_lines = [
+    line for line in transcript.splitlines()
+    if "STARSHIP_LAST_CMD" in line or "STARSHIP_REDRAW_COUNT" in line
+]
+if not any("echo USERPRE *" in line and "glob-marker" not in line for line in alias_lines):
+    fail("precmd glob was expanded while installing the alias\n" + transcript)
+if not any("echo USERPOST *" in line and "glob-marker" not in line for line in alias_lines):
+    fail("postcmd glob was expanded while installing the alias\n" + transcript)
+if "USERPRE" not in transcript or "USERPOST" not in transcript or "glob-marker" not in transcript:
+    fail("user hooks with globs did not run\n" + transcript)
+if "echo USERPRE glob-marker" in transcript or "echo USERPOST glob-marker" in transcript:
+    fail("user hook globs were expanded while installing aliases\n" + transcript)
+expect_counts("glob hooks", counts, [1, 1, 1, 1, 2], log)
+
 transcript, counts, log = run_session(
     ["alias precmd 'echo USERPRE'", "alias postcmd 'echo USERPOST'"],
     ["echo hi", ""],
