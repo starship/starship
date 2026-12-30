@@ -884,10 +884,10 @@ the `min_time` config value, if it exists.
 
 > [!WARNING] Do not hook the DEBUG trap in Bash
 >
-> If you are running Starship in `bash`, do not hook the `DEBUG` trap after running `eval $(starship init $0)`, or this module **will** break.
+> If you are running Starship in `bash`, do not hook the `DEBUG` trap after running `eval "$(starship init bash)"`, or this module **will** break.
 
 Bash users who need preexec-like functionality can use [rcaloras's bash_preexec framework](https://github.com/rcaloras/bash-preexec).
-只需要在执行 `eval $(starship init $0)` 前简单地定义 `preexec_functions` 和 `precmd_functions` 两个列表，就可以照常运行了。
+只需要在执行 `eval "$(starship init bash)"` 前简单地定义 `preexec_functions` 和 `precmd_functions` 两个列表，就可以照常运行了。
 
 ### \*: 此变量只能作为样式字符串的一部分使用
 

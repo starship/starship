@@ -221,7 +221,7 @@ load(io.popen('starship init cmd'):read("*a"))()
 Adicione o seguinte ao final de `~/.config/elvish/rc.elv` (`%AppData%\elvish\rc.elv` no Windows):
 
 ```sh
-eval (starship init elvish)
+eval (starship init elvish | slurp)
 ```
 
 Nota: Somente Elvish v0.18+ é suportado. Para versões de elvish anteriores à v0.21.0 o arquivo de configuração pode ser `~/.elvish/rc.elv`
@@ -266,7 +266,7 @@ Nota: Somente o Nushell v0.96+ é suportado
 Adicione o seguinte no final da sua configuração PowerShell (encontre executando `$PROFILE`):
 
 ```powershell
-Invoke-Expression (&starship init powershell)
+starship init powershell | Out-String | Invoke-Expression
 ```
 
 </details>
@@ -296,7 +296,7 @@ execx($(starship init xonsh))
 Adicione o seguinte comando no final do arquivo `~/.zshrc`:
 
 ```sh
-eval "$(starship init zsh)"
+source <(starship init zsh)
 ```
 
 </details>

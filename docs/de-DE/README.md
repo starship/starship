@@ -102,7 +102,7 @@ onMounted(() => {
    ```sh
    # ~/.zshrc
 
-   eval "$(starship init zsh)"
+   source <(starship init zsh)
    ```
 
    #### PowerShell
@@ -110,7 +110,7 @@ onMounted(() => {
    Füge das Folgende ans Ende von `Microsoft.PowerShell_profile.ps1` an. Du kannst den Speicherort dieser Datei überprüfen, indem du die `$PROFILE` Variable in PowerShell abfragst. Normalerweise ist der Pfad `~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1` oder `~/.config/powershell/Microsoft.PowerShell_profile.ps1` auf -Nix.
 
    ```sh
-   Invoke-Expression (&starship init powershell)
+   starship init powershell | Out-String | Invoke-Expression
    ```
 
    #### Ion
@@ -132,7 +132,7 @@ onMounted(() => {
    ```sh
    # ~/.elvish/rc.elv
 
-   eval (starship init elvish)
+   eval (starship init elvish | slurp)
    ```
 
    For elvish versions prior to v0.21.0 the config file might instead be `~/.elvish/rc.elv`

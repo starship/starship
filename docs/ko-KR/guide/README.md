@@ -221,7 +221,7 @@ load(io.popen('starship init cmd'):read("*a"))()
 `~/.config/elvish/rc.elv`(Windows에서는 `%AppData%\elvish\rc.elv`) 끝에 다음 내용을 추가하세요.
 
 ```sh
-eval (starship init elvish)
+eval (starship init elvish | slurp)
 ```
 
 참고: Elvish v0.18 이상만 지원합니다. v0.21.0 이전 Elvish 버전에서는 설정 파일이 `~/.elvish/rc.elv`일 수 있습니다
@@ -266,7 +266,7 @@ starship init nu | save -f ($nu.data-dir | path join "vendor/autoload/starship.n
 다음 내용을 PowerShell 설정파일 (찾으려면 `$PROFILE` 실행) 마지막 부분에 추가하세요:
 
 ```powershell
-Invoke-Expression (&starship init powershell)
+starship init powershell | Out-String | Invoke-Expression
 ```
 
 </details>
@@ -296,7 +296,7 @@ execx($(starship init xonsh))
 `~/.zshrc`의 끝부분에 아래 라인을 추가
 
 ```sh
-eval "$(starship init zsh)"
+source <(starship init zsh)
 ```
 
 </details>

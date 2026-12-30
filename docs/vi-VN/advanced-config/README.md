@@ -21,7 +21,7 @@ function Invoke-Starship-TransientFunction {
   &starship module character
 }
 
-Invoke-Expression (&starship init powershell)
+starship init powershell | Out-String | Invoke-Expression
 
 Enable-TransientPrompt
 ```
@@ -190,7 +190,7 @@ function blastoff(){
 }
 trap blastoff DEBUG     # Bẫy DEBUG *trước* running starship
 set -o functrace
-eval $(starship init bash)
+eval "$(starship init bash)"
 set +o functrace
 ```
 
@@ -265,7 +265,7 @@ function Invoke-Starship-PreCommand {
   $host.ui.RawUI.WindowTitle = "$env:USERNAME@$env:COMPUTERNAME`: $pwd `a"
 }
 
-Invoke-Expression (&starship init powershell)
+starship init powershell | Out-String | Invoke-Expression
 ```
 
 ## Enable Right Prompt {#enable-right-prompt}

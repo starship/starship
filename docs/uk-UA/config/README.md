@@ -887,10 +887,10 @@ vimcmd_symbol = '[V](bold green) '
 > [!WARNING] Попередження
 > Не перехоплюйте trap DEBUG у Bash
 >
-> Якщо ви запускаєте Starship у `bash`, не вмикайте `DEBUG trap` після запуску `eval $(starship init $0)`, бо цей модуль **не працюватиме**.
+> Якщо ви запускаєте Starship у `bash`, не вмикайте `DEBUG trap` після запуску `eval "$(starship init bash)"`, бо цей модуль **не працюватиме**.
 
 Користувачі Bash, яким потрібна функціональність, подібна до preexec, можуть скористатися [фреймворком bash_preexec від rcaloras](https://github.com/rcaloras/bash-preexec).
-Просто визначте масиви `preexec_function` і `precmd_functions` перед запуском `eval $(starship init $0)`, а потім продовжуйте як зазвичай.
+Просто визначте масиви `preexec_function` і `precmd_functions` перед запуском `eval "$(starship init bash)"`, а потім продовжуйте як зазвичай.
 
 ### Параметри
 

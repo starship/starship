@@ -22,4 +22,4 @@ $packageArgs = @{
 Install-ChocolateyPackage @packageArgs
 
 # Add to Profile
-Write-Host "Add the following to the end of ~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1 'Invoke-Expression (&starship init powershell)'"
+Write-Host "Add the following to the end of ~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1 'starship init powershell | Out-String | Invoke-Expression'"
