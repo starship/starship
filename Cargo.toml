@@ -122,8 +122,8 @@ features = [
 nix = { version = "0.32.0", default-features = false, features = ["feature", "fs", "user"] }
 
 [build-dependencies]
-shadow-rs = { version = "2.0.0", default-features = false, features = ["build"] }
 dunce = "1.0.5"
+shadow-rs = { version = "2.0.0", default-features = false, features = ["build"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1.34"
