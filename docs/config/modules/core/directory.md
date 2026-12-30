@@ -100,6 +100,9 @@ Let us consider the path `/path/to/home/git_repo/src/lib`
 | style            | `'black bold dimmed'` | Mirrors the value of option `style`     |
 | repo_root_style  | `'underline white'`   | Style for git root directory name       |
 
+When the home directory is the repo root, `before_root_path` is empty and `repo_root` is the
+`home_symbol`.
+
 </details>
 
 ### Example

@@ -65,7 +65,8 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         None
     };
     let repo_is_home = repo_workdir.is_some_and(|root| root == home_dir);
-    let needs_repo_root = (config.truncate_to_repo && !repo_is_home) || highlight_repo_root;
+    let truncate_to_repo = config.truncate_to_repo && !repo_is_home;
+    let needs_repo_root = truncate_to_repo || highlight_repo_root;
     let repo_root_depth = if needs_repo_root {
         repo_workdir.and_then(|root| find_repo_root_depth(display_dir, root))
     } else {
@@ -81,14 +82,13 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             &home_dir,
             config.home_symbol,
             repo_root_depth,
-            repo_is_home,
-            config.truncate_to_repo,
+            truncate_to_repo,
         );
         let layout = layout_path(
             &components,
             LayoutOptions {
                 truncation_length,
-                truncate_to_repo: config.truncate_to_repo,
+                truncate_to_repo,
                 fish_style_pwd_dir_length,
                 truncation_symbol: config.truncation_symbol,
             },
@@ -182,6 +182,7 @@ struct PathComponents {
     prefix: PathPrefix,
     components: Vec<String>,
     repo_root_index: Option<usize>,
+    home_is_repo_root: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,6 +211,7 @@ struct LayoutComponent {
 struct PathLayout {
     leading: LayoutLeading,
     components: Vec<LayoutComponent>,
+    home_is_repo_root: bool,
 }
 
 impl PathLayout {
@@ -261,7 +263,6 @@ fn parse_path_components(
     home_dir: &Path,
     home_symbol: &str,
     repo_root_depth: Option<usize>,
-    repo_is_home: bool,
     truncate_to_repo: bool,
 ) -> PathComponents {
     if display_dir.normalised_starts_with(home_dir) {
@@ -276,19 +277,13 @@ fn parse_path_components(
         };
 
         if let Some(depth) = repo_root_depth {
-            if repo_is_home {
-                return PathComponents {
-                    prefix: PathPrefix::Home(home_symbol.to_string()),
-                    components: home_components,
-                    repo_root_index: None,
-                };
-            }
             if depth < home_components.len() {
                 let repo_root_index = Some(home_components.len() - 1 - depth);
                 return PathComponents {
                     prefix: PathPrefix::Home(home_symbol.to_string()),
                     components: home_components,
                     repo_root_index,
+                    home_is_repo_root: false,
                 };
             }
             if truncate_to_repo {
@@ -298,12 +293,14 @@ fn parse_path_components(
                     prefix,
                     components,
                     repo_root_index,
+                    home_is_repo_root: false,
                 };
             }
         }
 
         return PathComponents {
             prefix: PathPrefix::Home(home_symbol.to_string()),
+            home_is_repo_root: repo_root_depth == Some(home_components.len()),
             components: home_components,
             repo_root_index: None,
         };
@@ -315,6 +312,7 @@ fn parse_path_components(
         prefix,
         components,
         repo_root_index,
+        home_is_repo_root: false,
     }
 }
 
@@ -374,6 +372,7 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
         return PathLayout {
             leading: prefix_leading,
             components,
+            home_is_repo_root: input.home_is_repo_root,
         };
     }
 
@@ -402,6 +401,7 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
         return PathLayout {
             leading,
             components,
+            home_is_repo_root: input.home_is_repo_root,
         };
     }
 
@@ -425,6 +425,7 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
     PathLayout {
         leading,
         components,
+        home_is_repo_root: input.home_is_repo_root,
     }
 }
 
@@ -446,6 +447,18 @@ fn render_leading_and_components(leading: &LayoutLeading, components: &[&str]) -
 }
 
 fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> [String; 3] {
+    if highlight_repo_root
+        && layout.home_is_repo_root
+        && let LayoutLeading::Prefix(PathPrefix::Home(sym)) = &layout.leading
+    {
+        let after_root = layout
+            .components
+            .iter()
+            .map(|c| format!("/{}", c.text))
+            .collect();
+        return [String::new(), sym.clone(), after_root];
+    }
+
     let root_pos = if highlight_repo_root {
         layout.components.iter().position(|c| c.is_repo_root)
     } else {
@@ -881,6 +894,7 @@ mod tests {
             prefix,
             components: components.iter().map(|s| (*s).to_string()).collect(),
             repo_root_index,
+            home_is_repo_root: false,
         };
         layout_path(&input, opts)
     }
@@ -1178,6 +1192,7 @@ mod tests {
                 "directory".into(),
             ],
             repo_root_index: Some(1),
+            home_is_repo_root: false,
         };
 
         // Root after boundary (visible, full)
@@ -2312,7 +2327,7 @@ mod tests {
         init_repo(&home)?;
 
         // Home is the git repo root: repo_root_format should not duplicate the path
-        // or populate $before_root_path (#4024).
+        // or populate $before_root_path (#4024). The home symbol is the repo root.
         let actual_truncated = renderer
             .config(toml::toml! {
                 [directory]
@@ -2324,8 +2339,29 @@ mod tests {
             })
             .path(&config_dir)
             .collect();
-        let expected_truncated = Some(format!("{} ", Color::Cyan.bold().paint("~/.config")));
+        let expected_truncated = Some(format!(
+            "{}{}~{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Yellow.prefix(),
+            Color::Cyan.paint("/.config")
+        ));
         assert_eq!(expected_truncated, actual_truncated);
+
+        let actual_home = ModuleRenderer::new("directory")
+            .env("HOME", home.to_str().unwrap())
+            .config(toml::toml! {
+                [directory]
+                repo_root_style = "bold yellow"
+            })
+            .path(&home)
+            .collect();
+        let expected_home = Some(format!(
+            "{}{}~{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Yellow.prefix(),
+            Color::Cyan.paint("")
+        ));
+        assert_eq!(expected_home, actual_home);
 
         let actual_fish = ModuleRenderer::new("directory")
             .env("HOME", home.to_str().unwrap())
@@ -2340,9 +2376,78 @@ mod tests {
             })
             .path(&config_dir)
             .collect();
-        let expected_fish = Some(format!("{}", Color::Cyan.bold().paint(" ~/.config ")));
+        let expected_fish = Some(format!(
+            "{} {}~{}",
+            Color::Cyan.bold().prefix(),
+            Color::Yellow.prefix(),
+            Color::Cyan.paint("/.config ")
+        ));
         assert_eq!(expected_fish, actual_fish);
 
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn symlink_in_home_directory_to_home_git_repo() -> io::Result<()> {
+        let (renderer, tmp_dir) = ModuleRenderer::new_with_home("directory")?;
+        let home = dunce::canonicalize(tmp_dir.path())?;
+        let projects_dir = home.join("projects");
+        fs::create_dir_all(home.join("src"))?;
+        fs::create_dir_all(&projects_dir)?;
+        init_repo(&home)?;
+        symlink(&home, projects_dir.join("dotfiles"))?;
+
+        // The repo root is where the logical path enters the repo, not the home symbol.
+        let actual = renderer
+            .config(toml::toml! {
+                [directory]
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+            })
+            .path(home.join("src"))
+            .logical_path(projects_dir.join("dotfiles/src"))
+            .collect();
+        let expected = Some(format!(
+            "{}projects/{}dotfiles{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Red.prefix(),
+            Color::Cyan.paint("/src")
+        ));
+
+        assert_eq!(expected, actual);
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn home_directory_as_git_repo_inside_symlinked_parent() -> io::Result<()> {
+        let tmp_dir = TempDir::new()?;
+        let real_parent = dunce::canonicalize(tmp_dir.path())?.join("real-parent");
+        let home = real_parent.join("home");
+        let symlink_parent = tmp_dir.path().join("Dev");
+        fs::create_dir_all(home.join("src"))?;
+        init_repo(&home)?;
+        symlink(&real_parent, &symlink_parent)?;
+
+        // A repo root style splits the path but must not truncate it to the repo.
+        let actual = ModuleRenderer::new("directory")
+            .env("HOME", home.to_str().unwrap())
+            .config(toml::toml! {
+                [directory]
+                truncate_to_repo = true
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+            })
+            .path(home.join("src"))
+            .logical_path(symlink_parent.join("home/src"))
+            .collect();
+        let expected = Some(format!(
+            "{}Dev/{}home{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Red.prefix(),
+            Color::Cyan.paint("/src")
+        ));
+
+        assert_eq!(expected, actual);
         tmp_dir.close()
     }
 
