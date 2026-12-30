@@ -216,6 +216,7 @@ pub fn module(module_name: &str, args: Properties) {
 }
 
 pub fn get_module(module_name: &str, context: &Context) -> Option<String> {
+    let _caller = parallel::WORKERS.enter_render();
     modules::handle(module_name, context)
         .map(|module| Painted::new(&module.segments, None).escaped_for(context.shell))
 }
@@ -429,6 +430,7 @@ impl<'a> Plan<'a> {
     }
 
     fn render<T: Send>(&self, render: impl Fn(&str) -> Option<T> + Sync) -> Vec<Option<T>> {
+        let _caller = parallel::WORKERS.enter_render();
         parallel::WORKERS.map(&self.names, |name| {
             panic::catch_unwind(AssertUnwindSafe(|| render(name))).unwrap_or_else(|_| {
                 log::error!("The {name} module panicked while rendering");
