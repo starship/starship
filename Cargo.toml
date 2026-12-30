@@ -81,7 +81,7 @@ rust-ini = "0.21.3"
 same-file = "1.0.6"
 semver = "1.0.28"
 serde = { version = "1.0.230", features = ["derive"] }
-serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3.2.0", default-features = false, features = ["deserialize"] }
 serde_json = "1.0.157"
 sha1 = "0.11.0"
 shadow-rs = { version = "2.0.0", default-features = false, features = ["build"] }
@@ -125,8 +125,8 @@ features = [
 nix = { version = "0.32.0", default-features = false, features = ["feature", "fs", "user"] }
 
 [build-dependencies]
-shadow-rs = { version = "2.0.0", default-features = false, features = ["build"] }
 dunce = "1.0.5"
+shadow-rs = { version = "2.0.0", default-features = false, features = ["build"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1.34"
