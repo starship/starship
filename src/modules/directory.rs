@@ -4,34 +4,35 @@ use super::utils::directory_nix as directory_utils;
 use super::utils::directory_win as directory_utils;
 use crate::utils::PathExt as SPathExt;
 use indexmap::IndexMap;
-use path_slash::{PathBufExt, PathExt};
+use path_slash::PathBufExt;
 use regex::{Error, Regex};
 use std::borrow::Cow;
-use std::iter::FromIterator;
 use std::path::{Component, Path, PathBuf};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::{Context, Module};
 
-use super::utils::directory::truncate;
 use crate::config::{Either, ModuleConfig};
 use crate::configs::directory::{DirectoryConfig, SubstitutionConfig};
 use crate::formatter::StringFormatter;
 
 /// Creates a module with the current logical or physical directory
 ///
-/// Will perform path contraction, substitution, and truncation.
+/// Will perform path contraction, truncation, fish-style abbreviation,
+/// and per-component substitutions on the visible directory labels.
 ///
 /// **Contraction**
 /// - Paths beginning with the home directory or with a git repo right inside
 ///   the home directory will be contracted to `~`, or the set `HOME_SYMBOL`
 /// - Paths containing a git repo will contract to begin at the repo root
 ///
-/// **Substitution**
-/// Paths will undergo user-provided substitutions of substrings
+/// **Truncation & Abbreviation**
+/// - Paths will be limited in length to `3` path components by default
+/// - With `fish_style_pwd_dir_length > 0`, truncated ancestors are abbreviated
 ///
-/// **Truncation**
-/// Paths will be limited in length to `3` path components by default.
+/// **Substitution**
+/// - User-provided substitutions run in order on each rendered path region
+///   (`before_root_path`, `repo_root`, and `path`) after layout and abbreviation
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("directory");
     let config: DirectoryConfig = DirectoryConfig::try_load(module.config);
@@ -75,36 +76,28 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let truncation_length = usize::try_from(config.truncation_length).unwrap_or(0);
     let fish_style_pwd_dir_length = usize::try_from(config.fish_style_pwd_dir_length).unwrap_or(0);
 
-    let path_vec = if config.substitutions_empty() {
-        let components = parse_path_components(
-            display_dir,
-            &home_dir,
-            config.home_symbol,
-            repo_root_depth,
-            repo_is_home,
-            config.truncate_to_repo,
-        );
-        let layout = layout_path(
-            &components,
-            LayoutOptions {
-                truncation_length,
-                truncate_to_repo: config.truncate_to_repo,
-                fish_style_pwd_dir_length,
-                truncation_symbol: config.truncation_symbol,
-            },
-        );
-        render_layout_parts(&layout, highlight_repo_root)
-    } else {
-        legacy_substituted_parts(
-            display_dir,
-            &home_dir,
-            &config,
-            repo_root_depth,
-            repo_is_home,
-            highlight_repo_root,
+    let components = parse_path_components(
+        display_dir,
+        &home_dir,
+        config.home_symbol,
+        repo_root_depth,
+        repo_is_home,
+        config.truncate_to_repo,
+    );
+    let layout = layout_path(
+        &components,
+        LayoutOptions {
             truncation_length,
-        )
-    };
+            truncate_to_repo: config.truncate_to_repo,
+            fish_style_pwd_dir_length,
+            truncation_symbol: config.truncation_symbol,
+        },
+    );
+
+    let (mut path_vec, has_visible_repo_root) = render_layout_parts(&layout, highlight_repo_root);
+    if let Err(err) = substitute_parts(&mut path_vec, &config.substitutions) {
+        log::warn!("Invalid regex in directory substitutions: {err}");
+    }
 
     let path_vec = if config.use_os_path_sep {
         path_vec.map(|i| convert_path_sep(&i))
@@ -112,10 +105,10 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         path_vec
     };
 
-    let display_format = if path_vec[0].is_empty() && path_vec[1].is_empty() {
-        config.format
-    } else {
+    let display_format = if has_visible_repo_root {
         config.repo_root_format
+    } else {
+        config.format
     };
     let repo_root_style = config.repo_root_style.unwrap_or(config.style);
     let before_repo_root_style = config.before_repo_root_style.unwrap_or(config.style);
@@ -217,6 +210,73 @@ impl PathLayout {
         let names: Vec<&str> = self.components.iter().map(|c| c.text.as_str()).collect();
         render_leading_and_components(&self.leading, &names)
     }
+}
+
+enum CompiledSubstitution<'a> {
+    Literal { from: &'a str, to: &'a str },
+    Regex { re: Regex, to: &'a str },
+}
+
+fn compile_substitutions<'a>(
+    substitutions: &'a Either<Vec<SubstitutionConfig<'a>>, IndexMap<String, &'a str>>,
+) -> Result<Vec<CompiledSubstitution<'a>>, Error> {
+    match substitutions {
+        Either::First(vec) => vec
+            .iter()
+            .map(|sub| {
+                if sub.regex {
+                    Ok(CompiledSubstitution::Regex {
+                        re: Regex::new(&sub.from)?,
+                        to: sub.to,
+                    })
+                } else {
+                    Ok(CompiledSubstitution::Literal {
+                        from: &sub.from,
+                        to: sub.to,
+                    })
+                }
+            })
+            .collect(),
+        Either::Second(table) => Ok(table
+            .iter()
+            .map(|(from, to)| CompiledSubstitution::Literal { from, to })
+            .collect()),
+    }
+}
+
+/// Apply ordered substitution rules to each non-empty rendered path region.
+///
+/// Empty regions are skipped so patterns such as `^$` cannot invent content in
+/// unused variables. If any regex rule is invalid, returns `Err` without
+/// modifying any region.
+fn substitute_parts(
+    parts: &mut [String; 3],
+    substitutions: &Either<Vec<SubstitutionConfig<'_>>, IndexMap<String, &str>>,
+) -> Result<(), Error> {
+    let rules = compile_substitutions(substitutions)?;
+    if rules.is_empty() {
+        return Ok(());
+    }
+
+    for part in parts.iter_mut() {
+        if part.is_empty() {
+            continue;
+        }
+        for rule in &rules {
+            match rule {
+                CompiledSubstitution::Literal { from, to } => {
+                    *part = part.replace(from, to);
+                }
+                CompiledSubstitution::Regex { re, to } => {
+                    if let Cow::Owned(replaced) = re.replace_all(part.as_str(), *to) {
+                        *part = replaced;
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -445,7 +505,9 @@ fn render_leading_and_components(leading: &LayoutLeading, components: &[&str]) -
     }
 }
 
-fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> [String; 3] {
+/// Render `layout` into `[before_root_path, repo_root, path]` and return
+/// whether a visible repository root was split out for `repo_root_format`.
+fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> ([String; 3], bool) {
     let root_pos = if highlight_repo_root {
         layout.components.iter().position(|c| c.is_repo_root)
     } else {
@@ -453,7 +515,7 @@ fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> [Strin
     };
 
     let Some(root_pos) = root_pos else {
-        return [String::new(), String::new(), layout.render()];
+        return ([String::new(), String::new(), layout.render()], false);
     };
 
     let before_root = if root_pos == 0 {
@@ -487,98 +549,7 @@ fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> [Strin
         format!("/{}", after_names.join("/"))
     };
 
-    [before_root, root, after_root]
-}
-
-/// Whole-path substitution pipeline used when substitution rules are configured.
-fn legacy_substituted_parts(
-    display_dir: &Path,
-    home_dir: &Path,
-    config: &DirectoryConfig<'_>,
-    repo_root_depth: Option<usize>,
-    repo_is_home: bool,
-    highlight_repo_root: bool,
-    truncation_length: usize,
-) -> [String; 3] {
-    let repo_contracted =
-        repo_root_depth.and_then(|depth| contract_repo_path_at_depth(display_dir, depth));
-
-    let dir_string = if config.truncate_to_repo && !repo_is_home {
-        repo_contracted.clone()
-    } else {
-        None
-    };
-
-    let mut is_truncated = dir_string.is_some();
-
-    let dir_string = dir_string
-        .unwrap_or_else(|| contract_path(display_dir, home_dir, config.home_symbol).to_string());
-
-    #[cfg(windows)]
-    let dir_string = remove_extended_path_prefix(dir_string);
-
-    let dir_string = match substitute_path(dir_string.clone(), &config.substitutions) {
-        Ok(result) => result,
-        Err(err) => {
-            log::warn!("Invalid regex in directory substitutions: {err}");
-            dir_string
-        }
-    };
-
-    let dir_string = if let Some(truncated) = truncate(&dir_string, truncation_length) {
-        is_truncated = true;
-        truncated
-    } else {
-        dir_string
-    };
-
-    let prefix = if is_truncated {
-        String::from(config.truncation_symbol)
-    } else {
-        String::new()
-    };
-
-    let split_at_repo_root =
-        repo_contracted
-            .filter(|_| highlight_repo_root)
-            .and_then(|contracted_path| {
-                let repo_path_vec: Vec<&str> = contracted_path.split('/').collect();
-                let after_repo_root = contracted_path.replacen(repo_path_vec[0], "", 1);
-                let num_segments_after_root = after_repo_root.split('/').count();
-
-                (truncation_length == 0 || (num_segments_after_root - 1) < truncation_length).then(
-                    || {
-                        [
-                            before_root_dir(&dir_string, &contracted_path).to_string(),
-                            repo_path_vec[0].to_string(),
-                            after_repo_root,
-                        ]
-                    },
-                )
-            });
-
-    match split_at_repo_root {
-        Some([before_root, root, after_root]) => [prefix + &before_root, root, after_root],
-        None => [String::new(), String::new(), prefix + dir_string.as_str()],
-    }
-}
-
-#[cfg(windows)]
-fn remove_extended_path_prefix(path: String) -> String {
-    fn try_trim_prefix<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
-        if !s.starts_with(prefix) {
-            return None;
-        }
-        Some(&s[prefix.len()..])
-    }
-    // Trim any Windows extended-path prefix from the display path
-    if let Some(unc) = try_trim_prefix(&path, r"\\?\UNC\") {
-        return format!(r"\\{unc}");
-    }
-    if let Some(p) = try_trim_prefix(&path, r"\\?\") {
-        return p.to_string();
-    }
-    path
+    ([before_root, root, after_root], true)
 }
 
 fn is_readonly_dir(path: &Path) -> bool {
@@ -589,39 +560,6 @@ fn is_readonly_dir(path: &Path) -> bool {
             false
         }
     }
-}
-
-/// Contract the root component of a path
-///
-/// Replaces the `top_level_path` in a given `full_path` with the provided
-/// `top_level_replacement`.
-fn contract_path<'a>(
-    full_path: &'a Path,
-    top_level_path: &'a Path,
-    top_level_replacement: &'a str,
-) -> Cow<'a, str> {
-    if !full_path.normalised_starts_with(top_level_path) {
-        return full_path.to_slash_lossy();
-    }
-
-    if full_path.normalised_equals(top_level_path) {
-        return Cow::from(top_level_replacement);
-    }
-
-    // Because we've done a normalised path comparison above
-    // we can safely ignore the Prefix components when doing this
-    // strip_prefix operation.
-    let sub_path = full_path
-        .without_prefix()
-        .strip_prefix(top_level_path.without_prefix())
-        .unwrap_or(full_path);
-
-    Cow::from(format!(
-        "{replacement}{separator}{path}",
-        replacement = top_level_replacement,
-        separator = "/",
-        path = sub_path.to_slash_lossy()
-    ))
 }
 
 /// Find the repository root's depth from the end of `display_dir` by walking
@@ -639,26 +577,6 @@ fn find_repo_root_depth(display_dir: &Path, repo_workdir: &Path) -> Option<usize
         }
     }
     None
-}
-
-/// Build the repository-contracted slash path (e.g. `"repo/src"`) from `display_dir`
-/// using the depth returned by `find_repo_root_depth`.
-fn contract_repo_path_at_depth(display_dir: &Path, depth: usize) -> Option<String> {
-    let components: Vec<_> = display_dir.components().collect();
-    let root_idx = components.len().checked_sub(depth + 1)?;
-    let repo_name = components[root_idx].as_os_str().to_string_lossy();
-
-    if depth == 0 {
-        return Some(repo_name.into_owned());
-    }
-
-    let path = PathBuf::from_iter(&components[root_idx + 1..]);
-    Some(format!(
-        "{repo_name}{separator}{path}",
-        repo_name = repo_name,
-        separator = "/",
-        path = path.to_slash_lossy()
-    ))
 }
 
 fn real_path<P: AsRef<Path>>(path: P) -> PathBuf {
@@ -679,58 +597,15 @@ fn real_path<P: AsRef<Path>>(path: P) -> PathBuf {
     buf.canonicalize().unwrap_or_else(|_| path.into())
 }
 
-/// Perform a list of string substitutions on the path
-///
-/// Given a list of (from, to) pairs, this will perform the string
-/// substitutions, in order, on the path. Any non-pair of strings is ignored.
-fn substitute_path(
-    dir_string: String,
-    substitutions: &Either<Vec<SubstitutionConfig>, IndexMap<String, &str>>,
-) -> Result<String, Error> {
-    let substitutions: &Vec<SubstitutionConfig> = match substitutions {
-        Either::First(vec) => vec,
-        Either::Second(table) => &table
-            .iter()
-            .map(|(from, to)| SubstitutionConfig {
-                from: String::from(from),
-                to,
-                regex: false,
-            })
-            .collect(),
-    };
-
-    let mut substituted_dir = dir_string;
-
-    for substitution in substitutions {
-        if substitution.regex {
-            let re = Regex::new(substitution.from.as_str())?;
-            substituted_dir = re
-                .replace(substituted_dir.as_str(), substitution.to)
-                .to_string()
-        } else {
-            substituted_dir = substituted_dir.replace(substitution.from.as_str(), substitution.to)
-        }
-    }
-    Ok(substituted_dir)
-}
-
 /// Convert the path separators in `path` to the OS specific path separators.
 fn convert_path_sep(path: &str) -> String {
     PathBuf::from_slash(path).to_string_lossy().into_owned()
 }
 
-/// Get the path before the git repo root by trim the most right repo name.
-fn before_root_dir<'a>(path: &'a str, repo: &'a str) -> &'a str {
-    match path.rsplit_once(repo) {
-        Some((a, _)) => a,
-        None => path,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Either::First;
+    use crate::config::Either::{First, Second};
     use crate::test::ModuleRenderer;
     use crate::utils::create_command;
     use crate::utils::home_dir;
@@ -743,13 +618,26 @@ mod tests {
     use std::{fs, io};
     use tempfile::TempDir;
 
+    fn render_slash_parts(layout: &PathLayout, highlight_repo_root: bool) -> [String; 3] {
+        render_layout_parts(layout, highlight_repo_root).0
+    }
+
     #[test]
     fn contract_home_directory() {
         let full_path = Path::new("/Users/astronaut/schematics/rocket");
         let home = Path::new("/Users/astronaut");
 
-        let output = contract_path(full_path, home, "~");
-        assert_eq!(output, "~/schematics/rocket");
+        let parsed = parse_path_components(full_path, home, "~", None, false, false);
+        let layout = layout_path(
+            &parsed,
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        assert_eq!(layout.render(), "~/schematics/rocket");
     }
 
     #[test]
@@ -764,9 +652,26 @@ mod tests {
         let repo_variations = [repo_dir.clone(), dunce::canonicalize(repo_dir).unwrap()];
         for src_dir in &src_variations {
             for repo_dir in &repo_variations {
-                let output = find_repo_root_depth(src_dir, repo_dir)
-                    .and_then(|depth| contract_repo_path_at_depth(src_dir, depth));
-                assert_eq!(output, Some("rocket-controls/src".to_string()));
+                let depth = find_repo_root_depth(src_dir, repo_dir);
+                assert_eq!(depth, Some(1));
+                let parsed = parse_path_components(
+                    src_dir,
+                    home_dir().unwrap().as_path(),
+                    "~",
+                    depth,
+                    false,
+                    true,
+                );
+                let layout = layout_path(
+                    &parsed,
+                    LayoutOptions {
+                        truncation_length: 0,
+                        truncate_to_repo: true,
+                        fish_style_pwd_dir_length: 0,
+                        truncation_symbol: "",
+                    },
+                );
+                assert_eq!(layout.render(), "rocket-controls/src");
             }
         }
 
@@ -783,23 +688,26 @@ mod tests {
         let home_path_variations = [r"\\?\C:\Users\astronaut", r"C:\Users\astronaut"];
         for path in &path_variations {
             for home_path in &home_path_variations {
-                let path = Path::new(path);
-                let home_path = Path::new(home_path);
-
-                let output = contract_path(path, home_path, "~");
-                assert_eq!(output, "~/schematics/rocket");
+                let parsed = parse_path_components(
+                    Path::new(path),
+                    Path::new(home_path),
+                    "~",
+                    None,
+                    false,
+                    false,
+                );
+                let layout = layout_path(
+                    &parsed,
+                    LayoutOptions {
+                        truncation_length: 0,
+                        truncate_to_repo: false,
+                        fish_style_pwd_dir_length: 0,
+                        truncation_symbol: "",
+                    },
+                );
+                assert_eq!(layout.render(), "~/schematics/rocket");
             }
         }
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn contract_windows_style_repo_directory() {
-        let full_path = Path::new("C:\\Users\\astronaut\\dev\\rocket-controls\\src");
-        let repo_root = Path::new("C:\\Users\\astronaut\\dev\\rocket-controls");
-
-        let output = contract_path(full_path, repo_root, "rocket-controls");
-        assert_eq!(output, "rocket-controls/src");
     }
 
     #[test]
@@ -808,8 +716,17 @@ mod tests {
         let full_path = Path::new("C:\\Some\\Other\\Path");
         let top_level_path = Path::new("C:\\Users\\astronaut");
 
-        let output = contract_path(full_path, top_level_path, "~");
-        assert_eq!(output, "C:/Some/Other/Path");
+        let parsed = parse_path_components(full_path, top_level_path, "~", None, false, false);
+        let layout = layout_path(
+            &parsed,
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        assert_eq!(layout.render(), "C:/Some/Other/Path");
     }
 
     #[test]
@@ -818,27 +735,199 @@ mod tests {
         let full_path = Path::new("C:\\");
         let top_level_path = Path::new("C:\\Users\\astronaut");
 
-        let output = contract_path(full_path, top_level_path, "~");
-        assert_eq!(output, "C:/");
+        let parsed = parse_path_components(full_path, top_level_path, "~", None, false, false);
+        let layout = layout_path(
+            &parsed,
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        assert_eq!(layout.render(), "C:/");
     }
 
     #[test]
-    fn substitute_prefix_and_middle() {
-        let full_path = "/absolute/path/foo/bar/baz";
-        let substitutions = First(vec![
+    fn substitute_parts_per_region_rules_and_chaining() {
+        // Both config forms: table (IndexMap) and ordered Vec<SubstitutionConfig>
+        let mut table = IndexMap::new();
+        table.insert("a".to_string(), "x");
+        table.insert("x".to_string(), "y");
+
+        let layout = synthetic_layout(
+            PathPrefix::Home("~".into()),
+            &["banana", "cat"],
+            None,
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        let mut parts = render_slash_parts(&layout, false);
+        // Literal rules replace all occurrences per region and chain in order.
+        substitute_parts(&mut parts, &Second(table)).unwrap();
+        assert_eq!(parts[2], "~/bynyny/cyt");
+
+        // Regex rules replace only the first match per region with capture expansion,
+        // and empty regions are skipped so `^$` cannot invent content.
+        let regex_layout = synthetic_layout(
+            PathPrefix::Root,
+            &["abab", "foo-123-bar"],
+            None,
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        let mut regex_parts = render_slash_parts(&regex_layout, false);
+        let rules = First(vec![
             SubstitutionConfig {
-                from: "/absolute/path".to_string(),
-                to: "",
-                regex: false,
+                from: "^$".to_string(),
+                to: "NEVER",
+                regex: true,
             },
             SubstitutionConfig {
-                from: "/bar/".to_string(),
-                to: "/",
-                regex: false,
+                from: "(a)(b)".to_string(),
+                to: "$2$1",
+                regex: true,
+            },
+            SubstitutionConfig {
+                from: r"foo-(\d+)-bar$".to_string(),
+                to: "item#$1",
+                regex: true,
             },
         ]);
-        let output = substitute_path(full_path.to_string(), &substitutions).unwrap();
-        assert_eq!(output, "/foo/baz");
+        substitute_parts(&mut regex_parts, &rules).unwrap();
+        assert_eq!(regex_parts, ["", "", "/baba/item#123"]);
+    }
+
+    #[test]
+    fn substitute_parts_after_abbreviation() {
+        let layout = synthetic_layout(
+            PathPrefix::Root,
+            &["Documents", "src"],
+            None,
+            LayoutOptions {
+                truncation_length: 1,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 1,
+                truncation_symbol: "",
+            },
+        );
+        assert_eq!(layout.render(), "/D/src");
+
+        // A rule for "Documents" misses the already-abbreviated label "D".
+        let mut missed = render_slash_parts(&layout, false);
+        let mut doc_rule = IndexMap::new();
+        doc_rule.insert("Documents".to_string(), "DOCS");
+        substitute_parts(&mut missed, &Second(doc_rule)).unwrap();
+        assert_eq!(missed[2], "/D/src");
+
+        // A rule for "D" matches the abbreviated label.
+        let mut matched = render_slash_parts(&layout, false);
+        let mut short_rule = IndexMap::new();
+        short_rule.insert("D".to_string(), "DOCS");
+        substitute_parts(&mut matched, &Second(short_rule)).unwrap();
+        assert_eq!(matched[2], "/DOCS/src");
+    }
+
+    #[test]
+    fn substitute_parts_invalid_regex_leaves_all_regions_untouched() {
+        let layout = synthetic_layout(
+            PathPrefix::Root,
+            &["above", "starship", "src"],
+            Some(1),
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        let mut parts = render_slash_parts(&layout, true);
+        let rules = First(vec![
+            SubstitutionConfig {
+                from: "src".to_string(),
+                to: "S",
+                regex: false,
+            },
+            SubstitutionConfig {
+                from: "(^/".to_string(),
+                to: "invalid",
+                regex: true,
+            },
+        ]);
+        assert!(substitute_parts(&mut parts, &rules).is_err());
+        assert_eq!(parts, ["/above/", "starship", "/src"]);
+    }
+
+    #[test]
+    fn substitute_parts_supports_home_separators_and_multi_dir_within_region() {
+        // Home symbol, separators, and multi-directory prefixes work within a rendered region.
+        let layout = synthetic_layout(
+            PathPrefix::Root,
+            &["data", "data", "com.termux", "files", "usr", "bin"],
+            None,
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        let mut parts = render_slash_parts(&layout, false);
+        let mut rules = IndexMap::new();
+        rules.insert("/data/data/com.termux/files".to_string(), "Termux");
+        rules.insert("/usr".to_string(), "/U");
+        substitute_parts(&mut parts, &Second(rules)).unwrap();
+        assert_eq!(parts[2], "Termux/U/bin");
+
+        // When split around a repository root, regions stay separated so repo_root keeps its style.
+        let repo_layout = synthetic_layout(
+            PathPrefix::Home("~".into()),
+            &["starship", "src", "lib"],
+            Some(0),
+            LayoutOptions {
+                truncation_length: 0,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        let mut repo_parts = render_slash_parts(&repo_layout, true);
+        let mut repo_rules = IndexMap::new();
+        repo_rules.insert("~".to_string(), "HOME");
+        repo_rules.insert("src/lib".to_string(), "SL");
+        repo_rules.insert("starship/src".to_string(), "WONT_CROSS_BOUNDARY");
+        substitute_parts(&mut repo_parts, &Second(repo_rules)).unwrap();
+        assert_eq!(repo_parts, ["HOME/", "starship", "/SL"]);
+    }
+
+    #[test]
+    fn substitute_parts_slash_in_replacement_never_retruncates() {
+        let layout = synthetic_layout(
+            PathPrefix::Root,
+            &["starship", "src", "lib"],
+            Some(0),
+            LayoutOptions {
+                truncation_length: 2,
+                truncate_to_repo: false,
+                fish_style_pwd_dir_length: 0,
+                truncation_symbol: "",
+            },
+        );
+        let mut parts = render_slash_parts(&layout, false);
+        let mut rules = IndexMap::new();
+        rules.insert("src".to_string(), "a/b");
+        substitute_parts(&mut parts, &Second(rules)).unwrap();
+
+        // Slash in replacement does not consume a truncation slot.
+        assert_eq!(parts[2], "a/b/lib");
     }
 
     fn abbreviate_path(pwd_dir_length: usize, path: &Path) -> String {
@@ -1191,7 +1280,7 @@ mod tests {
             },
         );
         assert_eq!(
-            render_layout_parts(&full, true),
+            render_slash_parts(&full, true),
             [
                 "…/".to_string(),
                 "starship".to_string(),
@@ -1210,7 +1299,7 @@ mod tests {
             },
         );
         assert_eq!(
-            render_layout_parts(&with_before, true),
+            render_slash_parts(&with_before, true),
             [
                 "…/projects/".to_string(),
                 "starship".to_string(),
@@ -1229,7 +1318,7 @@ mod tests {
             },
         );
         assert_eq!(
-            render_layout_parts(&hidden, true),
+            render_slash_parts(&hidden, true),
             [
                 String::new(),
                 String::new(),
@@ -1248,7 +1337,7 @@ mod tests {
                 truncation_symbol: "",
             },
         );
-        let parts = render_layout_parts(&abbreviated, true);
+        let parts = render_slash_parts(&abbreviated, true);
         assert_eq!(
             parts,
             [
@@ -1270,7 +1359,7 @@ mod tests {
                 truncation_symbol: "",
             },
         );
-        let parts = render_layout_parts(&abbreviated_with_before, true);
+        let parts = render_slash_parts(&abbreviated_with_before, true);
         assert_eq!(
             parts,
             [
@@ -1298,7 +1387,7 @@ mod tests {
             },
         );
         assert_eq!(
-            render_layout_parts(&outer_root, true),
+            render_slash_parts(&outer_root, true),
             [
                 "/".to_string(),
                 "starship".to_string(),
@@ -1318,7 +1407,7 @@ mod tests {
             },
         );
         assert_eq!(
-            render_layout_parts(&inner_root, true),
+            render_slash_parts(&inner_root, true),
             [
                 "/starship/".to_string(),
                 "starship".to_string(),
@@ -1339,7 +1428,7 @@ mod tests {
             },
         );
         assert_eq!(
-            render_layout_parts(&outer_abbreviated, true),
+            render_slash_parts(&outer_abbreviated, true),
             ["/".to_string(), "s".to_string(), "/s/src".to_string()]
         );
 
@@ -1355,7 +1444,7 @@ mod tests {
             },
         );
         assert_eq!(
-            render_layout_parts(&inner_abbreviated, true),
+            render_slash_parts(&inner_abbreviated, true),
             ["/s/".to_string(), "s".to_string(), "/src".to_string()]
         );
     }
@@ -1387,7 +1476,7 @@ mod tests {
                                 },
                             );
                             let full = layout.render();
-                            let split = render_layout_parts(&layout, true).concat();
+                            let split = render_slash_parts(&layout, true).concat();
                             assert_eq!(split, full);
                         }
                     }
@@ -1561,24 +1650,34 @@ mod tests {
 
     #[test]
     fn substituted_truncated_path() {
+        // Truncation counts directories before substitutions, so a replacement
+        // containing a slash never consumes another truncation slot, while
+        // multi-directory rules still match within the visible suffix.
         let actual = ModuleRenderer::new("directory")
-            .path("/some/long/network/path/workspace/a/b/c/dev")
+            .path("/starship/src/lib")
             .config(toml::toml! {
                 [directory]
-                truncation_length = 4
+                truncation_length = 2
+                use_os_path_sep = false
                 [directory.substitutions]
-                "/some/long/network/path" = "/some/net"
-                "a/b/c" = "d"
+                "src" = "a/b"
             })
             .collect();
-        let expected = Some(format!(
-            "{} ",
-            Color::Cyan
-                .bold()
-                .paint(convert_path_sep("net/workspace/d/dev"))
-        ));
-
+        let expected = Some(format!("{} ", Color::Cyan.bold().paint("a/b/lib")));
         assert_eq!(expected, actual);
+
+        let multi = ModuleRenderer::new("directory")
+            .path("/starship/src/lib")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 2
+                use_os_path_sep = false
+                [directory.substitutions]
+                "src/lib" = "SL"
+            })
+            .collect();
+        let expected_multi = Some(format!("{} ", Color::Cyan.bold().paint("SL")));
+        assert_eq!(expected_multi, multi);
     }
 
     #[test]
@@ -1586,15 +1685,14 @@ mod tests {
         let actual = ModuleRenderer::new("directory")
             .path("/path/to/sub")
             .config(toml::toml! {
+                [directory]
+                use_os_path_sep = false
                 [directory.substitutions]
                 "/path/to/sub" = "/correct/order"
                 "/to/sub" = "/wrong/order"
             })
             .collect();
-        let expected = Some(format!(
-            "{} ",
-            Color::Cyan.bold().paint(convert_path_sep("/correct/order"))
-        ));
+        let expected = Some(format!("{} ", Color::Cyan.bold().paint("/correct/order")));
 
         assert_eq!(expected, actual);
     }
@@ -1606,8 +1704,9 @@ mod tests {
             .path("/foo/bar/regular/path")
             .config(toml::toml! {
                 [directory]
-                truncation_length = 0
-                fish_style_pwd_dir_length = 2 // Overridden by substitutions
+                truncation_length = 2
+                fish_style_pwd_dir_length = 2
+                use_os_path_sep = false
                 [directory.substitutions]
                 "regular" = strange_sub
             })
@@ -1616,7 +1715,7 @@ mod tests {
             "{} ",
             Color::Cyan
                 .bold()
-                .paint(convert_path_sep(&format!("/foo/bar/{strange_sub}/path")))
+                .paint(format!("/fo/ba/{strange_sub}/path"))
         ));
 
         assert_eq!(expected, actual);
@@ -1649,6 +1748,7 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 format = "[$path]($style)"
+                truncation_length = 0
                 substitutions = [
                     { from = "~/Documents", to = "docs"},
                     { from = "^/", to = "<root>/", regex = true},
@@ -1668,6 +1768,74 @@ mod tests {
     }
 
     #[test]
+    fn regex_substitution_replaces_all_matches() {
+        let actual = ModuleRenderer::new("directory")
+            .path("/foo/bar/foo/baz/foo")
+            .config(toml::toml! {
+                [directory]
+                format = "[$path]($style)"
+                truncation_length = 0
+                substitutions = [
+                    { from = "foo", to = "qux", regex = true },
+                ]
+            })
+            .collect();
+        let expected = Some(format!(
+            "{}",
+            Color::Cyan
+                .bold()
+                .paint(convert_path_sep("/qux/bar/qux/baz/qux"))
+        ));
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn substitution_differential_coloring_and_prefix_aliases() {
+        // Exercises multi-directory prefix shortening and home/system directory
+        // coloring with embedded SGR sequences (as used in real-world dotfiles).
+        let green_tilde = "\x1b[32m~\x1b[0m";
+        let cyan_etc = "\x1b[36m/etc\x1b[0m";
+        let termux_colored = "\x1b[35mTermux\x1b[0m";
+        let usr_colored = "\x1b[33m/usr\x1b[0m";
+
+        let config = toml::toml! {
+            [directory]
+            truncation_length = 0
+            read_only = ""
+            style = ""
+            format = "$path"
+            use_os_path_sep = false
+            [directory.substitutions]
+            "~" = green_tilde
+            "/etc" = cyan_etc
+            "/data/data/com.termux/files" = termux_colored
+            "/usr" = usr_colored
+        };
+
+        let home_out = ModuleRenderer::new("directory")
+            .config(config.clone())
+            .path(home_dir().unwrap())
+            .collect();
+        assert_eq!(home_out, Some(format!("{green_tilde}\x1b[0m")));
+
+        let etc_out = ModuleRenderer::new("directory")
+            .config(config.clone())
+            .path("/etc")
+            .collect();
+        assert_eq!(etc_out, Some(format!("{cyan_etc}\x1b[0m")));
+
+        let termux_out = ModuleRenderer::new("directory")
+            .config(config)
+            .path("/data/data/com.termux/files/usr/bin")
+            .collect();
+        assert_eq!(
+            termux_out,
+            Some(format!("{termux_colored}{usr_colored}/bin\x1b[0m"))
+        );
+    }
+
+    #[test]
     fn bad_regex_substitution_leaves_path_untouched() {
         let path = "/var/log";
         let actual = ModuleRenderer::new("directory")
@@ -1675,18 +1843,156 @@ mod tests {
             .config(toml::toml! {
                 [directory]
                 format = "[$path]($style)"
+                use_os_path_sep = false
                 substitutions = [
-                    { from = "~/Documents", to = "docs"},
-                    { from = "(^/", to = "<home>/", regex = true},
+                    { from = "var", to = "V" },
+                    { from = "(^/", to = "<home>/", regex = true },
                 ]
             })
             .collect();
-        let expected = Some(format!(
-            "{}",
-            Color::Cyan.bold().paint(convert_path_sep(path))
-        ));
+        let expected = Some(format!("{}", Color::Cyan.bold().paint(path)));
 
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn substitution_in_repo_preserves_text_with_root_styling() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("starship");
+        let dir = repo_dir.join("src");
+        fs::create_dir_all(&dir)?;
+        init_repo(&repo_dir)?;
+
+        let unstyled = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                use_os_path_sep = false
+                [directory.substitutions]
+                "src" = "S"
+            })
+            .path(&dir)
+            .collect();
+        assert_eq!(
+            unstyled,
+            Some(format!("{} ", Color::Cyan.bold().paint("starship/S")))
+        );
+
+        let styled = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+                [directory.substitutions]
+                "src" = "S"
+            })
+            .path(&dir)
+            .collect();
+        assert_eq!(
+            styled,
+            Some(format!(
+                "{}{}starship{} ",
+                Color::Cyan.bold().prefix(),
+                Color::Red.prefix(),
+                Color::Cyan.paint("/S")
+            ))
+        );
+
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn substitution_renaming_root_and_same_named_child_highlights_only_root() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("starship");
+        let dir = repo_dir.join("starship");
+        fs::create_dir_all(&dir)?;
+        init_repo(&repo_dir)?;
+
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+                [directory.substitutions]
+                "starship" = "ship"
+            })
+            .path(&dir)
+            .collect();
+        let expected = Some(format!(
+            "{}{}ship{} ",
+            Color::Cyan.bold().prefix(),
+            Color::Red.prefix(),
+            Color::Cyan.paint("/ship")
+        ));
+        assert_eq!(expected, actual);
+
+        tmp_dir.close()
+    }
+
+    #[test]
+    fn substitution_coexists_with_fish_abbreviation_and_root_highlighting() -> io::Result<()> {
+        let (tmp_dir, _) = make_known_tempdir(Path::new("/tmp"))?;
+        let repo_dir = tmp_dir.path().join("above").join("starship");
+        let dir = repo_dir.join("src/modules");
+        fs::create_dir_all(&dir)?;
+        init_repo(&repo_dir)?;
+
+        let tmp_prefix = abbreviate_path(1, tmp_dir.path());
+
+        // Unrelated icon rule does not suppress fish-style abbreviation or root highlighting.
+        let with_unrelated = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 1
+                truncate_to_repo = false
+                fish_style_pwd_dir_length = 1
+                before_repo_root_style = "blue"
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+                [directory.substitutions]
+                "Documents" = "DOCS"
+            })
+            .path(&dir)
+            .collect();
+        assert_eq!(
+            with_unrelated,
+            Some(format!(
+                "{}{tmp_prefix}/a/{}s{} ",
+                Color::Blue.prefix(),
+                Color::Red.bold().prefix(),
+                Color::Cyan.paint("/s/modules")
+            ))
+        );
+
+        // Matching rule on the abbreviated label updates the abbreviated "s" labels,
+        // while keeping the root highlight on the repository root only.
+        let with_matching = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                truncation_length = 1
+                truncate_to_repo = false
+                fish_style_pwd_dir_length = 1
+                before_repo_root_style = "blue"
+                repo_root_style = "bold red"
+                use_os_path_sep = false
+                substitutions = [
+                    { from = "^s$", to = "S", regex = true },
+                    { from = "^/s/", to = "/S/", regex = true },
+                ]
+            })
+            .path(&dir)
+            .collect();
+        assert_eq!(
+            with_matching,
+            Some(format!(
+                "{}{tmp_prefix}/a/{}S{} ",
+                Color::Blue.prefix(),
+                Color::Red.bold().prefix(),
+                Color::Cyan.paint("/S/modules")
+            ))
+        );
+
+        tmp_dir.close()
     }
 
     #[test]
@@ -1805,9 +2111,7 @@ mod tests {
         let dir_str = dir.to_slash_lossy().to_string();
         let expected = Some(format!(
             "{} ",
-            Color::Cyan.bold().paint(convert_path_sep(
-                &truncate(&dir_str, 100).unwrap_or(dir_str)
-            ))
+            Color::Cyan.bold().paint(convert_path_sep(&dir_str))
         ));
 
         assert_eq!(expected, actual);
@@ -3097,24 +3401,6 @@ mod tests {
     }
 
     #[test]
-    fn parent_and_sub_git_repo_are_in_same_name_folder() {
-        assert_eq!(
-            before_root_dir("~/user/gitrepo/gitrepo", "gitrepo"),
-            "~/user/gitrepo/".to_string()
-        );
-
-        assert_eq!(
-            before_root_dir("~/user/gitrepo-diff/gitrepo", "gitrepo"),
-            "~/user/gitrepo-diff/".to_string()
-        );
-
-        assert_eq!(
-            before_root_dir("~/user/gitrepo-diff/gitrepo", "aaa"),
-            "~/user/gitrepo-diff/gitrepo".to_string()
-        );
-    }
-
-    #[test]
     fn a_directory_name_shows_rather_than_performs_its_controls() {
         let hostile = PathBuf::from("/tmp/evil\x1b]52;c;SGk=\x07dir\x1b[2Jname");
         let actual = ModuleRenderer::new("directory")
@@ -3129,6 +3415,25 @@ mod tests {
             Color::Cyan
                 .bold()
                 .paint("/tmp/evil^[]52;c;SGk=^Gdir^[[2Jname")
+        ));
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn a_substituted_label_shows_rather_than_performs_its_controls() {
+        let actual = ModuleRenderer::new("directory")
+            .config(toml::toml! {
+                [directory]
+                use_os_path_sep = false
+                [directory.substitutions]
+                "target" = "evil\x1b]52;c;SGk=\x07dir"
+            })
+            .path("/tmp/target")
+            .collect();
+        let expected = Some(format!(
+            "{} ",
+            Color::Cyan.bold().paint("/tmp/evil^[]52;c;SGk=^Gdir")
         ));
 
         assert_eq!(expected, actual);
