@@ -451,26 +451,49 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn tcsh_redraw_count_survives_history_and_alias_customizations() -> io::Result<()> {
-        if which("tcsh").is_err() || which("python3").is_err() {
-            return Ok(());
+    fn redraw_counts_from_log(log: &str, flag: &str) -> Vec<u32> {
+        let mut counts = Vec::new();
+        for line in log.lines() {
+            if flag == "--redraw-count=" && line.contains("--right") {
+                continue;
+            }
+            let Some((_, raw)) = line.rsplit_once(flag) else {
+                continue;
+            };
+            match raw.trim().parse::<u32>() {
+                Ok(count) => counts.push(count),
+                Err(_) => continue,
+            }
         }
+        counts
+    }
 
-        let dir = tempfile::tempdir()?;
-        let starship = dir.path().join("starship");
-        let init = dir.path().join("init.tcsh");
-        let driver = dir.path().join("driver.py");
-        let log = dir.path().join("calls.log");
+    fn redraw_counts_match(counts: &[u32], expected: &[u32]) -> bool {
+        counts == expected
+    }
 
-        {
-            use std::io::Write;
-            use std::os::unix::fs::PermissionsExt;
+    #[test]
+    fn redraw_count_log_parsing_and_comparison() {
+        let tcsh_log = "\
+PROMPT_ARGS --status 0 --cmd-duration 12 --redraw-count 1
+PROMPT_ARGS --status 0 --cmd-duration 12 --redraw-count 2
+PROMPT_ARGS --redraw-count nope
+noise
+";
+        let fish_log = "\
+PROMPT_ARGS --cmd-duration=12 --redraw-count=1
+PROMPT_ARGS --right --redraw-count=9
+PROMPT_ARGS --cmd-duration=12 --redraw-count=2
+";
+        let tcsh_counts = redraw_counts_from_log(tcsh_log, "--redraw-count ");
+        let fish_counts = redraw_counts_from_log(fish_log, "--redraw-count=");
+        assert!(redraw_counts_match(&tcsh_counts, &[1, 2]));
+        assert!(redraw_counts_match(&fish_counts, &[1, 2]));
+        assert!(!redraw_counts_match(&fish_counts, &[1, 1]));
+    }
 
-            let mut fake = std::fs::File::create(&starship)?;
-            fake.write_all(
-                br#"#!/bin/sh
+    #[cfg(unix)]
+    const TCSH_FAKE_STARSHIP: &[u8] = br#"#!/bin/sh
 log="$(dirname "$0")/calls.log"
 if [ "$1" = "time" ]; then
   python3 -c 'import time; print(int(time.time()*1000))'
@@ -487,40 +510,159 @@ if [ "$1" = "prompt" ]; then
   exit 0
 fi
 exit 0
-"#,
-            )?;
-            fake.sync_all()?;
-            let mut perms = fake.metadata()?.permissions();
-            perms.set_mode(0o755);
-            std::fs::set_permissions(&starship, perms)?;
+"#;
 
-            let starship_path = starship
-                .to_str()
-                .ok_or_else(|| io::Error::other("starship path is not valid UTF-8"))?;
-            let mut init_file = std::fs::File::create(&init)?;
-            init_file.write_all(TCSH_INIT.replace("::STARSHIP::", starship_path).as_bytes())?;
-            init_file.sync_all()?;
+    #[cfg(unix)]
+    const FISH_FAKE_STARSHIP: &[u8] = br#"#!/bin/sh
+log="$(dirname "$0")/calls.log"
+if [ "$1" = "prompt" ]; then
+  shift
+  echo "PROMPT_ARGS $*" >> "$log"
+  printf 'P> '
+  exit 0
+fi
+exit 0
+"#;
 
-            let mut driver_file = std::fs::File::create(&driver)?;
-            driver_file.write_all(TCSH_REDRAW_DRIVER.as_bytes())?;
-            driver_file.sync_all()?;
-        }
+    #[cfg(unix)]
+    struct RedrawFixture {
+        _dir: tempfile::TempDir,
+        starship: std::path::PathBuf,
+        init: std::path::PathBuf,
+        driver: std::path::PathBuf,
+        log: std::path::PathBuf,
+    }
 
+    #[cfg(unix)]
+    fn prepare_redraw_fixture(
+        init_name: &str,
+        init_template: &str,
+        driver: &str,
+        fake_starship: &[u8],
+    ) -> io::Result<RedrawFixture> {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir()?;
+        let starship = dir.path().join("starship");
+        let init = dir.path().join(init_name);
+        let driver_path = dir.path().join("driver.py");
+        let log = dir.path().join("calls.log");
+
+        let mut fake = std::fs::File::create(&starship)?;
+        fake.write_all(fake_starship)?;
+        fake.sync_all()?;
+        let mut perms = fake.metadata()?.permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&starship, perms)?;
+
+        let starship_path = match starship.to_str() {
+            Some(path) => path,
+            None => return Err(io::Error::other("starship path is not valid UTF-8")),
+        };
+        let mut init_file = std::fs::File::create(&init)?;
+        init_file.write_all(
+            init_template
+                .replace("::STARSHIP::", starship_path)
+                .as_bytes(),
+        )?;
+        init_file.sync_all()?;
+
+        let mut driver_file = std::fs::File::create(&driver_path)?;
+        driver_file.write_all(driver.as_bytes())?;
+        driver_file.sync_all()?;
+
+        Ok(RedrawFixture {
+            _dir: dir,
+            starship,
+            init,
+            driver: driver_path,
+            log,
+        })
+    }
+
+    #[cfg(unix)]
+    fn run_redraw_driver(fixture: &RedrawFixture, label: &str) -> io::Result<()> {
         let output = create_command("python3")?
-            .arg(&driver)
-            .arg(&init)
-            .arg(&log)
+            .arg(&fixture.driver)
+            .arg(&fixture.init)
+            .arg(&fixture.log)
             .output()?;
         assert!(
             output.status.success(),
-            "tcsh redraw driver failed with {}:\nstdout:\n{}\nstderr:\n{}",
+            "{label} redraw driver failed with {}:\nstdout:\n{}\nstderr:\n{}",
             output.status,
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-
-        dir.close()?;
         Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn redraw_fixtures_are_prepared_without_optional_shells() -> io::Result<()> {
+        let fish = prepare_redraw_fixture(
+            "init.fish",
+            FISH_INIT,
+            FISH_REDRAW_DRIVER,
+            FISH_FAKE_STARSHIP,
+        )?;
+        let tcsh = prepare_redraw_fixture(
+            "init.tcsh",
+            TCSH_INIT,
+            TCSH_REDRAW_DRIVER,
+            TCSH_FAKE_STARSHIP,
+        )?;
+        let fish_init = crate::utils::read_file(&fish.init)?;
+        let tcsh_init = crate::utils::read_file(&tcsh.init)?;
+        let fish_starship = fish.starship.to_string_lossy();
+        let tcsh_starship = tcsh.starship.to_string_lossy();
+        assert!(fish_init.contains(fish_starship.as_ref()));
+        assert!(tcsh_init.contains(tcsh_starship.as_ref()));
+        assert!(crate::utils::read_file(&fish.driver)?.contains("pty.fork"));
+        assert!(crate::utils::read_file(&tcsh.driver)?.contains("pty.fork"));
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn redraw_driver_runner_executes_python_without_optional_shells() -> io::Result<()> {
+        use std::io::Write;
+
+        let dir = tempfile::tempdir()?;
+        let driver = dir.path().join("driver.py");
+        let init = dir.path().join("init");
+        let log = dir.path().join("calls.log");
+        let mut driver_file = std::fs::File::create(&driver)?;
+        driver_file.write_all(b"print('redraw driver probe')\n")?;
+        driver_file.sync_all()?;
+        std::fs::File::create(&init)?.sync_all()?;
+        std::fs::File::create(&log)?.sync_all()?;
+
+        let fixture = RedrawFixture {
+            _dir: dir,
+            starship: init.clone(),
+            init,
+            driver,
+            log,
+        };
+        run_redraw_driver(&fixture, "probe")
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tcsh_redraw_count_survives_history_and_alias_customizations() -> io::Result<()> {
+        let fixture = prepare_redraw_fixture(
+            "init.tcsh",
+            TCSH_INIT,
+            TCSH_REDRAW_DRIVER,
+            TCSH_FAKE_STARSHIP,
+        )?;
+        if which("tcsh").is_err() || which("python3").is_err() {
+            return Ok(());
+        }
+
+        run_redraw_driver(&fixture, "tcsh")
     }
 
     #[cfg(unix)]
@@ -747,65 +889,17 @@ print("tcsh redraw checks passed")
     #[cfg(unix)]
     #[test]
     fn fish_redraw_count_tracks_commands_and_repaints() -> io::Result<()> {
+        let fixture = prepare_redraw_fixture(
+            "init.fish",
+            FISH_INIT,
+            FISH_REDRAW_DRIVER,
+            FISH_FAKE_STARSHIP,
+        )?;
         if which("fish").is_err() || which("python3").is_err() {
             return Ok(());
         }
 
-        let dir = tempfile::tempdir()?;
-        let starship = dir.path().join("starship");
-        let init = dir.path().join("init.fish");
-        let driver = dir.path().join("driver.py");
-        let log = dir.path().join("calls.log");
-
-        {
-            use std::io::Write;
-            use std::os::unix::fs::PermissionsExt;
-
-            let mut fake = std::fs::File::create(&starship)?;
-            fake.write_all(
-                br#"#!/bin/sh
-log="$(dirname "$0")/calls.log"
-if [ "$1" = "prompt" ]; then
-  shift
-  echo "PROMPT_ARGS $*" >> "$log"
-  printf 'P> '
-  exit 0
-fi
-exit 0
-"#,
-            )?;
-            fake.sync_all()?;
-            let mut perms = fake.metadata()?.permissions();
-            perms.set_mode(0o755);
-            std::fs::set_permissions(&starship, perms)?;
-
-            let starship_path = starship
-                .to_str()
-                .ok_or_else(|| io::Error::other("starship path is not valid UTF-8"))?;
-            let mut init_file = std::fs::File::create(&init)?;
-            init_file.write_all(FISH_INIT.replace("::STARSHIP::", starship_path).as_bytes())?;
-            init_file.sync_all()?;
-
-            let mut driver_file = std::fs::File::create(&driver)?;
-            driver_file.write_all(FISH_REDRAW_DRIVER.as_bytes())?;
-            driver_file.sync_all()?;
-        }
-
-        let output = create_command("python3")?
-            .arg(&driver)
-            .arg(&init)
-            .arg(&log)
-            .output()?;
-        assert!(
-            output.status.success(),
-            "fish redraw driver failed with {}:\nstdout:\n{}\nstderr:\n{}",
-            output.status,
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-
-        dir.close()?;
-        Ok(())
+        run_redraw_driver(&fixture, "fish")
     }
 
     #[cfg(unix)]
