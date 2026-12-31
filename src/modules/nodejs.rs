@@ -130,11 +130,18 @@ fn check_engines_version(nodejs_version: Option<&str>, engines_version: Option<&
 /// range with whitespace, while `VersionReq` only accepts one comma-separated range.
 fn parse_engines_version(engines_version: &str) -> Option<Vec<VersionReq>> {
     // Whitespace following an operator (`>= 18`) belongs to the comparator
-    let comparator_separator = Regex::new(r"([^\s<>=~^])\s+").unwrap();
+    let comparator_separator = Regex::new(r"([^\s<>=~^,])\s+").unwrap();
 
     engines_version
         .split("||")
         .map(|range| {
+            // npm hyphen ranges include both endpoints.
+            let mut parts = range.split_whitespace();
+            if let (Some(low), Some("-"), Some(high), None) =
+                (parts.next(), parts.next(), parts.next(), parts.next())
+            {
+                return VersionReq::parse(&format!(">={low}, <={high}")).ok();
+            }
             let range = comparator_separator.replace_all(range.trim(), "$1, ");
             VersionReq::parse(&range).ok()
         })
@@ -148,6 +155,20 @@ mod tests {
     use std::fs::{self, File};
     use std::io;
     use std::io::Write;
+
+    #[test]
+    fn engines_hyphen_ranges() {
+        let matches = |v, range| super::check_engines_version(Some(v), Some(range));
+        let range = "10.0.0 - 12.0.0";
+        assert!(!matches("9.9.9", range));
+        assert!(matches("10.0.0", range));
+        assert!(matches("12.0.0", range));
+        assert!(!matches("12.0.1", range));
+        assert!(matches("12.3.4", "10 - 12 || >=18"));
+        assert!(!matches("13.0.0", "10 - 12 || >=18"));
+        assert!(matches("18.0.0", "10 - 12 || >=18"));
+        assert!(!matches("17.0.0", ">= 18 <20"));
+    }
 
     #[test]
     fn folder_without_node_files() -> io::Result<()> {
@@ -323,6 +344,7 @@ mod tests {
     fn engines_node_version_npm_range_not_match() -> io::Result<()> {
         for range in [
             "^10.0.0 || ^14.0.0",
+            ">=14.0.0, <17.0.0",
             ">=14.0.0 <17.0.0",
             ">= 8 < 11 || >=14",
             "10.x || 14.x",
