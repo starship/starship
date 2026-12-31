@@ -106,6 +106,7 @@ mod utils;
 mod vagrant;
 mod vcs;
 mod vcsh;
+mod via;
 mod vlang;
 mod xmake;
 mod zig;
@@ -258,6 +259,7 @@ builtin_modules! {
     vagrant: "The currently installed version of Vagrant",
     vcs: "The currently active VCS repository (first one matching)",
     vcsh: "The currently active VCSH repository",
+    via: "A single shared `via` prefix shown when a toolchain version module is detected",
     vlang: "The currently installed version of V",
     xmake: "The currently installed version of XMake",
     zig: "The currently installed version of Zig",

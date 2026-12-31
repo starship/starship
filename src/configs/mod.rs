@@ -113,6 +113,7 @@ pub mod v;
 pub mod vagrant;
 pub mod vcs;
 pub mod vcsh;
+pub mod via;
 pub mod xmake;
 pub mod zig;
 
@@ -340,6 +341,8 @@ pub struct FullConfig<'a> {
     vcs: vcs::VcsConfig<'a>,
     #[serde(borrow)]
     vcsh: vcsh::VcshConfig<'a>,
+    #[serde(borrow)]
+    via: via::ViaConfig<'a>,
     #[serde(borrow)]
     vlang: v::VConfig<'a>,
     #[serde(borrow)]

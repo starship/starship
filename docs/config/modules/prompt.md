@@ -77,6 +77,7 @@ $hg_state\
 $pijul_channel\
 $docker_context\
 $package\
+$via\
 $bun\
 $c\
 $cmake\

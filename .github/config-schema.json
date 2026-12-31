@@ -1958,6 +1958,14 @@
         "disabled": false
       }
     },
+    "via": {
+      "$ref": "#/$defs/ViaConfig",
+      "default": {
+        "format": "via ",
+        "style": "",
+        "disabled": true
+      }
+    },
     "vlang": {
       "$ref": "#/$defs/VConfig",
       "default": {
@@ -7667,6 +7675,24 @@
         "disabled": {
           "type": "boolean",
           "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ViaConfig": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "default": "via "
+        },
+        "style": {
+          "type": "string",
+          "default": ""
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false
