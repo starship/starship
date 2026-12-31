@@ -58,15 +58,6 @@
             ],
         },
         {
-            groupName: 'pest crates',
-            matchDatasources: [
-                'crate',
-            ],
-            matchPackageNames: [
-                'pest{/,}**',
-            ],
-        },
-        {
             groupName: 'toml crates',
             matchDatasources: [
                 'crate',

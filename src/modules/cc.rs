@@ -17,12 +17,12 @@ pub enum Lang {
     Cpp,
 }
 
-fn parse_module(
+fn parse_module<'a>(
     context: &Context,
     module: &mut Module,
-    config: &CcConfig,
-    compilers: [(&str, &str); 2],
-) -> Result<Vec<Segment>, crate::formatter::string_formatter::StringFormatterError> {
+    config: &'a CcConfig,
+    compilers: [(&'a str, &str); 2],
+) -> Result<Vec<Segment>, crate::formatter::string_formatter::StringFormatterError<'a>> {
     StringFormatter::new(&config.format).and_then(|formatter| {
         let cc_compiler_info = LazyLock::new(|| config.commands.exec_return_first(context));
 

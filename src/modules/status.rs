@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::string::ToString;
 
 use super::utils::format;
@@ -114,7 +115,7 @@ fn format_exit_code<'a>(
     pipestatus: Option<&Vec<Segment>>,
     config: &'a StatusConfig,
     context: &'a Context,
-) -> Result<Vec<Segment>, StringFormatterError> {
+) -> Result<Vec<Segment>, StringFormatterError<'a>> {
     // First, parse as i64 to accept both i32 or u32, then normalize to i32.
     let exit_code_int = if let Ok(i) = exit_code.parse::<i64>() {
         i as ExitCode
@@ -133,8 +134,11 @@ fn format_exit_code<'a>(
         None
     };
     let signal_number = raw_signal_number.map(|sn| sn.to_string());
-    let signal_name =
-        raw_signal_number.and_then(|sn| status_signal_name(sn).or(signal_number.as_deref()));
+    let signal_name = raw_signal_number.and_then(|sn| {
+        status_signal_name(sn)
+            .map(str::to_owned)
+            .or_else(|| signal_number.clone())
+    });
 
     // If not a signal and not a common meaning, it should at least print the raw exit code number
     let maybe_exit_code_number = if common_meaning.is_none() && signal_name.is_none() {
@@ -160,14 +164,20 @@ fn format_exit_code<'a>(
     }
     .unwrap_or(config.style);
 
-    let map_variable = |variable: &str| match variable {
-        "status" | "int" => Some(exit_code),
-        "hex_status" => Some(hex_status.as_str()),
-        "maybe_int" => maybe_exit_code_number,
-        "common_meaning" => common_meaning,
-        "signal_number" => signal_number.as_deref(),
-        "signal_name" => signal_name,
-        _ => None,
+    let map_variable = |variable: &str| -> Option<Cow<'a, str>> {
+        match variable {
+            "status" | "int" => Some(Cow::Borrowed(exit_code)),
+            "hex_status" => Some(Cow::Owned(hex_status.clone())),
+            "maybe_int" => maybe_exit_code_number.map(Cow::Borrowed),
+            "common_meaning" => common_meaning.map(Cow::Borrowed),
+            "signal_number" => signal_number
+                .as_deref()
+                .map(|value| Cow::Owned(value.to_owned())),
+            "signal_name" => signal_name
+                .as_deref()
+                .map(|value| Cow::Owned(value.to_owned())),
+            _ => None,
+        }
     };
 
     StringFormatter::new(format).and_then(|formatter| {
@@ -179,7 +189,7 @@ fn format_exit_code<'a>(
             .map(|variable| map_variable(variable).map(Ok))
             .map_variables_to_segments(|variable| match variable {
                 "symbol" => Some(format::styled(symbol, style, context, |variable| {
-                    map_variable(variable).map(str::to_owned)
+                    map_variable(variable).map(Cow::into_owned)
                 })),
                 "pipestatus" if pipestatus.is_none() => {
                     // We might enter this case if pipestatus hasn't
