@@ -163,7 +163,7 @@ enum PathPrefix {
     /// Unix filesystem root `/` (does not count as a truncation slot).
     Root,
     /// Contracted home directory symbol, e.g. `~` (counts as 1 truncation slot).
-    Home(String),
+    Home { symbol: String, is_repo_root: bool },
     /// Windows drive or UNC prefix, e.g. `C:` or `\\server\share` (counts as 1 truncation slot).
     Windows(String),
 }
@@ -171,7 +171,7 @@ enum PathPrefix {
 impl PathPrefix {
     fn truncation_slots(&self) -> usize {
         match self {
-            Self::Home(_) | Self::Windows(_) => 1,
+            Self::Home { .. } | Self::Windows(_) => 1,
             Self::None | Self::Root => 0,
         }
     }
@@ -182,7 +182,6 @@ struct PathComponents {
     prefix: PathPrefix,
     components: Vec<String>,
     repo_root_index: Option<usize>,
-    home_is_repo_root: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -211,7 +210,6 @@ struct LayoutComponent {
 struct PathLayout {
     leading: LayoutLeading,
     components: Vec<LayoutComponent>,
-    home_is_repo_root: bool,
 }
 
 impl PathLayout {
@@ -280,10 +278,12 @@ fn parse_path_components(
             if depth < home_components.len() {
                 let repo_root_index = Some(home_components.len() - 1 - depth);
                 return PathComponents {
-                    prefix: PathPrefix::Home(home_symbol.to_string()),
+                    prefix: PathPrefix::Home {
+                        symbol: home_symbol.to_string(),
+                        is_repo_root: false,
+                    },
                     components: home_components,
                     repo_root_index,
-                    home_is_repo_root: false,
                 };
             }
             if truncate_to_repo && depth > home_components.len() {
@@ -293,14 +293,15 @@ fn parse_path_components(
                     prefix,
                     components,
                     repo_root_index,
-                    home_is_repo_root: false,
                 };
             }
         }
 
         return PathComponents {
-            prefix: PathPrefix::Home(home_symbol.to_string()),
-            home_is_repo_root: repo_root_depth == Some(home_components.len()),
+            prefix: PathPrefix::Home {
+                symbol: home_symbol.to_string(),
+                is_repo_root: repo_root_depth == Some(home_components.len()),
+            },
             components: home_components,
             repo_root_index: None,
         };
@@ -312,7 +313,6 @@ fn parse_path_components(
         prefix,
         components,
         repo_root_index,
-        home_is_repo_root: false,
     }
 }
 
@@ -372,7 +372,6 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
         return PathLayout {
             leading: prefix_leading,
             components,
-            home_is_repo_root: input.home_is_repo_root,
         };
     }
 
@@ -401,7 +400,6 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
         return PathLayout {
             leading,
             components,
-            home_is_repo_root: input.home_is_repo_root,
         };
     }
 
@@ -425,7 +423,6 @@ fn layout_path(input: &PathComponents, opts: LayoutOptions<'_>) -> PathLayout {
     PathLayout {
         leading,
         components,
-        home_is_repo_root: input.home_is_repo_root,
     }
 }
 
@@ -434,11 +431,11 @@ fn render_leading_and_components(leading: &LayoutLeading, components: &[&str]) -
     match leading {
         LayoutLeading::None | LayoutLeading::Prefix(PathPrefix::None) => joined,
         LayoutLeading::Prefix(PathPrefix::Root) => format!("/{joined}"),
-        LayoutLeading::Prefix(PathPrefix::Home(sym)) => {
+        LayoutLeading::Prefix(PathPrefix::Home { symbol, .. }) => {
             if joined.is_empty() {
-                sym.clone()
+                symbol.clone()
             } else {
-                format!("{sym}/{joined}")
+                format!("{symbol}/{joined}")
             }
         }
         LayoutLeading::Prefix(PathPrefix::Windows(prefix)) => format!("{prefix}/{joined}"),
@@ -448,15 +445,17 @@ fn render_leading_and_components(leading: &LayoutLeading, components: &[&str]) -
 
 fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> [String; 3] {
     if highlight_repo_root
-        && layout.home_is_repo_root
-        && let LayoutLeading::Prefix(PathPrefix::Home(sym)) = &layout.leading
+        && let LayoutLeading::Prefix(PathPrefix::Home {
+            symbol,
+            is_repo_root: true,
+        }) = &layout.leading
     {
         let after_root = layout
             .components
             .iter()
             .map(|c| format!("/{}", c.text))
             .collect();
-        return [String::new(), sym.clone(), after_root];
+        return [String::new(), symbol.clone(), after_root];
     }
 
     let root_pos = if highlight_repo_root {
@@ -473,7 +472,7 @@ fn render_layout_parts(layout: &PathLayout, highlight_repo_root: bool) -> [Strin
         match &layout.leading {
             LayoutLeading::None | LayoutLeading::Prefix(PathPrefix::None) => String::new(),
             LayoutLeading::Prefix(PathPrefix::Root) => "/".to_string(),
-            LayoutLeading::Prefix(PathPrefix::Home(sym)) => format!("{sym}/"),
+            LayoutLeading::Prefix(PathPrefix::Home { symbol, .. }) => format!("{symbol}/"),
             LayoutLeading::Prefix(PathPrefix::Windows(prefix)) => format!("{prefix}/"),
             LayoutLeading::TruncationSymbol(sym) => sym.clone(),
         }
@@ -890,6 +889,13 @@ mod tests {
         out
     }
 
+    fn home_prefix(symbol: &str) -> PathPrefix {
+        PathPrefix::Home {
+            symbol: symbol.into(),
+            is_repo_root: false,
+        }
+    }
+
     fn synthetic_layout(
         prefix: PathPrefix,
         components: &[&str],
@@ -900,7 +906,6 @@ mod tests {
             prefix,
             components: components.iter().map(|s| (*s).to_string()).collect(),
             repo_root_index,
-            home_is_repo_root: false,
         };
         layout_path(&input, opts)
     }
@@ -913,21 +918,9 @@ mod tests {
             (PathPrefix::Root, vec!["a", "b", "c"], 4, "…/", "/a/b/c"),
             (PathPrefix::Root, vec!["a", "b", "c"], 3, "…/", "/a/b/c"),
             (PathPrefix::Root, vec!["a", "b", "c"], 2, "…/", "…/b/c"),
-            (
-                PathPrefix::Home("~".into()),
-                vec!["a", "b"],
-                3,
-                "…/",
-                "~/a/b",
-            ),
-            (
-                PathPrefix::Home("~".into()),
-                vec!["a", "b", "c"],
-                3,
-                "…/",
-                "…/a/b/c",
-            ),
-            (PathPrefix::Home("~".into()), vec![], 1, "…/", "~"),
+            (home_prefix("~"), vec!["a", "b"], 3, "…/", "~/a/b"),
+            (home_prefix("~"), vec!["a", "b", "c"], 3, "…/", "…/a/b/c"),
+            (home_prefix("~"), vec![], 1, "…/", "~"),
             (PathPrefix::Root, vec![], 1, "…/", "/"),
         ];
 
@@ -952,21 +945,21 @@ mod tests {
         let cases = [
             // Home-contracted with normal and dot-prefixed dirs
             (
-                PathPrefix::Home("~".into()),
+                home_prefix("~"),
                 vec!["starship", "engines", "booster", "rocket"],
                 3,
                 1,
                 "~/s/engines/booster/rocket",
             ),
             (
-                PathPrefix::Home("~".into()),
+                home_prefix("~"),
                 vec![".starship", "engines", "booster", "rocket"],
                 3,
                 1,
                 "~/.s/engines/booster/rocket",
             ),
             (
-                PathPrefix::Home("~".into()),
+                home_prefix("~"),
                 vec![".a", ".", "leaf"],
                 1,
                 1,
@@ -996,7 +989,7 @@ mod tests {
                 "/a/a/alpha",
             ),
             (
-                PathPrefix::Home("~".into()),
+                home_prefix("~"),
                 vec!["starship", "tmp", "C++", "C++", "C++"],
                 1,
                 1,
@@ -1004,7 +997,7 @@ mod tests {
             ),
             // Multi-code-point Unicode graphemes
             (
-                PathPrefix::Home("~".into()),
+                home_prefix("~"),
                 vec!["starship", "tmp", "目录", "a̐éö̲", "目录"],
                 1,
                 1,
@@ -1012,7 +1005,7 @@ mod tests {
             ),
             // Multi-grapheme home symbol is kept distinct and never abbreviated
             (
-                PathPrefix::Home("HOME".into()),
+                home_prefix("HOME"),
                 vec!["projects", "starship"],
                 1,
                 1,
@@ -1121,7 +1114,7 @@ mod tests {
     fn layout_fish_mode_truncates_to_repo() {
         // With truncate_to_repo = true and fish mode, ancestors above the repo are omitted.
         let within_limit = synthetic_layout(
-            PathPrefix::Home("~".into()),
+            home_prefix("~"),
             &["projects", "above", "starship", "src", "modules"],
             Some(2),
             LayoutOptions {
@@ -1155,7 +1148,7 @@ mod tests {
 
         // With truncate_to_repo = false, ancestors above the repo are preserved and abbreviated.
         let keep_ancestors = synthetic_layout(
-            PathPrefix::Home("~".into()),
+            home_prefix("~"),
             &["projects", "above", "starship", "src", "modules"],
             Some(2),
             LayoutOptions {
@@ -1189,7 +1182,7 @@ mod tests {
     #[test]
     fn layout_highlights_root_across_truncation_boundaries() {
         let input = PathComponents {
-            prefix: PathPrefix::Home("~".into()),
+            prefix: home_prefix("~"),
             components: vec![
                 "projects".into(),
                 "starship".into(),
@@ -1198,7 +1191,6 @@ mod tests {
                 "directory".into(),
             ],
             repo_root_index: Some(1),
-            home_is_repo_root: false,
         };
 
         // Root after boundary (visible, full)
@@ -1386,7 +1378,7 @@ mod tests {
         let prefixes = [
             PathPrefix::None,
             PathPrefix::Root,
-            PathPrefix::Home("~".into()),
+            home_prefix("~"),
             PathPrefix::Windows("C:".into()),
             PathPrefix::Windows(r"\\server\share".into()),
         ];
