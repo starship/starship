@@ -714,9 +714,9 @@ impl StarshipConfig {
                     );
                     return None;
                 }
-            } else if prev_table.contains_key(*option) {
+            } else {
                 log::trace!(
-                    "No config found for \"{}\": \"{}\" is not a table",
+                    "No config found for \"{}\": Option \"{}\" not found",
                     path.join("."),
                     option
                 );
@@ -917,14 +917,19 @@ pub fn parse_style_string(style_string: &str, context: Option<&Context>) -> Opti
                         if !col_fg && parsed.is_none() {
                             let mut new_style = style;
                             new_style.style.background = Option::None;
+                            new_style.bg = None;
                             Some(new_style)
                         } else {
                             // Valid color, apply color to either bg or fg
                             parsed.map(|ansi_color| {
                                 if col_fg {
-                                    style.map_style(|s| s.fg(ansi_color))
+                                    let mut new_style = style.map_style(|s| s.fg(ansi_color));
+                                    new_style.fg = None;
+                                    new_style
                                 } else {
-                                    style.map_style(|s| s.on(ansi_color))
+                                    let mut new_style = style.map_style(|s| s.on(ansi_color));
+                                    new_style.bg = None;
+                                    new_style
                                 }
                             })
                         }
@@ -948,7 +953,11 @@ fn parse_color_string(
     log::trace!("Parsing color_string: {color_string}");
     if color_string.starts_with('#') {
         log::trace!("Attempting to read hexadecimal color string: {color_string}");
-        if color_string.len() != 7 {
+        if color_string.len() != 7
+            || !color_string.as_bytes()[1..]
+                .iter()
+                .all(u8::is_ascii_hexdigit)
+        {
             log::debug!("Could not parse hexadecimal string: {color_string}");
             return None;
         }
@@ -1552,6 +1561,66 @@ mod tests {
 
         // Test default behavior
         assert!(get_palette(&palettes, None).is_none());
+    }
+
+    #[test]
+    fn test_from_non_ascii_hex_color_style() {
+        // 7 UTF-8 bytes with multi-byte character inside slice boundaries
+        let config = Value::from("#é1234");
+        assert!(<StyleWrapper>::from_config(&config).is_err());
+
+        let config = Value::from("#🔥12");
+        assert!(<StyleWrapper>::from_config(&config).is_err());
+    }
+
+    #[test]
+    fn test_get_config_missing_intermediate_key_returns_none() {
+        let config = StarshipConfig {
+            config: Some(toml::toml! {
+                [existing]
+                value = "ok"
+            }),
+            ..Default::default()
+        };
+
+        assert!(config.get_config(&["missing", "leaf"]).is_none());
+        assert!(config.get_config(&["existing", "value", "leaf"]).is_none());
+        assert_eq!(
+            config.get_config(&["existing", "value"]),
+            Some(&Value::String("ok".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_explicit_colors_and_bg_none_clear_prev_references() {
+        let prev_style = AnsiStyle::new().fg(Color::Yellow).on(Color::Red);
+
+        let fg_override = <StyleWrapper>::from_config(&Value::from("fg:prev_fg green"))
+            .unwrap()
+            .0;
+        assert_eq!(fg_override.fg, None);
+        assert_eq!(
+            fg_override.to_ansi_style(Some(&prev_style)),
+            AnsiStyle::new().fg(Color::Green)
+        );
+
+        let bg_override = <StyleWrapper>::from_config(&Value::from("bg:prev_bg bg:blue"))
+            .unwrap()
+            .0;
+        assert_eq!(bg_override.bg, None);
+        assert_eq!(
+            bg_override.to_ansi_style(Some(&prev_style)),
+            AnsiStyle::new().on(Color::Blue)
+        );
+
+        let bg_cleared = <StyleWrapper>::from_config(&Value::from("bg:prev_bg bg:none"))
+            .unwrap()
+            .0;
+        assert_eq!(bg_cleared.bg, None);
+        assert_eq!(
+            bg_cleared.to_ansi_style(Some(&prev_style)),
+            AnsiStyle::new()
+        );
     }
 
     #[test]
