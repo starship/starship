@@ -140,7 +140,15 @@ fn parse_engines_version(engines_version: &str) -> Option<Vec<VersionReq>> {
             if let (Some(low), Some("-"), Some(high), None) =
                 (parts.next(), parts.next(), parts.next(), parts.next())
             {
-                return VersionReq::parse(&format!(">={low}, <={high}")).ok();
+                // A wildcard endpoint leaves that side unbounded.
+                let wildcard = |s: &str| matches!(s, "*" | "x" | "X");
+                let bounds = match (wildcard(low), wildcard(high)) {
+                    (true, true) => return Some(VersionReq::STAR),
+                    (true, false) => format!("<={high}"),
+                    (false, true) => format!(">={low}"),
+                    (false, false) => format!(">={low}, <={high}"),
+                };
+                return VersionReq::parse(&bounds).ok();
             }
             let range = comparator_separator.replace_all(range.trim(), "$1, ");
             VersionReq::parse(&range).ok()
@@ -155,6 +163,22 @@ mod tests {
     use std::fs::{self, File};
     use std::io;
     use std::io::Write;
+
+    #[test]
+    fn engines_hyphen_ranges_with_wildcards() {
+        let matches = |v, range| super::check_engines_version(Some(v), Some(range));
+        assert!(!matches("0.9.0", "1 - *"));
+        assert!(matches("1.0.0", "1 - *"));
+        assert!(matches("2.9.0", "* - 2"));
+        assert!(!matches("3.0.0", "* - 2"));
+        assert!(!matches("3.0.0", "x - 2 || >=4"));
+        assert!(matches("4.0.0", "x - 2 || >=4"));
+        assert!(!matches("0.9.0", "1 - X"));
+        assert_eq!(
+            super::parse_engines_version("* - *").unwrap(),
+            [semver::VersionReq::STAR]
+        );
+    }
 
     #[test]
     fn engines_hyphen_ranges() {
