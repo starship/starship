@@ -380,10 +380,10 @@ impl GitDiff {
         }
     }
 
-    pub fn get_variable(
+    pub fn get_variable<'a>(
         only_nonzero_diffs: bool,
-        changed: &str,
-    ) -> Option<Result<&str, StringFormatterError>> {
+        changed: &'a str,
+    ) -> Option<Result<&'a str, StringFormatterError<'a>>> {
         if only_nonzero_diffs {
             match changed {
                 "0" => None,

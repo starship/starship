@@ -14,7 +14,7 @@ impl<'a> VersionFormatter<'a> {
     ///
     /// Like the `StringFormatter`, this will throw an error when the string isn't
     /// parseable.
-    pub fn new(format: &'a str) -> Result<Self, StringFormatterError> {
+    pub fn new(format: &'a str) -> Result<Self, StringFormatterError<'a>> {
         let formatter = StringFormatter::new(format)?;
 
         Ok(Self { formatter })
@@ -24,12 +24,12 @@ impl<'a> VersionFormatter<'a> {
     pub fn format_version(
         version: &'a str,
         format: &'a str,
-    ) -> Result<String, StringFormatterError> {
+    ) -> Result<String, StringFormatterError<'a>> {
         Self::new(format).and_then(|formatter| formatter.format(version))
     }
 
     /// Formats a version structure into a readable string
-    pub fn format(self, version: &'a str) -> Result<String, StringFormatterError> {
+    pub fn format(self, version: &'a str) -> Result<String, StringFormatterError<'a>> {
         let parsed = LazyLock::new(|| Versioning::new(version));
         let formatted = self
             .formatter

@@ -1,4 +1,3 @@
-use pest::error::Error as PestError;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -9,7 +8,7 @@ use crate::context::Context;
 use crate::segment::Segment;
 
 use super::model::*;
-use super::parser::{Rule, parse};
+use super::parser::{ParseError, parse};
 
 #[derive(Clone)]
 enum VariableValue<'a> {
@@ -25,18 +24,18 @@ impl Default for VariableValue<'_> {
     }
 }
 
-type VariableResult<'a> = Result<VariableValue<'a>, StringFormatterError>;
+type VariableResult<'a> = Result<VariableValue<'a>, StringFormatterError<'a>>;
 type VariableMapType<'a> = BTreeMap<String, Option<VariableResult<'a>>>;
 type StyleVariableMapType<'a> =
-    BTreeMap<String, Option<Result<Cow<'a, str>, StringFormatterError>>>;
+    BTreeMap<String, Option<Result<Cow<'a, str>, StringFormatterError<'a>>>>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum StringFormatterError {
+#[derive(Debug, Clone, PartialEq)]
+pub enum StringFormatterError<'a> {
     Custom(String),
-    Parse(Box<PestError<Rule>>),
+    Parse(ParseError<'a>),
 }
 
-impl fmt::Display for StringFormatterError {
+impl fmt::Display for StringFormatterError<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Custom(error) => write!(f, "{error}"),
@@ -45,9 +44,9 @@ impl fmt::Display for StringFormatterError {
     }
 }
 
-impl Error for StringFormatterError {}
+impl Error for StringFormatterError<'_> {}
 
-impl From<String> for StringFormatterError {
+impl<'a> From<String> for StringFormatterError<'a> {
     fn from(error: String) -> Self {
         Self::Custom(error)
     }
@@ -63,7 +62,7 @@ impl<'a> StringFormatter<'a> {
     /// Creates an instance of `StringFormatter` from a format string
     ///
     /// This method will throw an Error when the given format string fails to parse.
-    pub fn new(format: &'a str) -> Result<Self, StringFormatterError> {
+    pub fn new(format: &'a str) -> Result<Self, StringFormatterError<'a>> {
         let format = parse(format).map_err(StringFormatterError::Parse)?;
 
         // Cache all variables
@@ -115,7 +114,7 @@ impl<'a> StringFormatter<'a> {
     pub fn map<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError<'a>>>,
     {
         self.fill(|key| mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into()))));
         self
@@ -150,7 +149,7 @@ impl<'a> StringFormatter<'a> {
     pub fn map_no_escaping<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError<'a>>>,
     {
         self.fill(|key| {
             mapper(key).map(|var| var.map(|var| VariableValue::NoEscapingPlain(var.into())))
@@ -209,7 +208,7 @@ impl<'a> StringFormatter<'a> {
     #[must_use]
     pub fn map_variables_to_segments<M>(mut self, mut mapper: M) -> Self
     where
-        M: FnMut(&str) -> Option<Result<Vec<Segment>, StringFormatterError>>,
+        M: FnMut(&str) -> Option<Result<Vec<Segment>, StringFormatterError<'a>>>,
     {
         self.fill(|key| mapper(key).map(|var| var.map(VariableValue::Styled)));
         self
@@ -222,7 +221,7 @@ impl<'a> StringFormatter<'a> {
     pub fn map_style<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError<'a>>>,
     {
         for (key, value) in &mut self.style_variables {
             if value.is_none() {
@@ -256,13 +255,13 @@ impl<'a> StringFormatter<'a> {
         self,
         default_style: Option<Style>,
         context: Option<&Context>,
-    ) -> Result<Vec<Segment>, StringFormatterError> {
+    ) -> Result<Vec<Segment>, StringFormatterError<'a>> {
         fn parse_textgroup<'a>(
             textgroup: TextGroup<'a>,
-            variables: &'a VariableMapType<'a>,
-            style_variables: &'a StyleVariableMapType<'a>,
+            variables: &VariableMapType<'a>,
+            style_variables: &StyleVariableMapType<'a>,
             context: Option<&Context>,
-        ) -> Result<Vec<Segment>, StringFormatterError> {
+        ) -> Result<Vec<Segment>, StringFormatterError<'a>> {
             let style = parse_style(textgroup.style, style_variables, context).transpose()?;
 
             // Empty textgroups still produce a segment to preserve style for prev_fg/prev_bg references
@@ -273,10 +272,10 @@ impl<'a> StringFormatter<'a> {
         }
 
         fn parse_style<'a>(
-            style: Vec<StyleElement>,
-            variables: &'a StyleVariableMapType<'a>,
+            style: Vec<StyleElement<'a>>,
+            variables: &StyleVariableMapType<'a>,
             context: Option<&Context>,
-        ) -> Option<Result<Style, StringFormatterError>> {
+        ) -> Option<Result<Style, StringFormatterError<'a>>> {
             let style_strings = style
                 .into_iter()
                 .map(|style| match style {
@@ -289,7 +288,7 @@ impl<'a> StringFormatter<'a> {
                         }
                     }
                 })
-                .collect::<Result<Vec<Cow<str>>, StringFormatterError>>();
+                .collect::<Result<Vec<Cow<'a, str>>, StringFormatterError<'a>>>();
             style_strings
                 .map(|style_strings| {
                     let style_string: String =
@@ -302,11 +301,11 @@ impl<'a> StringFormatter<'a> {
         fn parse_format<'a>(
             format: Vec<FormatElement<'a>>,
             style: Option<Style>,
-            variables: &'a VariableMapType<'a>,
-            style_variables: &'a StyleVariableMapType<'a>,
+            variables: &VariableMapType<'a>,
+            style_variables: &StyleVariableMapType<'a>,
             context: Option<&Context>,
-        ) -> Result<Vec<Segment>, StringFormatterError> {
-            let results: Result<Vec<Vec<Segment>>, StringFormatterError> = format
+        ) -> Result<Vec<Segment>, StringFormatterError<'a>> {
+            let results: Result<Vec<Vec<Segment>>, StringFormatterError<'a>> = format
                 .into_iter()
                 .map(|el| {
                     match el {
@@ -350,7 +349,7 @@ impl<'a> StringFormatter<'a> {
                             // none or empty string.
                             fn should_show_elements<'a>(
                                 format_elements: &[FormatElement],
-                                variables: &'a VariableMapType<'a>,
+                                variables: &VariableMapType<'a>,
                             ) -> bool {
                                 format_elements.get_variables().iter().any(|var| {
                                     variables
@@ -454,7 +453,7 @@ mod tests {
         }
     }
 
-    fn empty_mapper(_: &str) -> Option<Result<String, StringFormatterError>> {
+    fn empty_mapper<'a>(_: &str) -> Option<Result<String, StringFormatterError<'a>>> {
         None
     }
 

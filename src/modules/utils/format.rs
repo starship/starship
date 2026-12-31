@@ -9,18 +9,18 @@ use crate::segment::Segment;
 
 /// Parse a state label or indicator before mapping it to segments. Unlike a meta
 /// variable, the resulting segments count as content in conditional groups.
-pub fn styled<F>(
-    format_str: &str,
+pub fn styled<'a, F>(
+    format_str: &'a str,
     style: &str,
     context: &Context,
     mapper: F,
-) -> Result<Vec<Segment>, StringFormatterError>
+) -> Result<Vec<Segment>, StringFormatterError<'a>>
 where
     F: Fn(&str) -> Option<String> + Sync,
 {
     StringFormatter::new(format_str)?
         .map_style(|variable| match variable {
-            "style" => Some(Ok(style)),
+            "style" => Some(Ok(style.to_owned())),
             _ => None,
         })
         .map(|variable| mapper(variable).map(Ok))
