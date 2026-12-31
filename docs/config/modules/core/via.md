@@ -26,14 +26,14 @@ format = "[$symbol($version )]($style)"
 
 ### Options
 
-| Option     | Default | Description                             |
-| ---------- | ------- | --------------------------------------- |
-| `format`   | `'via '`| The format string used for the prefix. |
-| `style`    | `''`    | The style for the module.               |
-| `disabled` | `true`  | Disables the `via` module.              |
+| Option     | Default  | Description                            |
+| ---------- | -------- | -------------------------------------- |
+| `format`   | `'via '` | The format string used for the prefix. |
+| `style`    | `''`     | The style for the module.              |
+| `disabled` | `true`   | Disables the `via` module.             |
 
 ### Variables
 
-| Variable | Description             |
-| -------- | ----------------------- |
+| Variable | Description                     |
+| -------- | ------------------------------- |
 | `style`  | A mirror of the `style` option. |
