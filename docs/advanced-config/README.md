@@ -329,6 +329,8 @@ Starship can set the continuation prompt using the `continuation_prompt` option.
 
 Note: `continuation_prompt` should be set to a literal string without any variables.
 
+Note: In `zsh`, Starship renders the continuation prompt on first use and caches it. Later config changes take effect only after you initialize Starship again.
+
 Note: Continuation prompts are only available in the following shells:
 
 - `bash`
