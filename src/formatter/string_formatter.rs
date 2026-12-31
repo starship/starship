@@ -1,5 +1,4 @@
 use pest::error::Error as PestError;
-use rayon::prelude::*;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -26,8 +25,8 @@ impl Default for VariableValue<'_> {
     }
 }
 
-type VariableMapType<'a> =
-    BTreeMap<String, Option<Result<VariableValue<'a>, StringFormatterError>>>;
+type VariableResult<'a> = Result<VariableValue<'a>, StringFormatterError>;
+type VariableMapType<'a> = BTreeMap<String, Option<VariableResult<'a>>>;
 type StyleVariableMapType<'a> =
     BTreeMap<String, Option<Result<Cow<'a, str>, StringFormatterError>>>;
 
@@ -113,18 +112,31 @@ impl<'a> StringFormatter<'a> {
     /// A value may hold text from outside the configuration, so it is shown without the
     /// terminal control characters it may contain: see `Segment::untrusted`.
     #[must_use]
-    pub fn map<T, M>(mut self, mapper: M) -> Self
+    pub fn map<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into())));
-            });
+        self.fill(|key| mapper(key).map(|var| var.map(|var| VariableValue::Plain(var.into()))));
         self
+    }
+
+    /// Resolve two independent, potentially blocking lookups. Meta expansion
+    /// and previous mappers determine which of them still need to run.
+    #[must_use]
+    pub(crate) fn map_pair(
+        self,
+        (a, left): (&str, impl FnOnce() -> Option<String>),
+        (b, right): (&str, impl Fn() -> Option<String> + Sync),
+    ) -> Self {
+        let needs = |key: &str| self.variables.get(key).is_some_and(Option::is_none);
+        let (mut left, mut right) =
+            crate::parallel::WORKERS.join((needs(a), left), (a != b && needs(b), right));
+        self.map(|key| match key {
+            _ if key == a => left.take().map(Ok),
+            _ if key == b => right.take().map(Ok),
+            _ => None,
+        })
     }
 
     /// Maps variable name into a value which is wrapped to prevent escaping later
@@ -135,18 +147,14 @@ impl<'a> StringFormatter<'a> {
     /// See `StringFormatter::map` for description on the parameters.
     ///
     #[must_use]
-    pub fn map_no_escaping<T, M>(mut self, mapper: M) -> Self
+    pub fn map_no_escaping<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key)
-                    .map(|var| var.map(|var| VariableValue::NoEscapingPlain(var.into())));
-            });
+        self.fill(|key| {
+            mapper(key).map(|var| var.map(|var| VariableValue::NoEscapingPlain(var.into())))
+        });
         self
     }
 
@@ -157,9 +165,9 @@ impl<'a> StringFormatter<'a> {
     ///
     /// See `StringFormatter::map` for description on the parameters.
     #[must_use]
-    pub fn map_meta<M>(mut self, mapper: M) -> Self
+    pub fn map_meta<M>(mut self, mut mapper: M) -> Self
     where
-        M: Fn(&str, &BTreeSet<String>) -> Option<&'a str> + Sync,
+        M: FnMut(&str, &BTreeSet<String>) -> Option<&'a str>,
     {
         let variables = self.get_variables();
         let (variables, style_variables) = self
@@ -199,16 +207,11 @@ impl<'a> StringFormatter<'a> {
     ///
     /// See `StringFormatter::map` for description on the parameters.
     #[must_use]
-    pub fn map_variables_to_segments<M>(mut self, mapper: M) -> Self
+    pub fn map_variables_to_segments<M>(mut self, mut mapper: M) -> Self
     where
-        M: Fn(&str) -> Option<Result<Vec<Segment>, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<Vec<Segment>, StringFormatterError>>,
     {
-        self.variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
-                *value = mapper(key).map(|var| var.map(VariableValue::Styled));
-            });
+        self.fill(|key| mapper(key).map(|var| var.map(VariableValue::Styled)));
         self
     }
 
@@ -216,18 +219,31 @@ impl<'a> StringFormatter<'a> {
     ///
     /// See `StringFormatter::map` for description on the parameters.
     #[must_use]
-    pub fn map_style<T, M>(mut self, mapper: M) -> Self
+    pub fn map_style<T, M>(mut self, mut mapper: M) -> Self
     where
         T: Into<Cow<'a, str>>,
-        M: Fn(&str) -> Option<Result<T, StringFormatterError>> + Sync,
+        M: FnMut(&str) -> Option<Result<T, StringFormatterError>>,
     {
-        self.style_variables
-            .par_iter_mut()
-            .filter(|(_, value)| value.is_none())
-            .for_each(|(key, value)| {
+        for (key, value) in &mut self.style_variables {
+            if value.is_none() {
                 *value = mapper(key).map(|var| var.map(Into::into));
-            });
+            }
+        }
         self
+    }
+
+    pub(crate) fn unmapped_variables(&self) -> impl Iterator<Item = &str> {
+        self.variables
+            .iter()
+            .filter_map(|(key, value)| value.is_none().then_some(key.as_str()))
+    }
+
+    fn fill(&mut self, mut mapper: impl FnMut(&str) -> Option<VariableResult<'a>>) {
+        for (key, value) in &mut self.variables {
+            if value.is_none() {
+                *value = mapper(key);
+            }
+        }
     }
 
     /// Parse the format string and consume self.
@@ -641,6 +657,42 @@ mod tests {
         match_next!(result_iter, "$a", None);
         match_next!(result_iter, "$b", None);
         match_next!(result_iter, "$c", None);
+    }
+
+    #[test]
+    fn repeated_variables_share_one_lookup_across_mappers() {
+        let mut lookups = Vec::new();
+        let segments = StringFormatter::new("$b$a$b")
+            .unwrap()
+            .map(|name| (name == "a").then_some(Ok("A")))
+            .map(|name| {
+                lookups.push(name.to_owned());
+                Some(Ok("B"))
+            })
+            .parse(None, None)
+            .unwrap();
+        assert_eq!(lookups, ["b"]);
+        assert_eq!(
+            segments.iter().map(Segment::value).collect::<String>(),
+            "BAB"
+        );
+    }
+
+    #[test]
+    fn paired_lookups_respect_meta_expansion_and_previous_mappers() {
+        let result = StringFormatter::new("$meta$b$a")
+            .unwrap()
+            .map_meta(|key, _| (key == "meta").then_some("$c"))
+            .map(|key| (key == "a").then_some(Ok("A")))
+            .map_pair(
+                ("a", || panic!("already mapped")),
+                ("missing", || panic!("absent")),
+            )
+            .map_pair(("b", || None), ("c", || Some("C".into())))
+            .map(|key| (key == "b").then_some(Ok("B")))
+            .parse(None, None)
+            .unwrap();
+        assert_eq!(result.iter().map(Segment::value).collect::<String>(), "CBA");
     }
 
     #[test]

@@ -44,7 +44,7 @@ mod tests {
     use windows::Win32::{Foundation::GetHandleInformation, System::Threading::GetCurrentThread};
 
     use super::*;
-    use crate::utils::create_command;
+    use crate::utils::{create_command, spawn};
 
     #[test]
     fn disable_stdio_handle_inheritance_clears_std_handles() {
@@ -90,7 +90,7 @@ mod tests {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        let mut child = cmd.spawn().unwrap();
+        let mut child = spawn(&mut cmd).unwrap();
         drop(tx);
 
         let mut buf = [0u8; 1];

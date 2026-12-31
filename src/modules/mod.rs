@@ -291,6 +291,10 @@ pub fn handle<'a>(module: &str, context: &'a Context) -> Option<Module<'a>> {
     m
 }
 
+pub(crate) fn is_builtin(name: &str) -> bool {
+    builtin(name).is_some()
+}
+
 pub fn description(module: &str) -> &'static str {
     builtin(module).map_or("<no description>", |builtin| builtin.description)
 }

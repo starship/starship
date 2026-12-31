@@ -1,9 +1,9 @@
+use std::iter::Sum;
 use std::num::Saturating;
 
 use gix::bstr::{BStr, ByteSlice};
 use gix::diff::blob::ResourceKind;
 use gix::diff::blob::pipeline::WorktreeRoots;
-use rayon::prelude::{IntoParallelRefIterator, ParallelIterator};
 use regex::Regex;
 
 use super::Context;
@@ -14,6 +14,7 @@ use crate::{
     formatter::StringFormatter,
     formatter::string_formatter::StringFormatterError,
     module::Module,
+    parallel,
 };
 
 /// Well-known empty tree object id for SHA1 repos.
@@ -77,7 +78,15 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 self.deleted += c.removals;
             }
         }
-        let status = super::git_status::get_static_repo_status(context, repo, &status_config)?;
+        impl Sum for Diff {
+            fn sum<I: Iterator<Item = Self>>(diffs: I) -> Self {
+                diffs.fold(Self::default(), |a, b| Self {
+                    added: a.added + b.added,
+                    deleted: a.deleted + b.deleted,
+                })
+            }
+        }
+        let status = super::git_status::shared_repo_status(context, repo, &status_config)?;
         let tree_index_cache = prevent_external_diff(
             gix_repo
                 .diff_resource_cache(
@@ -97,18 +106,13 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 )
                 .ok()?,
         );
-        let diff = status
-            .changes
-            .par_iter()
-            .map_init(
-                || {
-                    (
-                        repo.open(),
-                        tree_index_cache.clone(),
-                        index_worktree_cache.clone(),
-                    )
-                },
-                |(repo, tree_index_cache, index_worktree_cache), change| {
+        let diff = parallel::WORKERS.sum(&status.changes, |changes| {
+            let repo = &repo.open();
+            let tree_index_cache = &mut tree_index_cache.clone();
+            let index_worktree_cache = &mut index_worktree_cache.clone();
+            changes
+                .iter()
+                .map(|change| {
                     use gix::status;
                     let mut diff = Diff::default();
                     match change {
@@ -259,12 +263,9 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                         }
                     }
                     diff
-                },
-            )
-            .reduce(Diff::default, |a, b| Diff {
-                added: a.added + b.added,
-                deleted: a.deleted + b.deleted,
-            });
+                })
+                .sum::<Diff>()
+        });
 
         GitDiff {
             added: diff.added.to_string(),
@@ -314,6 +315,8 @@ fn diff_two_opt(
     cache: &mut gix::diff::blob::Platform,
     find: &impl gix::objs::FindObjectOrHeader,
 ) -> Option<gix::diff::blob::DiffLineStats> {
+    // The cache keeps both sides of every diff, though none is diffed again.
+    cache.clear_resource_cache_keep_allocation();
     cache
         .set_resource(
             lhs_id,
@@ -631,55 +634,28 @@ mod tests {
     }
 
     #[test]
-    fn shows_all_changes_by_default_mode() -> io::Result<()> {
-        for &mode in COMMON_GIT_PROVIDERS {
-            let repo_dir = create_repo_with_commit(mode)?;
-            let path = repo_dir.path();
+    fn diff_batches_count_staged_files_only_in_all_mode() -> io::Result<()> {
+        for &provider in COMMON_GIT_PROVIDERS {
+            let repo = create_repo_with_commit(provider)?;
+            let path = repo.path();
 
-            let file_path = path.join("the_file");
-            write_file(file_path, "\nSecond Line\n\nModified\nAdded\n")?;
+            // Distinct blob sizes exercise cache reuse across uneven batches.
+            for lines in 1..=33 {
+                std::fs::write(path.join(lines.to_string()), "line\n".repeat(lines))?;
+            }
+            run_git_cmd(["add", "."], Some(path), true)?;
+            write_file(path.join("the_file"), "\nSecond Line\n\nModified\nAdded\n")?;
 
-            let file_staged = path.join("the_file_staged");
-            write_file(&file_staged, "Alpha\nBeta\nGamma\nDelta\n")?;
-            run_git_cmd(["add", "the_file_staged"], Some(path), true)?;
-
-            let actual = render_metrics(path);
-
-            let expected = Some(format!(
-                "{} {} ",
-                Color::Green.bold().paint("+8"),
-                Color::Red.bold().paint("-2")
-            ));
-
-            assert_eq!(expected, actual);
-            repo_dir.close()?;
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn shows_unstaged_changes_only_in_unstaged_mode() -> io::Result<()> {
-        for &mode in COMMON_GIT_PROVIDERS {
-            let repo_dir = create_repo_with_commit(mode)?;
-            let path = repo_dir.path();
-
-            let file_path = path.join("the_file");
-            write_file(file_path, "\nSecond Line\n\nModified\nAdded\n")?;
-
-            let file_staged = path.join("the_file_staged");
-            write_file(&file_staged, "Alpha\nBeta\nGamma\nDelta\n")?;
-            run_git_cmd(["add", "the_file_staged"], Some(path), true)?;
-
-            let actual = render_metrics_unstaged(path);
-
-            let expected = Some(format!(
-                "{} {} ",
-                Color::Green.bold().paint("+4"),
-                Color::Red.bold().paint("-2")
-            ));
-
-            assert_eq!(expected, actual);
-            repo_dir.close()?;
+            let expected = |added| {
+                Some(format!(
+                    "{} {} ",
+                    Color::Green.bold().paint(format!("+{added}")),
+                    Color::Red.bold().paint("-2")
+                ))
+            };
+            assert_eq!(render_metrics(path), expected(4 + (1..=33).sum::<usize>()));
+            assert_eq!(render_metrics_unstaged(path), expected(4));
+            repo.close()?;
         }
         Ok(())
     }

@@ -1,5 +1,5 @@
 use crate::utils::{self, escape::visible_controls};
-use log::{Level, LevelFilter, Metadata, Record};
+use log::{Level, Metadata, Record};
 use nu_ansi_term::Color;
 use std::sync::OnceLock;
 use std::{
@@ -305,8 +305,10 @@ impl log::Log for StarshipLogger {
 }
 
 pub fn init() {
-    log::set_boxed_logger(Box::<StarshipLogger>::default()).unwrap();
-    log::set_max_level(LevelFilter::Trace);
+    let logger = Box::<StarshipLogger>::default();
+    let level = logger.log_level.to_level_filter();
+    log::set_boxed_logger(logger).unwrap();
+    log::set_max_level(level);
 }
 
 #[cfg(test)]

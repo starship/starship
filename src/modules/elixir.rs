@@ -4,7 +4,6 @@ use crate::configs::elixir::ElixirConfig;
 use crate::formatter::StringFormatter;
 
 use crate::formatter::VersionFormatter;
-use std::ops::Deref;
 use std::sync::LazyLock;
 
 /// Create a module with the current Elixir version
@@ -35,11 +34,10 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 "style" => Some(Ok(config.style)),
                 _ => None,
             })
-            .map(|variable| match variable {
-                "version" => {
+            .map_pair(
+                ("version", || {
                     let elixir_version = get_elixir_short_version(context).or_else(|| {
                         full_versions
-                            .deref()
                             .as_ref()
                             .map(|(_, elixir_version)| elixir_version.clone())
                     })?;
@@ -48,15 +46,13 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                         &elixir_version,
                         config.version_format,
                     )
-                    .map(Ok)
-                }
-                "otp_version" => full_versions
-                    .deref()
-                    .as_ref()
-                    .map(|(otp_version, _)| otp_version.clone())
-                    .map(Ok),
-                _ => None,
-            })
+                }),
+                ("otp_version", || {
+                    full_versions
+                        .as_ref()
+                        .map(|(otp_version, _)| otp_version.clone())
+                }),
+            )
             .parse(None, Some(context))
     });
 
@@ -182,9 +178,16 @@ Elixir 1.13.0-dev (compiled with Erlang/OTP 23)
 
         let expected = Some(format!(
             "via {}",
-            Color::Purple.bold().paint("💧 v1.10 (OTP 22) ")
+            Color::Purple.bold().paint("💧 v1.12 (OTP 22) ")
         ));
         let output = ModuleRenderer::new("elixir")
+            .cmd(
+                "elixir --short-version",
+                Some(crate::utils::CommandOutput {
+                    stdout: "1.12\n".into(),
+                    stderr: String::new(),
+                }),
+            )
             .config(toml::toml! {
                 [elixir]
                 format = "via [$symbol($version \\(OTP $otp_version\\) )]($style)"

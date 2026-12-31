@@ -52,8 +52,8 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 "symbol" => Some(Ok(config.symbol)),
                 _ => None,
             })
-            .map(|variable| match variable {
-                "version" => {
+            .map_pair(
+                ("version", || {
                     let version = if enable_heuristic {
                         let repo_root = context
                             .get_git_repo()
@@ -73,11 +73,9 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                         &version?,
                         config.version_format,
                     )
-                    .map(Ok)
-                }
-                "tfm" => find_current_tfm(&dotnet_files).map(Ok),
-                _ => None,
-            })
+                }),
+                ("tfm", || find_current_tfm(&dotnet_files)),
+            )
             .parse(None, Some(context))
     });
 
