@@ -105,6 +105,8 @@ const sidebar = (lang: string | undefined, override: SidebarOverride = {}) => {
 
     const hasSplitModules =
         !lang || fs.existsSync(path.join(import.meta.dirname, "..", lang, "config", "modules"));
+    const hasPage = (page: string) =>
+        !lang || fs.existsSync(path.join(import.meta.dirname, "..", lang, page, "README.md"));
 
     const configurationItem = hasSplitModules
         ? {
@@ -140,6 +142,7 @@ const sidebar = (lang: string | undefined, override: SidebarOverride = {}) => {
         { page: "installing", text: "Installation" },
         configurationItem,
         { page: "advanced-config", text: "Advanced Configuration" },
+        ...(hasPage("statusline") ? [{ page: "statusline", text: "Statusline" }] : []),
         { page: "faq", text: "FAQ" },
         { page: "presets", text: "Presets" },
     ].map(localizeItem);

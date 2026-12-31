@@ -201,8 +201,8 @@ impl<'a> ModuleRenderer<'a> {
         self
     }
 
-    pub fn claude_code_data(mut self, data: crate::context::ClaudeCodeData) -> Self {
-        self.context.claude_code_data = Some(Box::new(data));
+    pub fn ai_statusline_data(mut self, data: crate::context::AiStatuslineData) -> Self {
+        self.context.ai_statusline_data = Some(Box::new(data));
         self
     }
 

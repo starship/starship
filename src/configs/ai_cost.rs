@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::configs::claude_context::ClaudeDisplayConfig;
+use crate::configs::ai_context::AiDisplayConfig;
 
 #[derive(Clone, Deserialize, Serialize)]
 #[cfg_attr(
@@ -9,31 +9,31 @@ use crate::configs::claude_context::ClaudeDisplayConfig;
     schemars(deny_unknown_fields)
 )]
 #[serde(default)]
-pub struct ClaudeCostConfig<'a> {
+pub struct AiCostConfig<'a> {
     pub format: &'a str,
     pub symbol: &'a str,
     #[serde(borrow)]
-    pub display: Vec<ClaudeDisplayConfig<'a>>,
+    pub display: Vec<AiDisplayConfig<'a>>,
     pub disabled: bool,
 }
 
-impl Default for ClaudeCostConfig<'_> {
+impl Default for AiCostConfig<'_> {
     fn default() -> Self {
         Self {
             format: "[$symbol(\\$$cost)]($style) ",
             symbol: "💰 ",
             display: vec![
-                ClaudeDisplayConfig {
+                AiDisplayConfig {
                     threshold: 0.00,
                     hidden: true,
                     ..Default::default()
                 },
-                ClaudeDisplayConfig {
+                AiDisplayConfig {
                     threshold: 1.0,
                     style: "bold yellow",
                     ..Default::default()
                 },
-                ClaudeDisplayConfig {
+                AiDisplayConfig {
                     threshold: 5.0,
                     style: "bold red",
                     ..Default::default()
