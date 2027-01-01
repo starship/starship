@@ -2,7 +2,6 @@
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
 use std::collections::HashMap;
-use std::ffi::OsStr;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -50,7 +49,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    let project_file = find_package_file(&context.logical_dir)?;
+    let project_file = find_package_file(context)?;
 
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
@@ -115,20 +114,16 @@ fn parse_version(version: &str) -> &str {
 }
 
 /// Find a file describing a Pulumi package in the current directory (or any parent directory).
-fn find_package_file(path: &Path) -> Option<PathBuf> {
-    for path in path.ancestors() {
-        log::trace!("Looking for package file in {path:?}");
-        let dir = std::fs::read_dir(path).ok()?;
-        let goal = dir.filter_map(Result::ok).find(|path| {
-            path.file_name() == OsStr::new("Pulumi.yaml")
-                || path.file_name() == OsStr::new("Pulumi.yml")
-        });
-        if let Some(goal) = goal {
-            return Some(goal.path());
-        }
-    }
-    log::trace!("Did not find a Pulumi package file");
-    None
+fn find_package_file(context: &Context) -> Option<PathBuf> {
+    let dir = context
+        .begin_ancestor_scan_from(&context.logical_dir)
+        .set_files(&["Pulumi.yaml", "Pulumi.yml"])
+        .scan()?;
+
+    ["Pulumi.yaml", "Pulumi.yml"]
+        .into_iter()
+        .map(|file| dir.join(file))
+        .find(|path| path.is_file())
 }
 
 #[derive(Default, Deserialize)]
