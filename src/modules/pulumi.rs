@@ -658,6 +658,27 @@ mod tests {
     }
 
     #[test]
+    fn search_upwards_default() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let child_dir = dir.path().join("child");
+        std::fs::create_dir(&child_dir)?;
+        let yaml = File::create(dir.path().join("Pulumi.yaml"))?;
+        yaml.sync_all()?;
+
+        let actual = ModuleRenderer::new("pulumi")
+            .path(&child_dir)
+            .logical_path(&child_dir)
+            .config(toml::toml! {
+                [pulumi]
+                format = "in [$symbol($stack)]($style) "
+            })
+            .collect();
+        let expected = None;
+        assert_eq!(expected, actual);
+        dir.close()
+    }
+
+    #[test]
     fn do_not_search_upwards() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         let child_dir = dir.path().join("child");
@@ -680,7 +701,7 @@ mod tests {
     }
 
     #[test]
-    fn search_upwards_default() -> io::Result<()> {
+    fn search_upwards_enabled() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         let child_dir = dir.path().join("child");
         std::fs::create_dir(&child_dir)?;
@@ -693,6 +714,7 @@ mod tests {
             .config(toml::toml! {
                 [pulumi]
                 format = "in [$symbol($stack)]($style) "
+                search_upwards = true
             })
             .collect();
         let expected = Some(format!("in {} ", Color::Fixed(5).bold().paint(" ")));
