@@ -247,9 +247,11 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Mercurial" -Encoding utf8
 
       # Run the ignored tests that expect the above setup
+      # A stream that ends midway can leave a broken profile behind
       - name: Build | Test
         run: "cargo llvm-cov
           --all-features
+          --failure-mode all
           --locked
           --workspace
           --lcov --output-path lcov.info
