@@ -1,10 +1,12 @@
 //! Stream the main and right prompts as their modules render.
 //!
 //! A shell reads `main\0right\0` each time the prompts change, until the
-//! stream ends: once nothing will change them again. Modules render on the shared workers, from a thread the
+//! stream ends: once nothing will change them again, or the moment the shell
+//! stops reading. Modules render on the shared workers, from a thread the
 //! stream never waits for: it ends the process instead.
 
 mod bus;
+mod process;
 
 use std::collections::BTreeSet;
 use std::io::{self, Write};
@@ -27,13 +29,9 @@ type Prompts = [String; 2];
 /// Streams both prompts to standard output, redrawing them at most `redraws`
 /// times after the first paint if that is limited.
 pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
+    process::start();
     let context = Context::new(properties, Target::Main);
-    run(&context, redraws, &mut io::stdout().lock(), |streamed| {
-        if let Err(error) = streamed {
-            log::error!("Unable to stream the prompt: {error}");
-        }
-        std::process::exit(0)
-    })
+    run(&context, redraws, &mut io::stdout().lock(), process::end)
 }
 
 /// Streams the prompts of `context` to `output`, then hands how that went to

@@ -119,7 +119,7 @@ features = [
 ]
 
 [target.'cfg(not(windows))'.dependencies]
-nix = { version = "0.32.0", default-features = false, features = ["feature", "fs", "user"] }
+nix = { version = "0.32.0", default-features = false, features = ["feature", "fs", "poll", "user"] }
 
 [build-dependencies]
 dunce = "1.0.5"
