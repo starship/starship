@@ -14,6 +14,8 @@ it would have been `nixpkgs/pkgs`.
 
 ### Options
 
+Shell integrations can pass an empty `--path=` with `--logical-path` for virtual locations. For example, PowerShell uses this for `Env:\` and `HKCU:\`. Starship displays the provider path and skips filesystem scans and commands that need a working directory.
+
 | Option                   | Default                                                                                                                      | Description                                                                                                |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `truncation_length`      | `3`                                                                                                                          | The number of parent folders that the current directory should be truncated to.                            |
@@ -37,7 +39,7 @@ it would have been `nixpkgs/pkgs`.
 | --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `substitutions`             |         | An Array or table of substitutions to be made to the path.                                                                                                             |
 | `fish_style_pwd_dir_length` | `0`     | The number of characters to use when applying fish shell pwd path logic.                                                                                               |
-| `use_logical_path`          | `true`  | If `true` render the logical path sourced from the shell via `PWD` or `--logical-path`. If `false` instead render the physical filesystem path with symlinks resolved. |
+| `use_logical_path`          | `true`  | If `true` render the logical path sourced from the shell via `PWD` or `--logical-path`. If `false` instead render the physical filesystem path with symlinks resolved. When no physical directory is available, both settings display the logical path. |
 
 `substitutions` allows you to define arbitrary replacements for literal strings that occur in the path, for example long network
 prefixes or development directories of Java. Note that this will disable the fish style PWD. It takes an array of the following

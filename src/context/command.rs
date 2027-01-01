@@ -24,7 +24,7 @@ pub struct ContextCommand<'c, 'a> {
 }
 
 impl<'a> Context<'a> {
-    /// Create a command which runs in `current_dir` and is limited by `command_timeout`
+    /// Create a command which runs in `physical_dir` and is limited by `command_timeout`
     pub fn command<'c, T: AsRef<OsStr>>(&'c self, program: T) -> ContextCommand<'c, 'a> {
         ContextCommand {
             context: self,
@@ -62,7 +62,7 @@ impl ContextCommand<'_, '_> {
     }
 
     /// Run in a fresh, empty temporary directory so the command cannot load untrusted files
-    /// from `current_dir`
+    /// from `physical_dir`
     pub fn in_empty_dir(&mut self) -> &mut Self {
         self.dir = WorkingDir::Empty;
         self
@@ -97,6 +97,15 @@ impl ContextCommand<'_, '_> {
             args,
             ..
         } = self;
+        let working_dir = match self.dir {
+            WorkingDir::Context => Some(
+                context
+                    .physical_dir
+                    .as_deref()
+                    .ok_or(CommandError::MissingWorkingDirectory)?,
+            ),
+            WorkingDir::Inherit | WorkingDir::Empty => None,
+        };
         log::trace!("Executing command {program:?} with args {args:?} from context");
 
         #[cfg(test)]
@@ -123,12 +132,11 @@ impl ContextCommand<'_, '_> {
             .args(args)
             .envs(self.envs.iter().map(|(key, value)| (key, value)));
 
+        if let Some(dir) = working_dir {
+            command.current_dir(dir);
+        }
         let empty_dir = match self.dir {
-            WorkingDir::Context => {
-                command.current_dir(&context.current_dir);
-                None
-            }
-            WorkingDir::Inherit => None,
+            WorkingDir::Context | WorkingDir::Inherit => None,
             WorkingDir::Empty => {
                 let dir = tempfile::tempdir().map_err(CommandError::Io)?;
                 command.current_dir(dir.path());
@@ -187,7 +195,7 @@ mod tests {
         let ran_dir = PathBuf::from(output.stdout.trim());
         assert_ne!(
             dunce::canonicalize(&ran_dir).unwrap_or_else(|_| ran_dir.clone()),
-            context.current_dir
+            context.physical_dir.unwrap()
         );
         assert!(!ran_dir.exists());
 

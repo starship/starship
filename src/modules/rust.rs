@@ -78,7 +78,7 @@ impl RustToolchainInfo {
         let out = env_rustup_toolchain(context)
             .or_else(|| {
                 self.rustup_settings(context)
-                    .lookup_override(context.current_dir.as_path())
+                    .lookup_override(context.physical_dir.as_deref()?)
             })
             .or_else(|| find_rust_toolchain_file(context))
             .or_else(|| {
@@ -240,7 +240,12 @@ fn rustup_home(context: &Context) -> std::io::Result<PathBuf> {
             return Ok(PathBuf::from(path));
         }
     }
-    home::rustup_home_with_cwd(&context.current_dir)
+    home::rustup_home_with_cwd(
+        context
+            .physical_dir
+            .as_deref()
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?,
+    )
 }
 
 fn env_rustup_toolchain(context: &Context) -> Option<String> {
@@ -406,8 +411,10 @@ enum RustcSource {
 /// File identity establishes a proxy; directory names and neighboring files do
 /// not. Unknown wrappers are left to the protected compiler query.
 fn rustc_source(context: &Context) -> RustcSource {
-    let Ok(rustc_path) = which::which_in("rustc", context.get_env_os("PATH"), &context.current_dir)
-    else {
+    let Some(dir) = context.physical_dir.as_ref() else {
+        return RustcSource::Missing;
+    };
+    let Ok(rustc_path) = which::which_in("rustc", context.get_env_os("PATH"), dir) else {
         log::trace!("No `rustc` found in PATH");
         return RustcSource::Missing;
     };
@@ -424,7 +431,7 @@ fn rustc_source(context: &Context) -> RustcSource {
     }
 
     if let Ok(home) = rustup_home(context) {
-        let root = context.current_dir.join(home).join("toolchains");
+        let root = dir.join(home).join("toolchains");
         let resolved_root = dunce::canonicalize(&root).unwrap_or_else(|_| root.clone());
         for root in [&root, &resolved_root] {
             for program in [&rustc_path, &resolved] {
@@ -463,11 +470,12 @@ fn rustup_candidates(
         compiler.with_file_name(&name),
     ]
     .into_iter()
-    .chain(which::which_in(
-        "rustup",
-        context.get_env_os("PATH"),
-        &context.current_dir,
-    ))
+    .chain(
+        context
+            .physical_dir
+            .as_ref()
+            .and_then(|dir| which::which_in("rustup", context.get_env_os("PATH"), dir).ok()),
+    )
 }
 
 fn find_rustup(context: &Context, compiler: &Path) -> Option<PathBuf> {
@@ -1132,7 +1140,10 @@ mod tests {
             );
             let info = RustToolchainInfo::new();
             let overrides = if directory_override {
-                HashMap::from([(context.current_dir.clone(), "from-directory".into())])
+                HashMap::from([(
+                    context.physical_dir.clone().unwrap(),
+                    "from-directory".into(),
+                )])
             } else {
                 HashMap::new()
             };

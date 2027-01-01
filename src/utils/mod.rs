@@ -276,6 +276,7 @@ pub fn display_command<T: AsRef<OsStr> + Debug, U: AsRef<OsStr> + Debug>(
 /// Why a command did not produce any output
 #[derive(Debug)]
 pub enum CommandError {
+    MissingWorkingDirectory,
     /// The program could not be resolved in `PATH`
     NotFound,
     /// Setting up, starting, or waiting for the command failed
@@ -294,6 +295,7 @@ pub enum CommandError {
 impl std::fmt::Display for CommandError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::MissingWorkingDirectory => write!(f, "no filesystem working directory"),
             Self::NotFound => write!(f, "program not found"),
             Self::Io(error) => write!(f, "{error}"),
             Self::TimedOut => write!(f, "command timed out"),

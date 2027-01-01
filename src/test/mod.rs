@@ -78,6 +78,7 @@ pub fn default_context() -> Context<'static> {
         PathBuf::new(),
         Env::default(),
     );
+    context.physical_dir = Context::canonical_dir(context.root_dir.path().to_path_buf());
     context.config = StarshipConfig::default();
     #[cfg(feature = "battery")]
     {
@@ -115,10 +116,8 @@ impl<'a> ModuleRenderer<'a> {
     where
         T: Into<PathBuf>,
     {
-        self.context.current_dir = path.into();
-        self.context
-            .logical_dir
-            .clone_from(&self.context.current_dir);
+        self.context.logical_dir = path.into();
+        self.context.physical_dir = Context::canonical_dir(self.context.logical_dir.clone());
         self
     }
 

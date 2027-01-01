@@ -7,10 +7,8 @@ $null = New-Module starship {
         $cwd = Get-Location
         $provider_prefix = "$($cwd.Provider.ModuleName)\$($cwd.Provider.Name)::"
         return @{
-            # Resolve the actual/physical path
-            # NOTE: ProviderPath is only a physical filesystem path for the "FileSystem" provider
-            # E.g. `Dev:\` -> `C:\Users\Joe Bloggs\Dev\`
-            Path = $cwd.ProviderPath;
+            # Only FileSystem provider paths can be used for filesystem access.
+            Path = if ($cwd.Provider.Name -eq 'FileSystem') { $cwd.ProviderPath } else { '' };
             # Resolve the provider-logical path
             # NOTE: Attempt to trim any "provider prefix" from the path string.
             # E.g. `Microsoft.PowerShell.Core\FileSystem::Dev:\` -> `Dev:\`

@@ -93,14 +93,14 @@ fn get_wrapper_properties_file(context: &Context, recursive: bool) -> Option<Str
         .try_begin_scan()?
         .set_folders(&["gradle"])
         .is_match()
-        && let Some(properties) = read_wrapper_properties(&context.current_dir)
+        && let Some(properties) = read_wrapper_properties(context.physical_dir.as_deref()?)
     {
         return Some(properties);
     }
 
     // Try parent directories if recursive
     if recursive {
-        for dir in context.current_dir.ancestors().skip(1) {
+        for dir in context.physical_dir.as_ref()?.ancestors().skip(1) {
             if let Some(properties) = read_wrapper_properties(dir) {
                 return Some(properties);
             }

@@ -50,7 +50,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    let project_file = find_package_file(&context.logical_dir)?;
+    let project_file = find_package_file(context.physical_dir.as_deref()?)?;
 
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter

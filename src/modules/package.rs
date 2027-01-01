@@ -101,7 +101,7 @@ fn get_poetry_version(pyproject: &toml::Table) -> Option<String> {
 }
 
 fn parse_file_version_for_hatchling(context: &Context, path: &str) -> Option<String> {
-    let file_contents = read_file(context.current_dir.join(path)).ok()?;
+    let file_contents = read_file(context.physical_dir.as_ref()?.join(path)).ok()?;
     // https://hatch.pypa.io/latest/version/
     let re = Regex::new(r#"(__version__|VERSION)\s*=\s*["']([^"']+)["']"#).ok()?;
     Some(
@@ -332,7 +332,8 @@ fn get_cargo_version(context: &Context, config: &PackageConfig) -> Option<String
         } else {
             // Assume the workspace root is the first ancestor with a readable Cargo.toml.
             let workspace_contents = context
-                .current_dir
+                .physical_dir
+                .as_ref()?
                 .ancestors()
                 .skip(1)
                 .find_map(|path| read_file(path.join("Cargo.toml")).ok())?;
@@ -371,7 +372,7 @@ fn get_nimble_version(context: &Context, config: &PackageConfig) -> Option<Strin
 
     let re = Regex::new(r#"(?m)^\s*version\s*=\s*"(?P<version>[^"]+)""#).unwrap();
     nimble_files.into_iter().find_map(|file| {
-        let file_contents = read_file(context.current_dir.join(file)).ok()?;
+        let file_contents = read_file(context.physical_dir.as_ref()?.join(file)).ok()?;
         let caps = re.captures(&file_contents)?;
         format_version(&caps["version"], config.version_format)
     })

@@ -658,7 +658,7 @@ mod test {
         });
         context.env.insert("HOME", NULL_DEVICE.to_string());
         let dir = tempfile::tempdir().unwrap();
-        context.current_dir = dir.path().to_path_buf();
+        context.physical_dir = Context::canonical_dir(dir.path().to_path_buf());
 
         let expected = String::from(">");
         let actual = get_prompt(&context);
@@ -676,7 +676,7 @@ mod test {
         });
         context.env.insert("HOME", NULL_DEVICE.to_string());
         let dir = tempfile::tempdir().unwrap();
-        context.current_dir = dir.path().to_path_buf();
+        context.physical_dir = Context::canonical_dir(dir.path().to_path_buf());
 
         context.target = Target::Right;
 
@@ -811,7 +811,7 @@ mod test {
                 when=true
                 format="b"
         });
-        context.current_dir = dir.path().to_path_buf();
+        context.physical_dir = Context::canonical_dir(dir.path().to_path_buf());
 
         let expected = String::from("\nab");
         let actual = get_prompt(&context);
@@ -869,7 +869,7 @@ mod test {
                 when=true
                 format="c"
         });
-        context.current_dir = dir.path().to_path_buf();
+        context.physical_dir = Context::canonical_dir(dir.path().to_path_buf());
 
         let expected = String::from("\ncab");
         let actual = get_prompt(&context);
@@ -909,7 +909,7 @@ mod test {
                 when=true
                 format="b"
         });
-        context.current_dir = dir.path().to_path_buf();
+        context.physical_dir = Context::canonical_dir(dir.path().to_path_buf());
 
         let expected = String::from("\nb");
         let actual = get_prompt(&context);
@@ -926,7 +926,7 @@ mod test {
                 when=true
                 format="a"
         });
-        context.current_dir = dir.path().to_path_buf();
+        context.physical_dir = Context::canonical_dir(dir.path().to_path_buf());
 
         let expected = String::from("\n");
         let actual = get_prompt(&context);

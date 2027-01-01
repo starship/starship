@@ -34,7 +34,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let config: GitStatusConfig = GitStatusConfig::try_load(module.config);
 
     // Return None if not in git repository
-    let repo = context.get_git_repo().ok()?;
+    let repo = context.get_git_repo()?;
 
     if repo.open().workdir().is_none() {
         log::debug!("This is a bare repository, git_status is not applicable");
@@ -310,13 +310,14 @@ pub fn get_static_repo_status(
 ) -> Option<Arc<RepoStatus>> {
     static REPO_STATUS: parking_lot::Mutex<Option<(Arc<RepoStatus>, PathBuf)>> =
         parking_lot::Mutex::new(None);
+    let dir = context.physical_dir.as_ref()?;
     let mut status = REPO_STATUS.lock();
     let needs_update = status
         .as_ref()
-        .is_none_or(|(_status, status_path)| status_path != &context.current_dir);
+        .is_none_or(|(_status, status_path)| status_path != dir);
     if needs_update {
-        *status = get_repo_status(context, repo, config)
-            .map(|status| (Arc::new(status), context.current_dir.clone()));
+        *status =
+            get_repo_status(context, repo, config).map(|status| (Arc::new(status), dir.clone()));
     }
     status.as_ref().map(|(status, _)| Arc::clone(status))
 }
@@ -793,9 +794,10 @@ fn git_status_wsl(context: &Context, conf: &GitStatusConfig) -> Option<String> {
     log::trace!("Using WSL mode");
 
     // Get Windows path
+    let dir = context.physical_dir.as_ref()?;
     let wslpath = create_command("wslpath")
         .map(|mut c| {
-            c.arg("-w").arg(&context.current_dir);
+            c.arg("-w").arg(dir);
             c
         })
         .and_then(|mut c| c.output());

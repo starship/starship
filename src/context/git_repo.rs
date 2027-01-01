@@ -12,12 +12,12 @@ use super::Context;
 pub struct GitRepo {
     pub repo: ThreadSafeRepository,
 
-    /// If `current_dir` is a git repository or is contained within one,
+    /// If `physical_dir` is a git repository or is contained within one,
     /// this is the short name of the current branch name of that repo,
     /// i.e. `main`.
     pub branch: Option<String>,
 
-    /// If `current_dir` is a git repository or is contained within one,
+    /// If `physical_dir` is a git repository or is contained within one,
     /// this is the path to the root of that repo.
     pub workdir: Option<PathBuf>,
 
@@ -121,7 +121,7 @@ impl GitRepo {
             .env("GIT_ALLOW_PROTOCOL", "")
             .args([
                 OsStr::new("-C"),
-                context.current_dir.as_os_str(),
+                context.physical_dir.as_ref()?.as_os_str(),
                 OsStr::new("--git-dir"),
                 self.path.as_os_str(),
                 OsStr::new("-c"),

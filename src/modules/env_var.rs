@@ -79,6 +79,19 @@ mod test {
     }
 
     #[test]
+    fn virtual_location_keeps_environment_variables() {
+        let actual = ModuleRenderer::new("env_var.TEST_VAR")
+            .path(std::path::PathBuf::new())
+            .logical_path("Env:/")
+            .env("TEST_VAR", TEST_VAR_VALUE)
+            .collect();
+        assert_eq!(
+            actual,
+            Some(format!("with {} ", style().paint(TEST_VAR_VALUE)))
+        );
+    }
+
+    #[test]
     fn undefined_variable() {
         let actual = ModuleRenderer::new("env_var.TEST_VAR")
             .config(toml::toml! {

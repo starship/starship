@@ -34,7 +34,10 @@ fn get_osp_project_from_config(context: &Context, osp_cloud: &str) -> Option<Pro
     // Attempt to follow OpenStack standards for clouds.yaml location:
     // 1st = current directory, 2nd = $HOME/.config/openstack/clouds.yaml, 3rd = /etc/openstack/clouds.yaml
     let config = [
-        Some(context.current_dir.join("clouds.yaml")),
+        context
+            .physical_dir
+            .as_ref()
+            .map(|dir| dir.join("clouds.yaml")),
         context
             .get_home()
             .map(|home| home.join(".config/openstack/clouds.yaml")),

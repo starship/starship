@@ -55,14 +55,11 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             .map(|variable| match variable {
                 "version" => {
                     let version = if enable_heuristic {
-                        let repo_root = context
-                            .get_git_repo()
-                            .ok()
-                            .and_then(|r| r.workdir.as_deref());
+                        let repo_root = context.get_git_repo().and_then(|r| r.workdir.as_deref());
                         estimate_dotnet_version(
                             context,
                             &dotnet_files,
-                            &context.current_dir,
+                            context.physical_dir.as_deref()?,
                             repo_root,
                         )
                     } else {
@@ -378,9 +375,9 @@ fn get_local_dotnet_files<'a>(context: &'a Context) -> Result<Vec<DotNetFile>, &
         .dir_contents()?
         .files()
         .filter_map(|p| {
-            get_dotnet_file_type(p).map(|t| DotNetFile {
-                path: context.current_dir.join(p),
-                file_type: t,
+            Some(DotNetFile {
+                path: context.physical_dir.as_ref()?.join(p),
+                file_type: get_dotnet_file_type(p)?,
             })
         })
         .collect())

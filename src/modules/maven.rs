@@ -88,7 +88,7 @@ fn get_wrapper_properties_file(context: &Context, recursive: bool) -> Option<Str
 
     // Try current directory first
     if context.try_begin_scan()?.set_folders(&[".mvn"]).is_match()
-        && let Some(properties) = read_wrapper_properties(&context.current_dir)
+        && let Some(properties) = read_wrapper_properties(context.physical_dir.as_deref()?)
     {
         return Some(properties);
     }

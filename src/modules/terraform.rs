@@ -6,7 +6,7 @@ use crate::utils;
 
 use crate::formatter::VersionFormatter;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Creates a module with the current Terraform version and workspace
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
@@ -76,8 +76,9 @@ fn get_terraform_workspace(context: &Context) -> Option<String> {
 
     // Data directory containing current workspace can be overwritten by an env var
     let datadir = match context.get_env("TF_DATA_DIR") {
-        Some(s) => PathBuf::from(s),
-        None => context.current_dir.join(".terraform"),
+        Some(s) if Path::new(&s).is_absolute() => PathBuf::from(s),
+        Some(s) => context.physical_dir.as_ref()?.join(s),
+        None => context.physical_dir.as_ref()?.join(".terraform"),
     };
     match utils::read_file(datadir.join("environment")) {
         Err(ref e) if e.kind() == io::ErrorKind::NotFound => Some("default".to_string()),

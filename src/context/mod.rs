@@ -6,6 +6,7 @@ use crate::utils::{CommandOutput, PathExt, read_file};
 use crate::modules;
 use crate::utils;
 use clap::Parser;
+use clap::builder::{OsStringValueParser, TypedValueParser};
 use gix::{Repository, ThreadSafeRepository};
 #[cfg(test)]
 use std::collections::HashMap;
@@ -49,12 +50,10 @@ pub struct Context<'a> {
     /// The path of the configuration file that was loaded, if any.
     config_file_path: Option<PathBuf>,
 
-    /// The current working directory that starship is being called in.
-    pub current_dir: PathBuf,
+    /// Canonical filesystem directory, absent for virtual or inaccessible locations.
+    pub physical_dir: Option<PathBuf>,
 
-    /// A logical directory path which should represent the same directory as `current_dir`,
-    /// though may appear different.
-    /// E.g. when navigating to a `PSDrive` in `PowerShell`, or a path without symlinks resolved.
+    /// Shell spelling for display, including symlinks and provider paths.
     pub logical_dir: PathBuf,
 
     /// A struct containing directory contents in a lookup-optimized format.
@@ -109,23 +108,28 @@ impl<'a> Context<'a> {
     pub fn new(arguments: Properties, target: Target) -> Self {
         let shell = Context::get_shell();
 
-        // Retrieve the "current directory".
-        // If the path argument is not set fall back to the OS current directory.
-        let path = arguments
-            .path
-            .clone()
-            .or_else(|| env::current_dir().ok())
-            .or_else(|| env::var("PWD").map(PathBuf::from).ok())
-            .or_else(|| arguments.logical_path.clone())
-            .unwrap_or_default();
-
-        // Retrieve the "logical directory".
-        // If the path argument is not set fall back to the PWD env variable set by many shells
-        // or to the other path.
+        // Only an omitted path permits discovery from the process environment.
+        let pwd = || {
+            env::var_os("PWD")
+                .map(PathBuf::from)
+                .filter(|p| !p.as_os_str().is_empty())
+        };
+        let (path, default_logical) = match &arguments.path {
+            Some(path) => (path.clone(), None),
+            None => {
+                let pwd = pwd();
+                let path = env::current_dir()
+                    .ok()
+                    .or_else(|| pwd.clone())
+                    .unwrap_or_default();
+                (path, pwd)
+            }
+        };
         let logical_path = arguments
             .logical_path
             .clone()
-            .or_else(|| env::var("PWD").map(PathBuf::from).ok())
+            .filter(|path| !path.as_os_str().is_empty())
+            .or(default_logical)
             .unwrap_or_else(|| path.clone());
 
         Self::new_with_shell_and_path(
@@ -171,8 +175,7 @@ impl<'a> Context<'a> {
 
         // Canonicalize the current path to resolve symlinks, etc.
         // NOTE: On Windows this may convert the path to extended-path syntax.
-        let current_dir = Context::expand_tilde(path);
-        let current_dir = dunce::canonicalize(&current_dir).unwrap_or(current_dir);
+        let physical_dir = Self::canonical_dir(path);
         let logical_dir = logical_path;
 
         let root_config = config
@@ -186,7 +189,7 @@ impl<'a> Context<'a> {
             config,
             config_file_path,
             properties,
-            current_dir,
+            physical_dir,
             logical_dir,
             dir_contents: OnceLock::new(),
             git_repo: OnceLock::new(),
@@ -241,11 +244,21 @@ impl<'a> Context<'a> {
         self.env.get_env_os(key)
     }
 
+    pub(crate) fn canonical_dir(path: PathBuf) -> Option<PathBuf> {
+        if path.as_os_str().is_empty() {
+            return None;
+        }
+        dunce::canonicalize(Self::expand_tilde(path))
+            .ok()
+            .filter(|dir| dir.is_dir())
+    }
+
     /// Convert a `~` in a path to the home directory
     pub fn expand_tilde(dir: PathBuf) -> PathBuf {
-        if dir.starts_with("~") {
-            let without_home = dir.strip_prefix("~").unwrap();
-            return utils::home_dir().unwrap().join(without_home);
+        if let Ok(without_home) = dir.strip_prefix("~")
+            && let Some(home) = utils::home_dir()
+        {
+            return home.join(without_home);
         }
         dir
     }
@@ -345,14 +358,15 @@ impl<'a> Context<'a> {
     /// methods.
     pub fn begin_ancestor_scan(&'a self) -> ScanAncestors<'a> {
         ScanAncestors {
-            path: &self.current_dir,
+            path: self.physical_dir.as_deref(),
             files: &[],
             folders: &[],
         }
     }
 
     /// Will lazily get repo root and branch when a module requests it.
-    pub fn get_git_repo(&self) -> Result<&GitRepo, &gix::Error> {
+    pub fn get_git_repo(&self) -> Option<&GitRepo> {
+        let dir = self.physical_dir.as_deref()?;
         self.git_repo
             .get_or_init(|| -> Result<GitRepo, gix::Error> {
                 // Load all the configuration as it affects aspects of the
@@ -364,7 +378,7 @@ impl<'a> Context<'a> {
 
                 let shared_repo =
                     match ThreadSafeRepository::discover_with_environment_overrides_opts(
-                        &self.current_dir,
+                        dir,
                         gix::discover::upwards::Options {
                             match_ceiling_dir_or_error: false,
                             ..Default::default()
@@ -409,6 +423,7 @@ impl<'a> Context<'a> {
                 })
             })
             .as_ref()
+            .ok()
     }
 
     /// Will lazily discover Jujutsu repo root when a module requests it.
@@ -433,7 +448,9 @@ impl<'a> Context<'a> {
             .get_or_init(|| {
                 let timeout = self.root_config.scan_timeout;
                 DirContents::from_path_with_timeout(
-                    &self.current_dir,
+                    self.physical_dir
+                        .as_deref()
+                        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?,
                     Duration::from_millis(timeout),
                     self.root_config.follow_symlinks,
                 )
@@ -501,7 +518,7 @@ impl<'a> Context<'a> {
             return None;
         }
 
-        read_file(self.current_dir.join(file_name)).ok()
+        read_file(self.physical_dir.as_ref()?.join(file_name)).ok()
     }
 
     /// Return the path of the configuration file that was loaded for this context, if any.
@@ -859,7 +876,7 @@ impl<'a> ScanDir<'a> {
 /// Scans the ancestors of a given path until a directory containing one of the given files or
 /// folders is found.
 pub struct ScanAncestors<'a> {
-    path: &'a Path,
+    path: Option<&'a Path>,
     files: &'a [&'a str],
     folders: &'a [&'a str],
 }
@@ -882,7 +899,7 @@ impl<'a> ScanAncestors<'a> {
     ///
     /// The scan does not cross device boundaries.
     pub fn scan(&self) -> Option<PathBuf> {
-        let path = self.path;
+        let path = self.path?;
         let initial_device_id = path.device_id();
 
         // We want to avoid reallocations during the search so we pre-allocate a buffer with enough
@@ -989,12 +1006,12 @@ pub struct Properties {
     /// The width of the current interactive terminal.
     #[clap(short = 'w', long, default_value_t=default_width(), value_parser=parse_width)]
     terminal_width: usize,
-    /// The path that the prompt should render for.
-    #[clap(short, long)]
+    /// The filesystem path to render for. Pass an empty value for a virtual location.
+    #[clap(short, long, value_parser = OsStringValueParser::new().map(PathBuf::from))]
     path: Option<PathBuf>,
     /// The logical path that the prompt should render for.
-    /// This path should be a virtual/logical representation of the PATH argument.
-    #[clap(short = 'P', long)]
+    /// This may be a provider path or a path containing symlinks.
+    #[clap(short = 'P', long, value_parser = OsStringValueParser::new().map(PathBuf::from))]
     logical_path: Option<PathBuf>,
     /// The execution duration of the last command, in milliseconds
     #[clap(short = 'd', long)]
@@ -1026,17 +1043,18 @@ impl Default for Properties {
     }
 }
 
-/// Parse String, but treat empty strings as `None`
-fn parse_trim<F: FromStr>(value: &str) -> Option<Result<F, F::Err>> {
+/// Parse a value after trimming it, treating an empty value as `None`.
+fn parse_trimmed<F: FromStr>(value: &str) -> Result<Option<F>, F::Err> {
     let value = value.trim();
     if value.is_empty() {
-        return None;
+        Ok(None)
+    } else {
+        value.parse().map(Some)
     }
-    Some(F::from_str(value))
 }
 
 fn parse_i64(value: &str) -> Result<i64, ParseIntError> {
-    parse_trim(value).unwrap_or(Ok(0))
+    Ok(parse_trimmed(value)?.unwrap_or(0))
 }
 
 fn default_width() -> usize {
@@ -1044,7 +1062,7 @@ fn default_width() -> usize {
 }
 
 fn parse_width(width: &str) -> Result<usize, ParseIntError> {
-    parse_trim(width).unwrap_or_else(|| Ok(default_width()))
+    Ok(parse_trimmed(width)?.unwrap_or_else(default_width))
 }
 
 #[cfg(test)]
@@ -1072,6 +1090,102 @@ mod tests {
             assert!(Properties::try_parse_from(["starship", flag, "--jobs"]).is_err());
             assert!(Properties::try_parse_from(["starship", flag, "--not-a-number"]).is_err());
         }
+    }
+
+    #[test]
+    fn properties_accept_empty_path_values() {
+        let properties = Properties::try_parse_from([
+            "starship",
+            "--path=",
+            "--logical-path=Alias:\\",
+            "--jobs=0",
+        ])
+        .unwrap();
+
+        assert_eq!(properties.path, Some(PathBuf::new()));
+        assert_eq!(properties.logical_path, Some(PathBuf::from("Alias:\\")));
+    }
+
+    #[test]
+    fn properties_trim_numeric_values_and_default_empty_ones() {
+        let properties = Properties::try_parse_from([
+            "starship",
+            "--jobs=",
+            "--terminal-width= 123 ",
+            "--shlvl= 4 ",
+        ])
+        .unwrap();
+
+        assert_eq!(properties.jobs, 0);
+        assert_eq!(properties.terminal_width, 123);
+        assert_eq!(properties.shlvl, Some(4));
+
+        let properties = Properties::try_parse_from(["starship", "--terminal-width=   "]).unwrap();
+        assert_eq!(properties.terminal_width, default_width());
+        assert!(Properties::try_parse_from(["starship", "--jobs=not-a-number"]).is_err());
+    }
+
+    #[test]
+    fn omitted_path_uses_process_directory() -> io::Result<()> {
+        let context = Context::new(Properties::default(), Target::Main);
+        assert_eq!(
+            context.physical_dir,
+            Some(dunce::canonicalize(env::current_dir()?)?)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn virtual_location_does_not_scan_a_real_project() -> io::Result<()> {
+        let project = env::current_dir()?;
+        let properties = Properties::try_parse_from([
+            OsString::from("starship"),
+            OsString::from("--path="),
+            OsString::from("--logical-path"),
+            project.clone().into_os_string(),
+        ])
+        .unwrap();
+        let context = Context::new(properties, Target::Main);
+        assert_eq!(context.logical_dir, project);
+        assert!(context.try_begin_scan().is_none());
+        assert!(
+            context
+                .begin_ancestor_scan()
+                .set_files(&["Cargo.toml"])
+                .scan()
+                .is_none()
+        );
+        assert!(context.read_file_from_pwd("Cargo.toml").is_none());
+        assert!(context.get_git_repo().is_none());
+        assert!(context.get_jj_repo().is_none());
+        assert!(matches!(
+            context.command("git").run(),
+            Err(crate::utils::CommandError::MissingWorkingDirectory)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn file_is_not_a_physical_directory() -> io::Result<()> {
+        let file = tempfile::NamedTempFile::new()?;
+        assert_eq!(Context::canonical_dir(file.path().to_path_buf()), None);
+        Ok(())
+    }
+
+    #[test]
+    fn context_constructor_preserves_virtual_location() {
+        let properties = Properties::try_parse_from([
+            "starship",
+            "--path=",
+            "--logical-path=Alias:\\",
+            "--jobs=0",
+        ])
+        .unwrap();
+
+        let context = Context::new(properties, Target::Main);
+
+        assert_eq!(context.physical_dir, None);
+        assert_eq!(context.logical_dir, PathBuf::from("Alias:\\"));
     }
 
     #[test]
@@ -1442,11 +1556,11 @@ mod tests {
             Env::default(),
         );
 
-        assert_ne!(context.current_dir, context.logical_dir);
+        assert_ne!(context.physical_dir.as_ref(), Some(&context.logical_dir));
 
         let expected_current_dir =
             dunce::canonicalize(path_actual.join("yyy")).expect("canonicalize");
-        assert_eq!(expected_current_dir, context.current_dir);
+        assert_eq!(Some(expected_current_dir), context.physical_dir);
 
         let expected_logical_dir = test_path;
         assert_eq!(expected_logical_dir, context.logical_dir);
@@ -1467,17 +1581,14 @@ mod tests {
             Env::default(),
         );
 
-        let expected_current_dir = &test_path;
-        assert_eq!(expected_current_dir, &context.current_dir);
+        assert_eq!(context.physical_dir, None);
 
         let expected_logical_dir = &test_path;
         assert_eq!(expected_logical_dir, &context.logical_dir);
     }
 
     #[test]
-    fn context_constructor_should_fall_back_to_tilde_replacement_when_canonicalization_fails() {
-        use utils::home_dir;
-
+    fn context_constructor_preserves_logical_tilde_when_directory_is_missing() {
         // Mock navigation to a directory which does not exist on disk
         let test_path = Path::new("~/path_which_does_not_exist").to_path_buf();
         let context = Context::new_with_shell_and_path(
@@ -1489,10 +1600,7 @@ mod tests {
             Env::default(),
         );
 
-        let expected_current_dir = home_dir()
-            .expect("home_dir")
-            .join("path_which_does_not_exist");
-        assert_eq!(expected_current_dir, context.current_dir);
+        assert_eq!(context.physical_dir, None);
 
         let expected_logical_dir = test_path;
         assert_eq!(expected_logical_dir, context.logical_dir);
@@ -1589,6 +1697,6 @@ mod tests {
 
         let expected_path = Path::new(r"C:\");
 
-        assert_eq!(&context.current_dir, expected_path);
+        assert_eq!(context.physical_dir.as_deref(), Some(expected_path));
     }
 }

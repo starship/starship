@@ -36,15 +36,15 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut module = context.new_module("directory");
     let config: DirectoryConfig = DirectoryConfig::try_load(module.config);
 
-    let home_dir = context
-        .get_home()
-        .expect("Unable to determine HOME_DIR for user");
-    let physical_dir = &context.current_dir;
-    let display_dir = if config.use_logical_path {
-        &context.logical_dir
-    } else {
-        &context.current_dir
+    let home_dir = context.get_home();
+    let physical_dir = context.physical_dir.as_deref();
+    let display_dir = match physical_dir {
+        Some(dir) if !config.use_logical_path => dir,
+        _ => context.logical_dir.as_path(),
     };
+    if display_dir.as_os_str().is_empty() {
+        return None;
+    }
 
     log::debug!("Home dir: {home_dir:?}");
     log::debug!("Physical dir: {physical_dir:?}");
@@ -57,13 +57,13 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     // Attempt repository path contraction (if we are in a git repository)
     // Otherwise use the logical path, automatically contracting
     let repo = if config.truncate_to_repo || highlight_repo_root {
-        context.get_git_repo().ok()
+        context.get_git_repo()
     } else {
         None
     };
     let dir_string = if config.truncate_to_repo {
         repo.and_then(|r| r.workdir.as_ref())
-            .filter(|&root| root != &home_dir)
+            .filter(|&root| Some(root) != home_dir.as_ref())
             .and_then(|root| contract_repo_path(display_dir, root))
     } else {
         None
@@ -72,11 +72,27 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let mut is_truncated = dir_string.is_some();
 
     // the home directory if required.
-    let dir_string = dir_string
-        .unwrap_or_else(|| contract_path(display_dir, &home_dir, config.home_symbol).to_string());
+    let contracted_home_dir = home_dir.as_deref().map_or_else(
+        || display_dir.to_slash_lossy(),
+        |home| contract_path(display_dir, home, config.home_symbol),
+    );
+    let dir_string = dir_string.unwrap_or_else(|| contracted_home_dir.to_string());
 
     #[cfg(windows)]
     let dir_string = remove_extended_path_prefix(dir_string);
+
+    // Path components can discard the trailing separator of a provider root.
+    let dir_string = if physical_dir.is_none()
+        && display_dir.parent().is_none()
+        && display_dir
+            .to_string_lossy()
+            .ends_with(std::path::MAIN_SEPARATOR)
+        && !dir_string.ends_with('/')
+    {
+        format!("{dir_string}/")
+    } else {
+        dir_string
+    };
 
     // Apply path substitutions
     let dir_string = match substitute_path(dir_string.clone(), &config.substitutions) {
@@ -101,7 +117,6 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         // fish-style path contraction together
         if config.fish_style_pwd_dir_length > 0 && config.substitutions_empty() {
             // If user is using fish style path, we need to add the segment first
-            let contracted_home_dir = contract_path(display_dir, &home_dir, config.home_symbol);
             to_fish_style(
                 config.fish_style_pwd_dir_length as usize,
                 &contracted_home_dir,
@@ -172,7 +187,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                 "before_root_path" => Some(Ok(path_vec[0].as_str())),
                 "repo_root" => Some(Ok(path_vec[1].as_str())),
                 "read_only" => {
-                    if is_readonly_dir(physical_dir) {
+                    if physical_dir.is_some_and(is_readonly_dir) {
                         Some(Ok(config.read_only))
                     } else {
                         None
@@ -1666,6 +1681,22 @@ mod tests {
             Color::Cyan.bold().paint(convert_path_sep("…\\temp"))
         ));
         assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn virtual_location_uses_logical_path_in_both_display_modes() {
+        for use_logical_path in [true, false] {
+            let actual = ModuleRenderer::new("directory")
+                .config(toml::toml! {
+                    [directory]
+                    use_logical_path = (use_logical_path)
+                    format = "$path$read_only"
+                })
+                .path(PathBuf::new())
+                .logical_path(convert_path_sep("Env:/"))
+                .collect();
+            assert_eq!(actual, Some(convert_path_sep("Env:/")));
+        }
     }
 
     #[test]
