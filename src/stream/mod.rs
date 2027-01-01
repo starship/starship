@@ -23,7 +23,7 @@ use crate::parallel::WORKERS;
 use crate::print::{self, DUMB_TERMINAL_PROMPT, Plan};
 use crate::segment::Segment;
 
-use bus::{Bus, Estimate, Span};
+use bus::{Bus, Estimate, Rendering, Span};
 use timings::Timings;
 
 /// The main prompt and the right one.
@@ -363,16 +363,16 @@ struct Slot {
 
 #[derive(Clone, Copy)]
 enum State {
-    /// Rendering for this prompt.
-    Rendering,
-    /// Rendering again.
-    Refreshing,
+    /// Rendering for this prompt, since then.
+    Rendering(Instant),
+    /// Rendering again, since then.
+    Refreshing(Instant),
     /// Rendered, to render again once the wall clock reads this, if ever.
     Rendered(Option<Duration>),
 }
 
 impl Slot {
-    fn new(module: &str, estimate: Option<Estimate>) -> Self {
+    fn new(module: &str, estimate: Option<Estimate>, start: Instant) -> Self {
         Self {
             shown: Vec::new(),
             period: None,
@@ -382,7 +382,15 @@ impl Slot {
                 Duration::MAX
             },
             estimate,
-            state: State::Rendering,
+            state: State::Rendering(start),
+        }
+    }
+
+    /// Since when it has been rendering, if it is.
+    const fn since(&self) -> Option<Instant> {
+        match self.state {
+            State::Rendering(since) | State::Refreshing(since) => Some(since),
+            State::Rendered(_) => None,
         }
     }
 
@@ -390,19 +398,19 @@ impl Slot {
     const fn due(&self) -> Option<Duration> {
         match self.state {
             State::Rendered(due) => due,
-            State::Rendering | State::Refreshing => None,
+            State::Rendering(_) | State::Refreshing(_) => None,
         }
     }
 
     /// Starts rendering again if the wall clock has reached its time, or has
     /// been set back more than a period before it.
-    fn refresh(&mut self, wall: Duration) -> bool {
+    fn refresh(&mut self, now: Instant, wall: Duration) -> bool {
         let due = self
             .due()
             .zip(self.period)
             .is_some_and(|(due, period)| due <= wall || due > wall.saturating_add(period));
         if due {
-            self.state = State::Refreshing;
+            self.state = State::Refreshing(now);
         }
         due
     }
@@ -427,7 +435,7 @@ impl Slot {
         let changed = self.shown != segments;
         self.shown = segments;
         self.period = period;
-        if let State::Rendering = self.state {
+        if let State::Rendering(_) = self.state {
             let measured = if changed {
                 Estimate::Changed(took)
             } else {
@@ -473,7 +481,7 @@ impl<'a> Session<'a> {
         let slots = names
             .iter()
             .zip(estimates)
-            .map(|(name, estimate)| Slot::new(name, estimate))
+            .map(|(name, estimate)| Slot::new(name, estimate, clock.start))
             .collect();
         let fallback = Duration::from_millis(configuration.bus.fallback);
         Self {
@@ -512,7 +520,7 @@ impl<'a> Session<'a> {
 
             let wall = self.clock.wall(now);
             for (position, slot) in self.slots.iter_mut().enumerate() {
-                if slot.refresh(wall) {
+                if slot.refresh(now, wall) {
                     renderer.render(position);
                 }
             }
@@ -547,8 +555,15 @@ impl<'a> Session<'a> {
         if whole && !self.rendered() {
             return None;
         }
-        let rendering = |slot: &Slot| !matches!(slot.state, State::Rendered(_));
-        self.bus.departure(now, self.slots.iter().any(rendering))
+        // Without async, whatever refreshes is waited for like the first time.
+        let adaptive = configuration.enabled;
+        let rendering = self.slots.iter().filter_map(|slot| {
+            Some(Rendering {
+                since: slot.since()?,
+                estimate: slot.estimate.filter(|_| adaptive),
+            })
+        });
+        self.bus.departure(now, rendering)
     }
 
     fn draw(&mut self, now: Instant, output: &mut impl Sink) -> io::Result<()> {
@@ -568,7 +583,7 @@ impl<'a> Session<'a> {
     fn rendered(&self) -> bool {
         self.slots
             .iter()
-            .all(|slot| !matches!(slot.state, State::Rendering))
+            .all(|slot| !matches!(slot.state, State::Rendering(_)))
     }
 
     /// Whether nothing is left to render, or to draw.
@@ -1274,12 +1289,12 @@ mod tests {
     }
 
     /// Modules that each render once, telling themselves apart.
-    fn distinct(renders: impl IntoIterator<Item = (u64, bool)>) -> Vec<Module> {
+    fn distinct(renders: impl IntoIterator<Item = (Option<Estimate>, u64, bool)>) -> Vec<Module> {
         renders
             .into_iter()
             .zip(DISTINCT)
-            .map(|((took, shows), output)| Module {
-                previous: None,
+            .map(|((previous, took, shows), output)| Module {
+                previous,
                 period: None,
                 right: false,
                 renders: vec![(took, if shows { output } else { "" })],
@@ -1292,7 +1307,53 @@ mod tests {
 
         #[test]
         fn a_stream_shows_its_modules_faithfully_and_promptly(scenario in scenario()) {
-            check(&scenario, &scenario.simulate())?;
+            let simulated = scenario.simulate();
+            check(&scenario, &simulated)?;
+
+            // Without async, what any module did for the previous prompt makes
+            // no difference.
+            if !scenario.asynchronous {
+                let mut unmeasured = scenario.clone();
+                for module in &mut unmeasured.modules {
+                    module.previous = None;
+                }
+                prop_assert_eq!(&simulated.events, &unmeasured.simulate().events);
+            }
+        }
+
+        /// When every module does what it did before, no other way
+        /// to draw it has less waiting.
+        #[test]
+        fn true_estimates_make_for_the_least_waiting(
+            modules in prop::collection::vec((0_u64..300, any::<bool>()), 1..=DISTINCT.len()),
+            fallback in 10_u64..100,
+        ) {
+            let modules = distinct(modules.into_iter().map(|(took, shows)| {
+                let span = Span::from(milliseconds(took));
+                let previous = if shows {
+                    Estimate::Changed(span)
+                } else {
+                    Estimate::Unchanged(span)
+                };
+                (Some(previous), took, shows)
+            }));
+            let simulated = Scenario::plain(modules.clone(), fallback).simulate();
+            let drawn = simulated.mains();
+            let mut landings: Vec<(u64, &str)> = visible(&modules)
+                .into_iter()
+                .map(|(took, output)| (took.as_millis().try_into().unwrap(), output))
+                .collect();
+            landings.sort_unstable();
+            let waited: u64 = landings
+                .iter()
+                .map(|(took, output)| {
+                    let (at, _) = drawn.iter().find(|(_, main)| main.contains(output)).unwrap();
+                    at - took
+                })
+                .sum();
+            let took: Vec<u64> = landings.iter().map(|&(took, _)| took).collect();
+
+            prop_assert_eq!(bus::tests::least_waiting(fallback, &took), drawn[0].0 + waited, "{:?}", drawn);
         }
 
         /// Modules never measured are waited for until the fallback, and the
@@ -1302,7 +1363,7 @@ mod tests {
             took in prop::collection::vec(0_u64..120, 1..=DISTINCT.len()),
             fallback in 10_u64..100,
         ) {
-            let modules = distinct(took.iter().map(|&took| (took, true)));
+            let modules = distinct(took.iter().map(|&took| (None, took, true)));
             let simulated = Scenario::plain(modules.clone(), fallback).simulate();
             let (first_paint, [prompt, _]) = simulated.drawn().next().unwrap();
             let rendered: String = visible(&modules)
@@ -1349,7 +1410,7 @@ mod tests {
             ),
             (39, true, "the clock set back by more than a period"),
         ] {
-            assert_eq!(due, due_at_100().refresh(at(wall)), "{why}");
+            assert_eq!(due, due_at_100().refresh(now, at(wall)), "{why}");
         }
         // Looked for as its time comes, and meanwhile every second, in case
         // the clock is set before then.

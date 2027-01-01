@@ -257,6 +257,43 @@ refresh = 20
     assert!(exit(&mut child).success());
 }
 
+/// A module that showed nothing in a session's last prompt does not hold up the
+/// first paint of the next, as one never measured would for the fallback.
+#[test]
+fn a_session_remembers_what_its_modules_did() {
+    let directory = TempDir::new().unwrap();
+    let configuration = r#"
+add_newline = false
+format = "first${custom.slow}"
+[async.bus]
+fallback = 60_000
+[custom.slow]
+command = "[ -e second ] || exit 0; until [ -e painted ]; do sleep 0.01; done; echo slow"
+shell = ["/bin/sh"]
+when = true
+ignore_timeout = true
+format = "$output"
+"#;
+    let start = || {
+        let mut command = stream(directory.path(), configuration);
+        let mut child = spawn(command.env("STARSHIP_SESSION_KEY", "session"));
+        let output = BufReader::new(child.stdout.take().unwrap());
+        (child, output)
+    };
+    let (mut child, mut output) = start();
+    assert_eq!(["first", ""], prompts(&mut output).each_ref());
+    assert!(exit(&mut child).success());
+
+    fs::write(directory.path().join("second"), "").unwrap();
+    let started = Instant::now();
+    let (mut child, mut output) = start();
+    assert_eq!(["first", ""], prompts(&mut output).each_ref());
+    assert!(started.elapsed() < TIMEOUT, "it waited for the fallback");
+    fs::write(directory.path().join("painted"), "").unwrap();
+    assert_eq!(["firstslow", ""], prompts(&mut output).each_ref());
+    assert!(exit(&mut child).success());
+}
+
 /// Slow modules get threads of their own, but not past a limit set on purpose.
 #[test]
 fn a_thread_limit_holds_for_modules_known_to_be_slow() {

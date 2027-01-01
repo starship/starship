@@ -2060,7 +2060,7 @@
       "type": "object",
       "properties": {
         "fallback": {
-          "description": "How long, in milliseconds, a redraw waits for modules still rendering.",
+          "description": "How long, in milliseconds, a draw waits at most for modules still\nrendering. It waits this long for one never measured.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0,

@@ -38,7 +38,8 @@ impl Default for AsynchronousConfig {
 )]
 #[serde(default)]
 pub struct BusConfig {
-    /// How long, in milliseconds, a redraw waits for modules still rendering.
+    /// How long, in milliseconds, a draw waits at most for modules still
+    /// rendering. It waits this long for one never measured.
     pub fallback: u64,
 }
 
