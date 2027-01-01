@@ -401,18 +401,24 @@ starship_fake() {{
     if [[ "$1" == "time" ]]; then echo 1000; return; fi
     printf 'ARGS:%s\n' "$*" >&2
 }}
+# Hide BASH_VERSION so the script takes the DEBUG trap branch on any bash
+# version, including 4.4 and newer.
+unset BASH_VERSION
 {init}
-# On Bash versions before 4.4 the init installed a DEBUG trap. Clear it so
-# the harness's own commands do not retrigger starship_preexec, then drive
-# preexec/precmd by hand in the same order the trap and PROMPT_COMMAND do.
-trap - DEBUG
+# Keep the DEBUG trap installed: it fires on the prompt functions below, the
+# same way it fires when bash runs PROMPT_COMMAND and an empty command line.
 # Draw the first prompt.
 starship_precmd_pre
 starship_precmd_post
-# Run a failing command. Bash versions before 4.4 have no PS0; their DEBUG
-# trap runs starship_preexec before the command, so call it the same way.
-starship_preexec
+# Run a failing command through the trap, then draw the prompt.
 false
+starship_precmd_pre
+starship_precmd_post
+# Press Enter on an empty line, then draw the prompt.
+starship_precmd_pre
+starship_precmd_post
+# Run a failing pipeline through the trap, then draw the prompt.
+true | false | true
 starship_precmd_pre
 starship_precmd_post
 # Press Enter on an empty line, then draw the prompt.
@@ -440,9 +446,13 @@ exit 0
             .filter(|args| args.contains("--status="))
             .collect();
 
-        assert_eq!(prompts.len(), 3, "{}", output.stderr);
+        assert_eq!(prompts.len(), 5, "{}", output.stderr);
         assert!(prompts[0].contains("--status=0"), "{}", prompts[0]);
         assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
         assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
+        assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
+        assert!(prompts[3].contains("--pipestatus=0 1 0"), "{}", prompts[3]);
+        assert!(prompts[4].contains("--status=0"), "{}", prompts[4]);
+        assert!(prompts[4].contains("--pipestatus=0"), "{}", prompts[4]);
     }
 }

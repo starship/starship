@@ -20,6 +20,12 @@ starship_preexec() {
     # Save previous command's last argument, otherwise it will be set to "starship_preexec"
     local PREV_LAST_ARG=$1
 
+    # The DEBUG trap also fires for the prompt command itself. Ignore it, so an
+    # empty command line does not look like a command that set the start time.
+    case "${BASH_COMMAND-}" in
+        starship_precmd|starship_precmd_pre|starship_precmd_post) return ;;
+    esac
+
     # Avoid restarting the timer for commands in the same pipeline
     if [ "${STARSHIP_PREEXEC_READY:-}" = "true" ]; then
         STARSHIP_PREEXEC_READY=false
