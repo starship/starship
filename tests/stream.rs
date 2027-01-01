@@ -1,17 +1,21 @@
-//! `starship prompt --stream` as the process a shell runs, and when that
-//! ends. What it draws is tested beside the code that draws it.
+//! `starship prompt --stream` as the process a shell runs: when it ends, and
+//! what it takes with it. What it draws is tested beside the code that draws
+//! it.
 #![cfg(unix)]
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::ops::{Deref, DerefMut};
 use std::os::fd::AsFd;
+use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use nix::sys::signal::{self, Signal};
+use nix::unistd::Pid;
 use tempfile::TempDir;
 
 /// Generous, as a busy machine is slow without being wrong.
@@ -48,7 +52,8 @@ fn stream(directory: &Path, configuration: &str) -> Command {
     command
 }
 
-/// A running stream, ended should the test fail before it ends on its own.
+/// A running stream, ended with the commands of its modules should the test
+/// fail before it ends on its own.
 struct Stream(Child);
 
 impl Deref for Stream {
@@ -67,8 +72,13 @@ impl DerefMut for Stream {
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        // Once waited for, its ID can be another's.
+        if let Ok(None) = self.0.try_wait() {
+            // It leads the group its commands join, once it has started.
+            let _ = signal::killpg(Pid::from_raw(self.0.id().cast_signed()), Signal::SIGKILL);
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
     }
 }
 
@@ -104,7 +114,8 @@ fn prompts(stream: &mut BufReader<impl Read + AsFd>) -> [String; 2] {
     })
 }
 
-/// A prompt whose module creates `running`, then never finishes.
+/// A prompt whose module writes the ID of its process to `running`, then
+/// never finishes.
 fn never_finishing(asynchronous: bool) -> String {
     format!(
         r#"
@@ -113,7 +124,7 @@ format = "first${{custom.slow}}"
 [async]
 enabled = {asynchronous}
 [custom.slow]
-command = 'touch running; exec sleep 60'
+command = 'echo $$ > running.new; mv running.new running; exec sleep 60'
 shell = ["/bin/sh"]
 when = true
 ignore_timeout = true
@@ -121,8 +132,17 @@ ignore_timeout = true
     )
 }
 
+/// The process [`never_finishing`] runs in `directory`, once it does.
+fn running(directory: &Path) -> Pid {
+    let path = directory.join("running");
+    let line = wait_for("the module to run", || {
+        BufReader::new(fs::File::open(&path).ok()?).lines().next()
+    });
+    Pid::from_raw(line.unwrap().trim().parse().unwrap())
+}
+
 #[test]
-fn a_stream_ends_once_nothing_reads_it() {
+fn a_stream_and_its_commands_end_once_nothing_reads_it() {
     for asynchronous in [true, false] {
         let directory = TempDir::new().unwrap();
         let mut child = spawn(&mut stream(
@@ -133,12 +153,51 @@ fn a_stream_ends_once_nothing_reads_it() {
         if asynchronous {
             assert_eq!(["first", ""], prompts(&mut output).each_ref());
         }
-        wait_for("the module to run", || {
-            directory.path().join("running").exists().then_some(())
-        });
+        let command = running(directory.path());
         assert_eq!(None, child.try_wait().unwrap(), "it streams while read");
 
         drop(output);
         assert!(exit(&mut child).success());
+        wait_for("the module's command to end", || {
+            signal::kill(command, None).is_err().then_some(())
+        });
     }
+}
+
+/// An interactive shell makes the first process of a pipeline lead the group
+/// of all of them, so a stream ending must not end the rest of its group.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "a neighbor, not a module's")]
+fn a_finished_stream_leaves_the_rest_of_its_pipeline_alone() {
+    let directory = TempDir::new().unwrap();
+    // Renders until the neighbor has joined the group, which must still exist.
+    let configuration = r#"
+add_newline = false
+format = "${custom.waiting}"
+[async]
+enabled = false
+[custom.waiting]
+command = "until [ -e joined ]; do sleep 0.01; done; printf done"
+shell = ["/bin/sh"]
+when = true
+ignore_timeout = true
+format = "$output"
+"#;
+    let mut child = spawn(stream(directory.path(), configuration).process_group(0));
+    let mut neighbor = Command::new("/bin/sh")
+        .args(["-c", "cat; exit 7"])
+        .process_group(child.id().cast_signed())
+        .stdin(child.stdout.take().unwrap())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    fs::write(directory.path().join("joined"), "").unwrap();
+    assert!(exit(&mut child).success());
+    let mut read = neighbor.stdout.take().unwrap();
+    assert_eq!(
+        ["done", ""],
+        prompts(&mut BufReader::new(&mut read)).each_ref()
+    );
+    assert_eq!(Some(7), exit(&mut neighbor).code(), "ended by a signal");
 }
