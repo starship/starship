@@ -37,7 +37,7 @@
     },
     "follow_symlinks": {
       "type": "boolean",
-      "default": true
+      "default": false
     },
     "palette": {
       "type": [
