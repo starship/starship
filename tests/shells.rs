@@ -26,6 +26,8 @@ use tempfile::TempDir;
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// How long a shell draws nothing before it counts as done.
 const QUIET: Duration = Duration::from_millis(250);
+/// How long a screen stays up before it counts as seen.
+const SEEN: Duration = Duration::from_millis(20);
 const COLUMNS: usize = 80;
 const LINES: usize = 24;
 
@@ -239,6 +241,8 @@ struct Session {
     columns: usize,
     /// What the screen shows above the prompt.
     above: Vec<u8>,
+    /// What was seen since the shell was last asked for something.
+    seen: Vec<Picture>,
     /// What the shell is to tell starship, in fish's words.
     arguments: Vec<&'static str>,
 }
@@ -278,6 +282,7 @@ impl Session {
             terminal: Terminal::new(COLUMNS),
             columns: COLUMNS,
             above: Vec::new(),
+            seen: Vec::new(),
             arguments: vec!["--status=0"],
         }
     }
@@ -286,6 +291,7 @@ impl Session {
     fn read(&mut self) {
         let mut bytes = [0; 4096];
         let mut last = Instant::now();
+        let mut drew = false;
         while last.elapsed() < QUIET {
             match self.pty.reader().read(&mut bytes) {
                 // Linux reports a shell that exited as an error.
@@ -293,8 +299,13 @@ impl Session {
                 Ok(read) => {
                     self.terminal.feed(&bytes[..read]);
                     last = Instant::now();
+                    drew = true;
                 }
                 Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                    if drew && last.elapsed() >= SEEN {
+                        self.seen.push(self.terminal.picture());
+                        drew = false;
+                    }
                     thread::sleep(Duration::from_millis(5));
                 }
                 Err(error) => panic!("{}: {error}", self.shell.name()),
@@ -350,6 +361,7 @@ impl Session {
         expected.feed(&self.prompt(typed));
         let expected = expected.picture();
         let started = Instant::now();
+        self.seen.clear();
         loop {
             self.read();
             let drawn = self.terminal.picture();
@@ -359,6 +371,22 @@ impl Session {
             assert!(
                 started.elapsed() < TIMEOUT,
                 "{} misdrew {when}: {difference}\n\ndrew:\n{drawn}\nexpected:\n{expected}",
+                self.shell.name(),
+            );
+        }
+    }
+
+    /// Asserts that the screen comes to show what [`Session::shows`] would, and
+    /// that nothing but the screens before and after is seen on the way.
+    #[track_caller]
+    fn turns_into(&mut self, typed: &str, when: &str) {
+        let before = self.terminal.picture();
+        self.shows(typed, when);
+        let after = self.terminal.picture();
+        for seen in &self.seen {
+            assert!(
+                *seen == before || *seen == after,
+                "{} flashed at {when}:\n{seen}\nbetween:\n{before}\nand:\n{after}",
                 self.shell.name(),
             );
         }
@@ -477,7 +505,7 @@ fn follows_the_keymap(shell: Shell) {
     for (key, keymap) in [("\x1b", "--keymap=default"), ("i", "--keymap=insert")] {
         session.arguments = vec!["--status=0", keymap];
         session.send(key);
-        session.shows("", keymap);
+        session.turns_into("", keymap);
     }
 }
 
