@@ -87,7 +87,7 @@ pub struct Context<'a> {
 
     /// a mock of the root directory
     #[cfg(test)]
-    pub root_dir: tempfile::TempDir,
+    pub root_dir: Arc<tempfile::TempDir>,
 
     #[cfg(feature = "battery")]
     pub battery_info_provider: &'a (dyn crate::modules::BatteryInfoProvider + Send + Sync),
@@ -196,7 +196,7 @@ impl<'a> Context<'a> {
             width,
             env,
             #[cfg(test)]
-            root_dir: tempfile::TempDir::new().unwrap(),
+            root_dir: Arc::new(tempfile::TempDir::new().unwrap()),
             #[cfg(test)]
             cmd: HashMap::new(),
             #[cfg(feature = "battery")]
@@ -1002,7 +1002,7 @@ pub enum Target {
 }
 
 /// Properties as passed on from the shell as arguments
-#[derive(Parser, Debug)]
+#[derive(Parser, Clone, Debug)]
 pub struct Properties {
     /// The status code of the previously run command as an unsigned or signed 32bit integer
     #[clap(short = 's', long = "status", allow_negative_numbers = true)]
