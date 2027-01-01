@@ -207,6 +207,34 @@ impl<'a> Context<'a> {
         }
     }
 
+    /// This context for a module that renders again: with nothing it observed
+    /// of the filesystem and repositories, which may have changed since.
+    pub(crate) fn renewed(&self) -> Self {
+        Self {
+            config: self.config.clone(),
+            config_file_path: self.config_file_path.clone(),
+            current_dir: self.current_dir.clone(),
+            logical_dir: self.logical_dir.clone(),
+            dir_contents: OnceLock::new(),
+            properties: self.properties.clone(),
+            git_repo: OnceLock::new(),
+            jj_repo: OnceLock::new(),
+            shell: self.shell,
+            target: self.target.clone(),
+            width: self.width,
+            env: self.env.clone(),
+            #[cfg(test)]
+            cmd: self.cmd.clone(),
+            #[cfg(test)]
+            root_dir: Arc::clone(&self.root_dir),
+            #[cfg(feature = "battery")]
+            battery_info_provider: self.battery_info_provider,
+            root_config: self.root_config.clone(),
+            ai_statusline_data: self.ai_statusline_data.clone(),
+            _marker: PhantomData,
+        }
+    }
+
     /// Sets the context config, overwriting the existing config
     pub fn set_config(mut self, config: toml::Table) -> Self {
         self.config = StarshipConfig::from_table(config);

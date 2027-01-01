@@ -7949,6 +7949,13 @@
         "unsafe_no_escape": {
           "type": "boolean",
           "default": false
+        },
+        "refresh": {
+          "description": "How often, in milliseconds, to run the command again while the prompt\nis shown, redrawing it if the output changes. `0` runs it once.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
         }
       },
       "additionalProperties": false

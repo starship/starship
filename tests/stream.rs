@@ -228,3 +228,31 @@ fn a_stream_reports_nothing_once_it_has_drawn() {
     let reported = reported.expect("the error output closes").unwrap();
     assert!(reported.contains("right_format"), "{reported:?}");
 }
+
+/// A prompt that refreshes lasts as long as the shell shows it, and no longer,
+/// even while nothing is written that would find the shell gone.
+#[test]
+fn a_refreshing_stream_ends_once_nothing_reads_it() {
+    let directory = TempDir::new().unwrap();
+    let configuration = r#"
+add_newline = false
+format = "${custom.count}"
+command_timeout = 10_000
+[async.bus]
+fallback = 60_000
+[custom.count]
+command = "echo >> runs; [ $(wc -l < runs) -lt 3 ] && echo early || echo late"
+shell = ["/bin/sh"]
+when = true
+format = "$output"
+refresh = 20
+"#;
+    let mut child = spawn(&mut stream(directory.path(), configuration));
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    assert_eq!(["early", ""], prompts(&mut output).each_ref());
+    assert_eq!(["late", ""], prompts(&mut output).each_ref());
+    assert_eq!(None, child.try_wait().unwrap(), "it still refreshes");
+
+    drop(output);
+    assert!(exit(&mut child).success());
+}

@@ -5,24 +5,49 @@
 //! While modules still render, the bus waits a fallback after its first
 //! change boarded, so that what lands close together is drawn together.
 
+use std::ops::Add;
 use std::time::{Duration, Instant};
 
-/// Longer than anything waits for a prompt, and short enough to add to any
-/// time without overflowing.
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+/// A span of time a stream plans with: at most a day, longer than anything a
+/// prompt waits for, and short enough that adding up as many as a stream ever
+/// holds cannot overflow. Longer ones are taken as a day.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Span(Duration);
+
+impl Span {
+    pub const MAX: Self = Self(Duration::from_secs(24 * 60 * 60));
+
+    pub const fn get(self) -> Duration {
+        self.0
+    }
+}
+
+impl From<Duration> for Span {
+    fn from(duration: Duration) -> Self {
+        Self(duration.min(Self::MAX.0))
+    }
+}
+
+impl Add<Span> for Instant {
+    type Output = Self;
+
+    fn add(self, span: Span) -> Self {
+        self + span.0
+    }
+}
 
 /// The changes waiting to be drawn.
 pub struct Bus {
-    fallback: Duration,
+    fallback: Span,
     /// When what is aboard longest boarded, if anything is.
     aboard: Option<Instant>,
 }
 
 impl Bus {
     /// The bus of a stream started at `start`, with the prompt itself aboard.
-    pub fn new(start: Instant, fallback: Duration) -> Self {
+    pub fn new(start: Instant, fallback: Span) -> Self {
         Self {
-            fallback: fallback.min(DAY),
+            fallback,
             aboard: Some(start),
         }
     }
@@ -57,7 +82,7 @@ impl Bus {
 mod tests {
     use super::*;
 
-    const FALLBACK: Duration = Duration::from_millis(50);
+    const FALLBACK: Span = Span(Duration::from_millis(50));
 
     #[test]
     fn a_bus_waits_a_fallback_for_what_still_renders() {
@@ -81,7 +106,7 @@ mod tests {
     #[test]
     fn any_fallback_a_configuration_can_hold_is_waited_for() {
         let start = Instant::now();
-        let bus = Bus::new(start, Duration::from_millis(u64::MAX));
-        assert_eq!(Some(start + DAY), bus.departure(start, true));
+        let bus = Bus::new(start, Duration::from_millis(u64::MAX).into());
+        assert_eq!(Some(start + Span::MAX), bus.departure(start, true));
     }
 }
