@@ -55,8 +55,7 @@ pub fn context_path<S: AsRef<OsStr> + ?Sized>(context: &Context, s: &S) -> PathB
 /// The largest file `read_file` is willing to read.
 const MAX_FILE_SIZE: u64 = 100 * 1024 * 1024;
 
-/// Return the string contents of a file
-pub fn read_file<P: AsRef<Path> + Debug>(file_name: P) -> Result<String> {
+fn open_bounded_file<P: AsRef<Path> + Debug>(file_name: &P) -> Result<fs::File> {
     log::trace!("Trying to read from {file_name:?}");
 
     // `O_NONBLOCK` so that the open itself cannot hang
@@ -87,6 +86,12 @@ pub fn read_file<P: AsRef<Path> + Debug>(file_name: P) -> Result<String> {
             format!("{file_name:?} is too large"),
         ));
     }
+    Ok(file)
+}
+
+/// Return the string contents of a file
+pub fn read_file<P: AsRef<Path> + Debug>(file_name: P) -> Result<String> {
+    let file = open_bounded_file(&file_name)?;
 
     // Bound the read as well, so a file that grows once it is open, or one whose
     // reported size is wrong, still cannot be read without limit.
