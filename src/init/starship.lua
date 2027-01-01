@@ -8,12 +8,19 @@ start_time = os.clock()
 end_time = 0
 curr_duration = 0
 is_line_empty = true
+redraw_count = 0
+prompt_filter_draws = 0
 
 clink.onbeginedit(function ()
   end_time = os.clock()
   if not is_line_empty then
     curr_duration = end_time - start_time
+    redraw_count = 1
+  else
+    redraw_count = redraw_count + 1
   end
+  -- Prompt filters can run again in the same edit (refilter, resize, async).
+  prompt_filter_draws = 0
 end)
 
 clink.onendedit(function (curr_line)
@@ -32,9 +39,14 @@ function starship_prompt:filter(prompt)
   if starship_preprompt_user_func ~= nil then
     starship_preprompt_user_func(prompt)
   end
+  if prompt_filter_draws > 0 then
+    redraw_count = redraw_count + 1
+  end
+  prompt_filter_draws = prompt_filter_draws + 1
   return io.popen([[::STARSHIP::]].." prompt"
     .." --status="..os.geterrorlevel()
     .." --cmd-duration="..math.floor(curr_duration*1000)
+    .." --redraw-count="..redraw_count
     .." --terminal-width="..console.getwidth()
     .." --keymap="..rl.getvariable('keymap')
   ):read("*a")
@@ -44,6 +56,7 @@ function starship_prompt:rightfilter(prompt)
   return io.popen([[::STARSHIP::]].." prompt --right"
     .." --status="..os.geterrorlevel()
     .." --cmd-duration="..math.floor(curr_duration*1000)
+    .." --redraw-count="..redraw_count
     .." --terminal-width="..console.getwidth()
     .." --keymap="..rl.getvariable('keymap')
   ):read("*a")

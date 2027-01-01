@@ -55,6 +55,16 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     Some(undistract_me(module, &config, context, elapsed))
 }
 
+/// Notifications should fire once per completed command, not on later redraws
+/// or empty prompts that still carry the previous command duration.
+#[cfg_attr(not(feature = "notify"), allow(dead_code))]
+fn should_notify(config: &CmdDurationConfig, elapsed: u64, redraw_count: i64) -> bool {
+    redraw_count <= 1
+        && config.show_notifications
+        && config.min_time_to_notify >= 0
+        && elapsed >= config.min_time_to_notify as u64
+}
+
 #[cfg(not(feature = "notify"))]
 fn undistract_me<'a>(
     module: Module<'a>,
@@ -74,7 +84,7 @@ fn undistract_me<'a>(
 ) -> Module<'a> {
     use notify_rust::{Notification, Timeout};
 
-    if config.show_notifications && config.min_time_to_notify as u64 <= elapsed {
+    if should_notify(config, elapsed, context.properties.redraw_count) {
         if cfg!(target_os = "linux") {
             let in_graphical_session = ["DISPLAY", "WAYLAND_DISPLAY", "MIR_SOCKET"]
                 .iter()
@@ -118,6 +128,7 @@ fn undistract_me<'a>(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::test::ModuleRenderer;
     use nu_ansi_term::Color;
 
@@ -333,6 +344,91 @@ mod tests {
             "underwent {} ",
             Color::Yellow.bold().paint("1m 30s")
         ));
+        assert_eq!(expected, actual);
+    }
+
+    fn notify_config(
+        min_time_to_notify: i64,
+        show_notifications: bool,
+    ) -> CmdDurationConfig<'static> {
+        CmdDurationConfig {
+            min_time_to_notify,
+            show_notifications,
+            ..CmdDurationConfig::default()
+        }
+    }
+
+    #[test]
+    fn notifies_on_first_prompt_after_long_command() {
+        let config = notify_config(1_000, true);
+        assert!(should_notify(&config, 5_000, 1));
+    }
+
+    #[test]
+    fn does_not_renotify_on_repeated_empty_or_redraw_prompts() {
+        let config = notify_config(1_000, true);
+
+        // First prompt after the command may notify.
+        assert!(should_notify(&config, 5_000, 1));
+        // Empty prompts and redraws keep the same duration but are not a new command.
+        assert!(!should_notify(&config, 5_000, 2));
+        assert!(!should_notify(&config, 5_000, 3));
+        assert!(!should_notify(&config, 5_000, 4));
+    }
+
+    #[test]
+    fn notifies_again_for_consecutive_long_commands() {
+        let config = notify_config(1_000, true);
+
+        assert!(should_notify(&config, 5_000, 1));
+        assert!(!should_notify(&config, 5_000, 2));
+
+        // A later long-running command starts a new prompt cycle.
+        assert!(should_notify(&config, 8_000, 1));
+        assert!(!should_notify(&config, 8_000, 2));
+    }
+
+    #[test]
+    fn honors_custom_notification_config_options() {
+        let disabled = notify_config(1_000, false);
+        assert!(!should_notify(&disabled, 10_000, 1));
+        assert!(!should_notify(&disabled, 10_000, 2));
+
+        let default_threshold = notify_config(45_000, true);
+        assert!(!should_notify(&default_threshold, 10_000, 1));
+        assert!(should_notify(&default_threshold, 45_000, 1));
+        assert!(!should_notify(&default_threshold, 45_000, 2));
+
+        let custom_threshold = notify_config(2_000, true);
+        assert!(!should_notify(&custom_threshold, 1_999, 1));
+        assert!(should_notify(&custom_threshold, 2_000, 1));
+        assert!(!should_notify(&custom_threshold, 2_000, 2));
+    }
+
+    #[test]
+    fn redraw_still_renders_cmd_duration() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .cmd_duration(5_000)
+            .redraw_count(2)
+            .collect();
+
+        let expected = Some(format!("took {} ", Color::Yellow.bold().paint("5s")));
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn custom_format_still_renders_on_redraw() {
+        let actual = ModuleRenderer::new("cmd_duration")
+            .config(toml::toml! {
+                [cmd_duration]
+                min_time = 0
+                format = "underwent [$duration]($style) "
+            })
+            .cmd_duration(1_250)
+            .redraw_count(3)
+            .collect();
+
+        let expected = Some(format!("underwent {} ", Color::Yellow.bold().paint("1s")));
         assert_eq!(expected, actual);
     }
 }

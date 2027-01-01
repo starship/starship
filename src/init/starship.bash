@@ -69,12 +69,17 @@ starship_precmd_pre() {
 starship_precmd_post() {
     local -a ARGS=(--terminal-width="${COLUMNS}" --status="${STARSHIP_CMD_STATUS}" --pipestatus="${STARSHIP_PIPE_STATUS[*]}" --jobs="${STARSHIP_NUM_JOBS}" --shlvl="${SHLVL}")
     # Prepare the timer data, if needed.
+    # redraw-count is 1 only on the first prompt after a command; later draws
+    # (including empty ENTER, which leaves STARSHIP_START_TIME unset) use 2.
+    local STARSHIP_REDRAW_COUNT=2
     if [[ -n "${STARSHIP_START_TIME-}" ]]; then
         STARSHIP_END_TIME=$(::STARSHIP:: time)
         STARSHIP_DURATION=$((STARSHIP_END_TIME - STARSHIP_START_TIME))
         ARGS+=( --cmd-duration="${STARSHIP_DURATION}")
         STARSHIP_START_TIME=""
+        STARSHIP_REDRAW_COUNT=1
     fi
+    ARGS+=( --redraw-count="${STARSHIP_REDRAW_COUNT}")
     PS1="$(::STARSHIP:: prompt "${ARGS[@]}")"
     local nlns=${PS1//[!$'\n']}
     if [[ ${BLE_ATTACHED-} ]]; then

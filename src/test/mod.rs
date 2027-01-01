@@ -183,6 +183,11 @@ impl<'a> ModuleRenderer<'a> {
         self
     }
 
+    pub fn redraw_count(mut self, redraw_count: i64) -> Self {
+        self.context.properties.redraw_count = redraw_count;
+        self
+    }
+
     pub fn keymap<T>(mut self, keymap: T) -> Self
     where
         T: Into<String>,
