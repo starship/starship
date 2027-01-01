@@ -459,13 +459,16 @@ impl<'a> Plan<'a> {
 
     fn render<T: Send>(&self, render: impl Fn(&str) -> Option<T> + Sync) -> Vec<Option<T>> {
         let _caller = parallel::WORKERS.enter_render();
-        parallel::WORKERS.map(&self.names, |name| {
-            panic::catch_unwind(AssertUnwindSafe(|| render(name))).unwrap_or_else(|_| {
-                log::error!("The {name} module panicked while rendering");
-                None
-            })
-        })
+        parallel::WORKERS.map(&self.names, |name| isolated(name, || render(name)))
     }
+}
+
+/// Renders the module `name`, which shows nothing if it panics.
+fn isolated<T>(name: &str, render: impl FnOnce() -> Option<T>) -> Option<T> {
+    panic::catch_unwind(AssertUnwindSafe(render)).unwrap_or_else(|_| {
+        log::error!("The {name} module panicked while rendering");
+        None
+    })
 }
 
 pub fn format_duration(duration: &Duration) -> String {
