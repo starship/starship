@@ -70,7 +70,8 @@ fn cleanup_log_files_inner(log_dir: &Path) -> bool {
             continue;
         };
 
-        // Avoid deleting files that don't look like log files.
+        // Avoid deleting files that don't look like log files, or the
+        // timings a session keeps beside them.
         if !file
             .path()
             .file_name()
@@ -78,7 +79,12 @@ fn cleanup_log_files_inner(log_dir: &Path) -> bool {
             .to_str()
             .unwrap_or_default()
             .starts_with("session_")
-            || file.path().extension() != Some("log".as_ref())
+            || !matches!(
+                file.path()
+                    .extension()
+                    .and_then(|extension| extension.to_str()),
+                Some("log" | "timings")
+            )
         {
             continue;
         }
@@ -464,12 +470,14 @@ mod test {
 
         // Should be deleted
         let old_file = log_dir.path().join("session_old.log");
+        let old_timings = log_dir.path().join("session_old.timings");
 
         for file in &[
             &non_matching_file,
             &non_matching_file2,
             &new_file,
             &old_file,
+            &old_timings,
         ] {
             File::create(file)?;
         }
@@ -484,6 +492,7 @@ mod test {
             &non_matching_file,
             &non_matching_file2,
             &old_file,
+            &old_timings,
             &directory,
         ] {
             let Ok(f) = File::open(file) else {
@@ -513,6 +522,10 @@ mod test {
         }
 
         assert!(!old_file.exists(), "File {old_file:?} should not exist");
+        assert!(
+            !old_timings.exists(),
+            "File {old_timings:?} should not exist"
+        );
 
         log_dir.close()
     }
