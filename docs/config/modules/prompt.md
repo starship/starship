@@ -55,18 +55,34 @@ right prompts, each followed by a NUL, every time they change, and ends once not
 again or the shell stops reading. Pass `--redraws <count>` for a shell that can redraw only so many
 times.
 
+The prompt is never redrawn within a tenth of a second of the last time, so that it does not flash. Other
+than that, redraws follow how long each module took for the previous prompt of the shell session, to
+show everything as soon as possible, and wait no longer than the fallback for a module never measured.
+With `enabled = false`, and for the last redraw `--redraws` allows, the prompt is drawn only once every
+module has rendered, however long that takes.
+
+While the prompt is shown, modules that go stale render again, and the prompt is redrawn if that
+changes it, unless `--redraws` limits that: `time` as often as what it shows changes, `memory_usage` every five seconds, `battery` and
+`localip` every thirty, and a `custom` module as often as its `refresh` option says. Each has a
+`refresh` option to turn this off.
+
 Warnings, such as those about the configuration, show above the prompt. Those reported after it is
 first drawn are written only to the log.
 
 These options belong to the `[async]` table:
 
-| Option         | Default | Description                                                                                                              |
-| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `enabled`      | `true`  | Draw the prompt while modules still render. Set to `false` to draw it once every module has.                             |
-| `bus.fallback` | `50`    | How long a redraw waits for modules still rendering, in milliseconds, so that results close together are drawn together. |
+| Option         | Default | Description                                                                                                        |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `enabled`      | `true`  | Draw the prompt while modules still render. Set to `false` to draw it once every module has.                       |
+| `refresh`      | `true`  | Keep modules that go stale current while the prompt is shown.                                                      |
+| `bus.adaptive` | `true`  | Plan redraws from how long modules took before. Set to `false` to wait for every module as for one never measured. |
+| `bus.fallback` | `50`    | How long a draw waits for modules still rendering at most, in milliseconds.                                        |
 
 ```toml
 # ~/.config/starship.toml
+
+[async]
+refresh = false
 
 # Show whatever is ready after 20 milliseconds
 [async.bus]
