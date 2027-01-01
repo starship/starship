@@ -5,6 +5,7 @@ use serde::{self, Deserialize, Serialize};
 pub mod ai_context;
 pub mod ai_cost;
 pub mod ai_model;
+pub mod asynchronous;
 pub mod aws;
 pub mod azure;
 pub mod battery;

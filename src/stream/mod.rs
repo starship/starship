@@ -4,10 +4,13 @@
 //! stream ends: once nothing will change them again. Modules render on the shared workers, from a thread the
 //! stream never waits for: it ends the process instead.
 
+mod bus;
+
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, Scope};
+use std::time::{Duration, Instant};
 
 use crate::context::{Context, Properties, Target};
 use crate::formatter::StringFormatter;
@@ -15,6 +18,8 @@ use crate::modules;
 use crate::parallel::WORKERS;
 use crate::print::{self, DUMB_TERMINAL_PROMPT, Plan};
 use crate::segment::Segment;
+
+use bus::Bus;
 
 /// The main prompt and the right one.
 type Prompts = [String; 2];
@@ -47,7 +52,7 @@ fn run<T>(context: &Context, output: &mut impl Sink, end: impl FnOnce(io::Result
         // The stream may have ended without it.
         let _ = sender.send(Rendered { position, segments });
     };
-    let mut session = Session::new(&layout);
+    let mut session = Session::new(&layout, Instant::now());
     thread::scope(|scope| {
         let mut workers = Workers {
             scope,
@@ -138,9 +143,12 @@ trait Renderer {
     /// Starts rendering every module.
     fn start(&mut self, modules: usize);
 
-    /// Waits until a module renders, returning what rendered by then, or
-    /// nothing once the stream is to end.
-    fn wait(&mut self) -> Option<impl Iterator<Item = Rendered> + '_>;
+    /// Waits until a module renders or `deadline`, returning when it stopped
+    /// and what rendered by then, or nothing once the stream is to end.
+    fn wait(
+        &mut self,
+        deadline: Option<Instant>,
+    ) -> Option<(Instant, impl Iterator<Item = Rendered> + '_)>;
 }
 
 /// Renders modules on the workers every render shares.
@@ -165,10 +173,20 @@ impl<F: Fn(usize) + Sync> Renderer for Workers<'_, '_, F> {
         }
     }
 
-    fn wait(&mut self) -> Option<impl Iterator<Item = Rendered> + '_> {
-        // The sender outlives every render, so this never finds it gone.
-        let first = self.receiver.recv().ok()?;
-        Some(std::iter::once(first).chain(self.receiver.try_iter()))
+    fn wait(
+        &mut self,
+        deadline: Option<Instant>,
+    ) -> Option<(Instant, impl Iterator<Item = Rendered> + '_)> {
+        // The sender outlives every render, so neither finds it gone.
+        let first = match deadline {
+            Some(deadline) => self
+                .receiver
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .ok(),
+            None => self.receiver.recv().ok(),
+        };
+        let rendered = first.into_iter().chain(self.receiver.try_iter());
+        Some((Instant::now(), rendered))
     }
 }
 
@@ -191,44 +209,56 @@ impl Slot {
 
 struct Session<'a> {
     layout: &'a Layout<'a>,
+    start: Instant,
     slots: Vec<Slot>,
-    /// Whether anything changed since the prompts were last drawn.
-    changed: bool,
+    bus: Bus,
     /// The prompts last drawn, once any have been.
     drawn: Option<Prompts>,
 }
 
 impl<'a> Session<'a> {
-    fn new(layout: &'a Layout<'a>) -> Self {
+    fn new(layout: &'a Layout<'a>, start: Instant) -> Self {
+        let configuration = &layout.context.root_config.asynchronous;
         Self {
             layout,
+            start,
             slots: layout.plan.names.iter().map(|_| Slot::default()).collect(),
-            // The prompt itself, before any module has rendered.
-            changed: true,
+            bus: Bus::new(start, Duration::from_millis(configuration.bus.fallback)),
             drawn: None,
         }
     }
 
     fn run(&mut self, renderer: &mut impl Renderer, output: &mut impl Sink) -> io::Result<()> {
         renderer.start(self.slots.len());
+        let mut now = self.start;
         loop {
-            if self.changed {
+            let departure = self.departure(now);
+            if departure.is_some_and(|departure| departure <= now) {
                 self.draw(output)?;
             }
-            if self.rendered() {
+            // Nothing is left to render, or to draw.
+            if self.rendered() && self.bus.is_empty() {
                 return Ok(());
             }
-            let Some(rendered) = renderer.wait() else {
+            let Some((then, rendered)) = renderer.wait(self.departure(now)) else {
                 return Ok(());
             };
+            now = then;
             for Rendered { position, segments } in rendered {
-                self.changed |= self.slots[position].land(segments);
+                if self.slots[position].land(segments) {
+                    self.bus.board(now);
+                }
             }
         }
     }
 
+    /// When to draw, if there is anything to.
+    fn departure(&self, now: Instant) -> Option<Instant> {
+        self.bus.departure(now, !self.rendered())
+    }
+
     fn draw(&mut self, output: &mut impl Sink) -> io::Result<()> {
-        self.changed = false;
+        self.bus.leave();
         let prompts = self.layout.compose(&self.slots);
         // Modules can change without changing what they compose.
         if self.drawn.as_ref() != Some(&prompts) {
@@ -252,7 +282,6 @@ mod tests {
     use proptest::prelude::*;
     use std::cell::{Cell, RefCell};
     use std::convert::identity;
-    use std::time::{Duration, Instant};
 
     fn milliseconds(milliseconds: u64) -> Duration {
         Duration::from_millis(milliseconds)
@@ -302,6 +331,8 @@ mod tests {
         renders: Vec<std::iter::Cycle<std::slice::Iter<'a, (u64, &'a str)>>>,
         horizon: Instant,
         rendering: Vec<(Instant, usize, &'a str)>,
+        /// How many times running the stream has waited for nothing.
+        idle: usize,
         reached_horizon: bool,
     }
 
@@ -315,9 +346,17 @@ mod tests {
             }
         }
 
-        fn wait(&mut self) -> Option<impl Iterator<Item = Rendered> + '_> {
-            let lands = self.rendering.iter().map(|&(lands, ..)| lands);
-            let next = lands.min().expect("the stream waits for nothing at all");
+        fn wait(
+            &mut self,
+            deadline: Option<Instant>,
+        ) -> Option<(Instant, impl Iterator<Item = Rendered> + '_)> {
+            let next = self
+                .rendering
+                .iter()
+                .map(|&(lands, ..)| lands)
+                .chain(deadline)
+                .min()
+                .expect("the stream waits for nothing at all");
             if next > self.horizon {
                 self.reached_horizon = true;
                 return None;
@@ -328,6 +367,12 @@ mod tests {
                 .drain(..)
                 .partition::<Vec<_>, _>(|&(lands, ..)| lands <= now);
             self.rendering = rendering;
+            self.idle = if landed.is_empty() && now == self.world.now.get() {
+                self.idle + 1
+            } else {
+                0
+            };
+            assert!(self.idle < 3, "the stream spins without anything happening");
             self.world.now.set(now);
             let rendered = landed
                 .into_iter()
@@ -342,7 +387,7 @@ mod tests {
                     Rendered { position, segments }
                 })
                 .collect::<Vec<_>>();
-            Some(rendered.into_iter())
+            Some((now, rendered.into_iter()))
         }
     }
 
@@ -394,9 +439,10 @@ mod tests {
             renders,
             horizon: start + milliseconds(horizon),
             rendering: Vec::new(),
+            idle: 0,
             reached_horizon: false,
         };
-        let mut session = Session::new(&layout);
+        let mut session = Session::new(&layout, start);
         session.run(&mut simulation, &mut &world).unwrap();
         Simulated {
             events: world.events.take(),
@@ -418,18 +464,20 @@ mod tests {
     #[derive(Clone, Debug)]
     struct Scenario {
         modules: Vec<Module>,
+        fallback: u64,
         horizon: u64,
     }
 
     impl Scenario {
-        /// A prompt of `modules`, watched until long after every one has
-        /// rendered.
-        fn plain(modules: Vec<Module>) -> Self {
+        /// A prompt of `modules`, under the default configuration but for
+        /// `fallback`, watched until long after every module has rendered.
+        fn plain(modules: Vec<Module>, fallback: u64) -> Self {
             let mut scenario = Self {
                 modules,
+                fallback,
                 horizon: 0,
             };
-            scenario.horizon = scenario.complete() + 1_000;
+            scenario.horizon = scenario.complete() + fallback + 1_000;
             scenario
         }
 
@@ -453,8 +501,11 @@ mod tests {
                     (index.to_string(), configuration.into())
                 })
                 .collect();
+            let fallback = i64::try_from(self.fallback).unwrap();
             let mut configuration = toml::toml! {
                 add_newline = false
+                [async.bus]
+                fallback = fallback
             };
             configuration.insert("format".into(), format(false).into());
             configuration.insert("right_format".into(), format(true).into());
@@ -486,7 +537,7 @@ mod tests {
             right: false,
             renders: vec![render],
         });
-        Scenario::plain(modules.collect())
+        Scenario::plain(modules.collect(), 50)
             .simulate()
             .drawn()
             .map(|(at, [main, _])| (at.as_millis(), main.clone()))
@@ -494,9 +545,10 @@ mod tests {
     }
 
     #[test]
-    fn the_prompt_is_drawn_as_its_modules_land() {
+    fn a_module_that_shows_nothing_holds_up_no_redraw() {
+        // Were the one landing at 60 a change, `a` would be drawn at 110.
         assert_eq!(
-            vec![(0, "".into()), (100, "a".into()), (500, "ab".into())],
+            vec![(50, "".into()), (150, "a".into()), (500, "ab".into())],
             mains(&[(60, ""), (100, "a"), (500, "b")])
         );
     }
@@ -509,9 +561,8 @@ mod tests {
             renders: vec![render],
         };
         let modules = vec![module(false, (0, "a")), module(true, (100, "\n"))];
-        let simulated = Scenario::plain(modules).simulate();
-        // Before `a` lands, and after.
-        assert_eq!(2, simulated.drawn().count());
+        let simulated = Scenario::plain(modules, 50).simulate();
+        assert_eq!(1, simulated.drawn().count());
         assert!(simulated.ended);
     }
 

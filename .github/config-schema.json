@@ -31,6 +31,14 @@
       "minimum": 0,
       "default": 500
     },
+    "async": {
+      "$ref": "#/$defs/AsynchronousConfig",
+      "default": {
+        "bus": {
+          "fallback": 50
+        }
+      }
+    },
     "add_newline": {
       "type": "boolean",
       "default": true
@@ -2018,6 +2026,33 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "AsynchronousConfig": {
+      "description": "How `starship prompt --stream` draws a prompt.",
+      "type": "object",
+      "properties": {
+        "bus": {
+          "$ref": "#/$defs/BusConfig",
+          "default": {
+            "fallback": 50
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BusConfig": {
+      "description": "When a streamed prompt is redrawn.",
+      "type": "object",
+      "properties": {
+        "fallback": {
+          "description": "How long, in milliseconds, a redraw waits for modules still rendering.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 50
+        }
+      },
+      "additionalProperties": false
+    },
     "AiContextConfig": {
       "type": "object",
       "properties": {
