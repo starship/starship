@@ -36,6 +36,38 @@ impl Add<Span> for Instant {
     }
 }
 
+/// What a module did for the previous prompt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Estimate {
+    /// Changed the prompt, after rendering for this long.
+    Changed(Span),
+    /// Left the prompt as it was, after rendering for this long: showed
+    /// nothing, or what it already showed.
+    Unchanged(Span),
+}
+
+impl Estimate {
+    /// How long it rendered.
+    pub const fn took(self) -> Span {
+        match self {
+            Self::Changed(took) | Self::Unchanged(took) => took,
+        }
+    }
+
+    /// What a module is expected to do, having done `measured` when it was
+    /// expected to do `previous`. A quarter of the weight goes to a new
+    /// measurement of how long it takes, so that one slow prompt moves the
+    /// estimate without replacing it.
+    pub fn after(previous: Option<Self>, measured: Self) -> Self {
+        match (previous, measured) {
+            (Some(Self::Changed(estimate)), Self::Changed(took)) => {
+                Self::Changed(Span((estimate.0 * 3 + took.0) / 4))
+            }
+            _ => measured,
+        }
+    }
+}
+
 /// The changes waiting to be drawn.
 pub struct Bus {
     fallback: Span,
@@ -81,6 +113,7 @@ impl Bus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     const FALLBACK: Span = Span(Duration::from_millis(50));
 
@@ -108,5 +141,49 @@ mod tests {
         let start = Instant::now();
         let bus = Bus::new(start, Duration::from_millis(u64::MAX).into());
         assert_eq!(Some(start + Span::MAX), bus.departure(start, true));
+    }
+
+    fn milliseconds(milliseconds: u64) -> Span {
+        Span(Duration::from_millis(milliseconds))
+    }
+
+    #[test]
+    fn one_slow_prompt_moves_an_estimate_without_replacing_it() {
+        let measured = Estimate::after(
+            Some(Estimate::Changed(milliseconds(40))),
+            Estimate::Changed(milliseconds(440)),
+        );
+
+        assert_eq!(Estimate::Changed(milliseconds(140)), measured);
+        assert_eq!(
+            Estimate::Changed(milliseconds(440)),
+            Estimate::after(
+                Some(Estimate::Unchanged(milliseconds(40))),
+                Estimate::Changed(milliseconds(440))
+            ),
+            "a module that changes the prompt again is measured afresh"
+        );
+    }
+
+    /// Any duration at all, as a module could take or a shell could report.
+    fn any_span() -> impl Strategy<Value = Span> {
+        any::<u64>().prop_map(|nanoseconds| Span::from(Duration::from_nanos(nanoseconds)))
+    }
+
+    proptest! {
+        /// Blending any two durations never overflows, and lands between them.
+        #[test]
+        fn an_estimate_blends_between_the_last_and_the_new(
+            previous in any_span(),
+            measured in any_span(),
+        ) {
+            let Estimate::Changed(blended) = Estimate::after(
+                Some(Estimate::Changed(previous)),
+                Estimate::Changed(measured),
+            ) else {
+                unreachable!("two durations blend into one")
+            };
+            prop_assert!((previous.min(measured)..=previous.max(measured)).contains(&blended));
+        }
     }
 }
