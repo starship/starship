@@ -7,6 +7,7 @@
 #![cfg(unix)]
 
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -35,6 +36,7 @@ format = """
 [界](bold red)$fill[e\u0301](italic #ff8800)
 ${custom.text}
 [ 256 ](underline fg:220 bg:blue)$status$character"""
+right_format = "[right 界](dimmed strikethrough)"
 command_timeout = 30_000
 
 [fill]
@@ -63,12 +65,14 @@ const TEXT: &str = concat!(
 #[derive(Clone, Copy)]
 enum Shell {
     Bash,
+    Fish,
 }
 
 impl Shell {
     const fn name(self) -> &'static str {
         match self {
             Self::Bash => "bash",
+            Self::Fish => "fish",
         }
     }
 
@@ -85,6 +89,24 @@ impl Shell {
     fn startup(self, path: &str) -> (Vec<&str>, &'static str) {
         match self {
             Self::Bash => (vec!["--noprofile", "--rcfile", path, "-i"], ""),
+            // Typed text is to look as it does in any other shell.
+            Self::Fish => (
+                vec!["--no-config", "-i", "-C", "source ~/startup"],
+                "set -g fish_greeting
+                set -g fish_autosuggestion_enabled 0
+                for part in normal command error param option quote valid_path
+                    set -g fish_color_$part normal
+                end\n",
+            ),
+        }
+    }
+
+    /// How many columns are left of the edge after a right prompt, in a shell
+    /// that draws one.
+    const fn right_prompt_indent(self) -> Option<usize> {
+        match self {
+            Self::Bash => None,
+            Self::Fish => Some(0),
         }
     }
 }
@@ -282,11 +304,28 @@ impl Session {
 
     /// The prompt with `typed` after it, as a terminal draws it by itself.
     fn prompt(&self, typed: &str) -> Vec<u8> {
-        // It renders no new prompt for a new width.
+        // Neither renders a new prompt for a new width.
         let width = format!("--terminal-width={COLUMNS}");
-        let arguments = [&["prompt", &width], &self.arguments[..]].concat();
-        let printed = String::from_utf8(starship(self.home.path(), &arguments)).unwrap();
-        (printed.replace('\n', "\r\n") + typed).into_bytes()
+        let print = |side: &[&str]| {
+            let arguments = [&["prompt", &width], side, &self.arguments].concat();
+            let printed = String::from_utf8(starship(self.home.path(), &arguments)).unwrap();
+            printed.replace('\n', "\r\n")
+        };
+        let width = |text: &str| {
+            let mut terminal = Terminal::new(self.columns);
+            terminal.feed(text.as_bytes());
+            terminal.term.grid().cursor.point.column.0
+        };
+        let mut prompt = print(&[]);
+        if let Some(indent) = self.shell.right_prompt_indent() {
+            let right = print(&["--right"]);
+            let start = self.columns - indent - width(&right);
+            // A shell hides the right prompt from a line that reaches it.
+            if width(&prompt) + typed.len() < start {
+                let _ = write!(prompt, "\x1b7\x1b[{}G{right}\x1b8", start + 1);
+            }
+        }
+        (prompt + typed).into_bytes()
     }
 
     /// Asserts that the screen comes to show the prompt with `typed` after it,
@@ -412,6 +451,7 @@ fn redraws_in_place(shell: Shell) {
     let size = TermSize::new(session.columns, LINES);
     session.terminal.term.resize(size);
     session.pty.on_resize(window(session.columns));
+    // fish takes a new width in at the next key.
     session.read();
     session.send("y");
     session.shows(&format!("{typed}y"), "typing in a wider terminal");
@@ -421,4 +461,10 @@ fn redraws_in_place(shell: Shell) {
 #[ignore = "requires bash"]
 fn bash_redraws_in_place() {
     redraws_in_place(Shell::Bash);
+}
+
+#[test]
+#[ignore = "requires fish"]
+fn fish_redraws_in_place() {
+    redraws_in_place(Shell::Fish);
 }
