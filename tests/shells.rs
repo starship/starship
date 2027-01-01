@@ -52,6 +52,9 @@ format = "$output"
 [status]
 disabled = false
 format = "[$status]($style) "
+
+[character]
+vimcmd_symbol = "[N](bold yellow)"
 "##;
 
 /// Text a shell would expand if it were not escaped, and links ended by BEL
@@ -91,7 +94,7 @@ impl Shell {
     fn startup(self, path: &str) -> (Vec<&str>, &'static str) {
         match self {
             Self::Bash => (vec!["--noprofile", "--rcfile", path, "-i"], ""),
-            Self::Zsh => (vec!["-d", "-i"], ""),
+            Self::Zsh => (vec!["-d", "-i"], "bindkey -v\n"),
             // Typed text is to look as it does in any other shell.
             Self::Fish => (
                 vec!["--no-config", "-i", "-C", "source ~/.zshrc"],
@@ -99,7 +102,8 @@ impl Shell {
                 set -g fish_autosuggestion_enabled 0
                 for part in normal command error param option quote valid_path
                     set -g fish_color_$part normal
-                end\n",
+                end
+                fish_vi_key_bindings\n",
             ),
         }
     }
@@ -466,6 +470,17 @@ fn redraws_in_place(shell: Shell) {
     session.shows(&format!("{typed}y"), "typing in a wider terminal");
 }
 
+/// The prompt shows which of vi's modes the line is edited in.
+fn follows_the_keymap(shell: Shell) {
+    let mut session = Session::start(shell);
+    session.shows("", "the first prompt");
+    for (key, keymap) in [("\x1b", "--keymap=default"), ("i", "--keymap=insert")] {
+        session.arguments = vec!["--status=0", keymap];
+        session.send(key);
+        session.shows("", keymap);
+    }
+}
+
 #[test]
 #[ignore = "requires bash"]
 fn bash_redraws_in_place() {
@@ -482,4 +497,16 @@ fn fish_redraws_in_place() {
 #[ignore = "requires zsh"]
 fn zsh_redraws_in_place() {
     redraws_in_place(Shell::Zsh);
+}
+
+#[test]
+#[ignore = "requires fish"]
+fn fish_follows_the_keymap() {
+    follows_the_keymap(Shell::Fish);
+}
+
+#[test]
+#[ignore = "requires zsh"]
+fn zsh_follows_the_keymap() {
+    follows_the_keymap(Shell::Zsh);
 }
