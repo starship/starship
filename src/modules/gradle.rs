@@ -100,10 +100,18 @@ fn get_wrapper_properties_file(context: &Context, recursive: bool) -> Option<Str
 
     // Try parent directories if recursive
     if recursive {
-        for dir in context.current_dir.ancestors().skip(1) {
-            if let Some(properties) = read_wrapper_properties(dir) {
+        let mut dir = context.current_dir.clone();
+        while let Some(scan) = context.begin_parent_scan(&dir) {
+            let Some(base_dir) = scan
+                .set_files(&["gradle/wrapper/gradle-wrapper.properties"])
+                .scan()
+            else {
+                break;
+            };
+            if let Some(properties) = read_wrapper_properties(&base_dir) {
                 return Some(properties);
             }
+            dir = base_dir;
         }
     }
 
