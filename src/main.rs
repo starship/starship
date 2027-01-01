@@ -10,7 +10,7 @@ use clap_complete::generate;
 use rand::RngExt;
 use starship::context::{Context, Properties, Target};
 use starship::module::ALL_MODULES;
-use starship::{bug_report, configure, init, logger, print, shadow};
+use starship::{bug_report, configure, init, logger, print, shadow, stream};
 
 #[derive(Parser, Debug)]
 #[clap(
@@ -134,6 +134,10 @@ enum Commands {
         /// Print the continuation prompt (instead of the standard left prompt)
         #[clap(long, conflicts_with = "right", conflicts_with = "profile")]
         continuation: bool,
+        /// Stream the main and right prompts instead, as `main\0right\0` each
+        /// time they change
+        #[clap(long, conflicts_with_all = ["right", "profile", "continuation"])]
+        stream: bool,
         #[clap(flatten)]
         properties: Properties,
     },
@@ -224,10 +228,16 @@ fn main() {
             }
         }
         Commands::Prompt {
+            stream: true,
+            properties,
+            ..
+        } => stream::stream(properties),
+        Commands::Prompt {
             properties,
             right,
             profile,
             continuation,
+            ..
         } => {
             let target = match (right, profile, continuation) {
                 (true, _, _) => Target::Right,
