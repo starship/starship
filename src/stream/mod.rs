@@ -396,7 +396,7 @@ impl<'a> Session<'a> {
         let configuration = &layout.context.root_config.asynchronous;
         // A shell that can draw only so often is done once it draws the whole
         // prompt, and leaves nothing to refresh.
-        let refreshes = redraws.is_none();
+        let refreshes = configuration.refresh && redraws.is_none();
         let names = &layout.plan.names;
         let slots = names.iter().map(|name| Slot::new(name)).collect();
         let fallback = Duration::from_millis(configuration.bus.fallback);
@@ -745,6 +745,7 @@ mod tests {
         modules: Vec<Module>,
         fallback: u64,
         asynchronous: bool,
+        refresh: bool,
         redraws: Option<usize>,
         wall: u64,
         horizon: u64,
@@ -758,6 +759,7 @@ mod tests {
                 modules,
                 fallback,
                 asynchronous: true,
+                refresh: true,
                 redraws: None,
                 wall: 0,
                 horizon: 0,
@@ -787,12 +789,13 @@ mod tests {
                     (index.to_string(), configuration.into())
                 })
                 .collect();
-            let enabled = self.asynchronous;
+            let (enabled, refresh) = (self.asynchronous, self.refresh);
             let fallback = i64::try_from(self.fallback).unwrap();
             let mut configuration = toml::toml! {
                 add_newline = false
                 [async]
                 enabled = enabled
+                refresh = refresh
                 [async.bus]
                 fallback = fallback
             };
@@ -889,16 +892,18 @@ mod tests {
                     prop::collection::vec(module(live, outputs, period), 1..=DISTINCT.len()),
                     10_u64..100,
                     any::<bool>(),
+                    any::<bool>(),
                     prop::option::of(0_usize..3),
                     0_u64..2_000,
                     prop::bool::weighted(0.1),
                 )
                     .prop_map(
-                        move |(modules, fallback, asynchronous, redraws, wall, short)| {
+                        move |(modules, fallback, asynchronous, refresh, redraws, wall, short)| {
                             let mut scenario = Scenario {
                                 modules,
                                 fallback,
                                 asynchronous,
+                                refresh: refresh && live,
                                 redraws,
                                 wall,
                                 horizon: 0,
@@ -937,7 +942,7 @@ mod tests {
         let period = |module: usize| {
             scenario.modules[module]
                 .period
-                .filter(|_| scenario.redraws.is_none())
+                .filter(|_| scenario.refresh && scenario.redraws.is_none())
                 .map(milliseconds)
         };
 
@@ -1013,10 +1018,11 @@ mod tests {
                     prop_assert!(!simulated.ended);
                 }
             }
-            None if scenario
-                .modules
-                .iter()
-                .any(|module| module.period.is_some()) =>
+            None if scenario.refresh
+                && scenario
+                    .modules
+                    .iter()
+                    .any(|module| module.period.is_some()) =>
             {
                 prop_assert!(!simulated.ended, "a refreshing prompt never settles");
             }
