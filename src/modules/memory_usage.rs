@@ -3,10 +3,19 @@ use systemstat::{
     data::{ByteSize, saturating_sub_bytes},
 };
 
+use std::time::Duration;
+
 use super::{Context, Module, ModuleConfig};
 
 use crate::configs::memory_usage::MemoryConfig;
 use crate::formatter::StringFormatter;
+
+/// How often memory is measured again while a prompt is shown, if the module
+/// is enabled and configured to.
+pub fn period(context: &Context) -> Option<Duration> {
+    let config = MemoryConfig::try_load(context.config.get_module_config("memory_usage"));
+    (!config.disabled && config.refresh).then(|| Duration::from_secs(5))
+}
 
 // Display a `ByteSize` in a human readable format.
 fn display_bs(bs: ByteSize) -> String {

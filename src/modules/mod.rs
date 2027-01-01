@@ -301,6 +301,7 @@ pub(crate) fn is_builtin(name: &str) -> bool {
 pub fn period(module: &str, context: &Context) -> Option<Duration> {
     match module {
         "time" => time::period(context),
+        "memory_usage" => memory_usage::period(context),
         custom => custom::period(custom.strip_prefix("custom.")?, context),
     }
 }
@@ -319,6 +320,13 @@ mod test {
     fn modules_render_again_as_often_as_they_go_stale_if_shown_and_allowed() {
         let seconds = |seconds| Some(Duration::from_secs(seconds));
         for (module, configuration, expected) in [
+            ("memory_usage", "memory_usage.disabled = false", seconds(5)),
+            ("memory_usage", "memory_usage.disabled = true", None),
+            (
+                "memory_usage",
+                "memory_usage = { disabled = false, refresh = false }",
+                None,
+            ),
             ("time", "", None),
             ("time", "time = { disabled = false, refresh = false }", None),
             ("git_status", "", None),

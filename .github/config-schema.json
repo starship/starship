@@ -1156,7 +1156,8 @@
         "format": "via $symbol[$ram( | $swap)]($style) ",
         "style": "white bold dimmed",
         "symbol": "🐏 ",
-        "disabled": true
+        "disabled": true,
+        "refresh": true
       }
     },
     "meson": {
@@ -5492,6 +5493,11 @@
           "default": "🐏 "
         },
         "disabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "refresh": {
+          "description": "Redraw the usage every five seconds while the prompt is shown.",
           "type": "boolean",
           "default": true
         }
