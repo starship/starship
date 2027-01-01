@@ -5,17 +5,18 @@ By default, the module is visible when the device's battery is at or below 10%; 
 
 ### Options
 
-| Option               | Default                           | Description                                         |
-| -------------------- | --------------------------------- | --------------------------------------------------- |
-| `full_symbol`        | `'󰁹 '`                            | The symbol shown when the battery is full.          |
-| `charging_symbol`    | `'󰂄 '`                            | The symbol shown when the battery is charging.      |
-| `discharging_symbol` | `'󰂃 '`                            | The symbol shown when the battery is discharging.   |
-| `unknown_symbol`     | `'󰂑 '`                            | The symbol shown when the battery state is unknown. |
-| `empty_symbol`       | `'󰂎 '`                            | The symbol shown when the battery state is empty.   |
-| `paused_symbol`      | `'󱞜 '`                            | The symbol shown when charging is paused.           |
-| `format`             | `'[$symbol$percentage]($style) '` | The format for the module.                          |
-| `display`            | [link](#battery-display)          | Display threshold and style for the module.         |
-| `disabled`           | `false`                           | Disables the `battery` module.                      |
+| Option               | Default                           | Description                                                       |
+| -------------------- | --------------------------------- | ----------------------------------------------------------------- |
+| `full_symbol`        | `'󰁹 '`                            | The symbol shown when the battery is full.                        |
+| `charging_symbol`    | `'󰂄 '`                            | The symbol shown when the battery is charging.                    |
+| `discharging_symbol` | `'󰂃 '`                            | The symbol shown when the battery is discharging.                 |
+| `unknown_symbol`     | `'󰂑 '`                            | The symbol shown when the battery state is unknown.               |
+| `empty_symbol`       | `'󰂎 '`                            | The symbol shown when the battery state is empty.                 |
+| `paused_symbol`      | `'󱞜 '`                            | The symbol shown when charging is paused.                         |
+| `format`             | `'[$symbol$percentage]($style) '` | The format for the module.                                        |
+| `display`            | [link](#battery-display)          | Display threshold and style for the module.                       |
+| `disabled`           | `false`                           | Disables the `battery` module.                                    |
+| `refresh`            | `true`                            | Redraw the charge every thirty seconds while the prompt is shown. |
 
 ### Example
 

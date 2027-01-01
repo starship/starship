@@ -301,6 +301,8 @@ pub(crate) fn is_builtin(name: &str) -> bool {
 pub fn period(module: &str, context: &Context) -> Option<Duration> {
     match module {
         "time" => time::period(context),
+        #[cfg(feature = "battery")]
+        "battery" => battery::period(context),
         "memory_usage" => memory_usage::period(context),
         custom => custom::period(custom.strip_prefix("custom.")?, context),
     }
@@ -347,6 +349,12 @@ mod test {
             ),
             ("custom.once", "custom.once.command = 'true'", None),
             ("custom.missing", "", None),
+            #[cfg(feature = "battery")]
+            ("battery", "", seconds(30)),
+            #[cfg(feature = "battery")]
+            ("battery", "battery.refresh = false", None),
+            #[cfg(feature = "battery")]
+            ("battery", "battery.disabled = true", None),
         ] {
             let context =
                 crate::test::default_context().set_config(toml::from_str(configuration).unwrap());
