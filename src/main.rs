@@ -138,6 +138,10 @@ enum Commands {
         /// time they change: first before slow modules finish, then as they do
         #[clap(long, conflicts_with_all = ["right", "profile", "continuation"])]
         stream: bool,
+        /// Redraw the streamed prompts at most this many times after the first
+        /// paint, the last time once they are complete
+        #[clap(long, requires = "stream")]
+        redraws: Option<usize>,
         #[clap(flatten)]
         properties: Properties,
     },
@@ -229,9 +233,10 @@ fn main() {
         }
         Commands::Prompt {
             stream: true,
+            redraws,
             properties,
             ..
-        } => stream::stream(properties),
+        } => stream::stream(properties, redraws),
         Commands::Prompt {
             properties,
             right,

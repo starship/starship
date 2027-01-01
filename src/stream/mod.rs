@@ -24,10 +24,11 @@ use bus::Bus;
 /// The main prompt and the right one.
 type Prompts = [String; 2];
 
-/// Streams both prompts to standard output.
-pub fn stream(properties: Properties) -> ! {
+/// Streams both prompts to standard output, redrawing them at most `redraws`
+/// times after the first paint if that is limited.
+pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
     let context = Context::new(properties, Target::Main);
-    run(&context, &mut io::stdout().lock(), |streamed| {
+    run(&context, redraws, &mut io::stdout().lock(), |streamed| {
         if let Err(error) = streamed {
             log::error!("Unable to stream the prompt: {error}");
         }
@@ -37,7 +38,12 @@ pub fn stream(properties: Properties) -> ! {
 
 /// Streams the prompts of `context` to `output`, then hands how that went to
 /// `end` while modules may still render: a process exits, a test waits.
-fn run<T>(context: &Context, output: &mut impl Sink, end: impl FnOnce(io::Result<()>) -> T) -> T {
+fn run<T>(
+    context: &Context,
+    redraws: Option<usize>,
+    output: &mut impl Sink,
+    end: impl FnOnce(io::Result<()>) -> T,
+) -> T {
     if print::is_dumb_terminal(context) {
         return end(output.draw(&[DUMB_TERMINAL_PROMPT, DUMB_TERMINAL_PROMPT].map(str::to_owned)));
     }
@@ -52,7 +58,7 @@ fn run<T>(context: &Context, output: &mut impl Sink, end: impl FnOnce(io::Result
         // The stream may have ended without it.
         let _ = sender.send(Rendered { position, segments });
     };
-    let mut session = Session::new(&layout, Instant::now());
+    let mut session = Session::new(&layout, redraws, Instant::now());
     thread::scope(|scope| {
         let mut workers = Workers {
             scope,
@@ -214,10 +220,12 @@ struct Session<'a> {
     bus: Bus,
     /// The prompts last drawn, once any have been.
     drawn: Option<Prompts>,
+    /// How many more times the shell can draw, if that is limited.
+    draws: Option<usize>,
 }
 
 impl<'a> Session<'a> {
-    fn new(layout: &'a Layout<'a>, start: Instant) -> Self {
+    fn new(layout: &'a Layout<'a>, redraws: Option<usize>, start: Instant) -> Self {
         let configuration = &layout.context.root_config.asynchronous;
         Self {
             layout,
@@ -225,6 +233,8 @@ impl<'a> Session<'a> {
             slots: layout.plan.names.iter().map(|_| Slot::default()).collect(),
             bus: Bus::new(start, Duration::from_millis(configuration.bus.fallback)),
             drawn: None,
+            // The first paint, and each redraw.
+            draws: redraws.map(|redraws| redraws.saturating_add(1)),
         }
     }
 
@@ -254,8 +264,10 @@ impl<'a> Session<'a> {
 
     /// When to draw, if there is anything to.
     fn departure(&self, now: Instant) -> Option<Instant> {
-        // A shell that waits for every module does so however long it takes.
-        if !self.layout.context.root_config.asynchronous.enabled && !self.rendered() {
+        // A shell that waits for every module does so however long it takes,
+        // and the last draw of one that can draw only so often is complete.
+        let whole = !self.layout.context.root_config.asynchronous.enabled || self.draws == Some(1);
+        if whole && !self.rendered() {
             return None;
         }
         self.bus.departure(now, !self.rendered())
@@ -268,6 +280,7 @@ impl<'a> Session<'a> {
         if self.drawn.as_ref() != Some(&prompts) {
             output.draw(&prompts)?;
             self.drawn = Some(prompts);
+            self.draws = self.draws.map(|draws| draws.saturating_sub(1));
         }
         Ok(())
     }
@@ -402,6 +415,20 @@ mod tests {
         }
     }
 
+    struct Settings {
+        horizon: u64,
+        redraws: Option<usize>,
+    }
+
+    impl Default for Settings {
+        fn default() -> Self {
+            Self {
+                horizon: 60_000,
+                redraws: None,
+            }
+        }
+    }
+
     struct Simulated {
         events: Vec<Event>,
         /// Whether the stream ended before the horizon.
@@ -417,7 +444,7 @@ mod tests {
         }
     }
 
-    fn simulate_in(horizon: u64, context: &Context, script: Script) -> Simulated {
+    fn simulate_in(settings: Settings, context: &Context, script: Script) -> Simulated {
         let formats = Formats::new(context);
         let layout = formats.plan(context);
         let modules: Vec<String> = layout.plan.names.iter().map(ToString::to_string).collect();
@@ -441,12 +468,12 @@ mod tests {
         let mut simulation = Simulation {
             world: &world,
             renders,
-            horizon: start + milliseconds(horizon),
+            horizon: start + milliseconds(settings.horizon),
             rendering: Vec::new(),
             idle: 0,
             reached_horizon: false,
         };
-        let mut session = Session::new(&layout, start);
+        let mut session = Session::new(&layout, settings.redraws, start);
         session.run(&mut simulation, &mut &world).unwrap();
         Simulated {
             events: world.events.take(),
@@ -470,6 +497,7 @@ mod tests {
         modules: Vec<Module>,
         fallback: u64,
         asynchronous: bool,
+        redraws: Option<usize>,
         horizon: u64,
     }
 
@@ -481,6 +509,7 @@ mod tests {
                 modules,
                 fallback,
                 asynchronous: true,
+                redraws: None,
                 horizon: 0,
             };
             scenario.horizon = scenario.complete() + fallback + 1_000;
@@ -535,7 +564,11 @@ mod tests {
                 .zip(&self.modules)
                 .map(|(name, module)| (name.as_str(), module.renders.as_slice()))
                 .collect();
-            simulate_in(self.horizon, &self.context(), &script)
+            let settings = Settings {
+                horizon: self.horizon,
+                redraws: self.redraws,
+            };
+            simulate_in(settings, &self.context(), &script)
         }
     }
 
@@ -608,7 +641,7 @@ mod tests {
         let mut context = context(toml::toml! { format = "$time" });
         context.env.insert("TERM", "dumb".to_owned());
         let mut output = Vec::new();
-        run(&context, &mut output, identity).unwrap();
+        run(&context, None, &mut output, identity).unwrap();
 
         assert_eq!(DUMB_TERMINAL_PROMPT, print::get_prompt(&context));
         assert_eq!(
@@ -661,7 +694,7 @@ mod tests {
                     context
                 };
                 let mut output = Vec::new();
-                run(&context_for(Target::Main), &mut output, identity).unwrap();
+                run(&context_for(Target::Main), None, &mut output, identity).unwrap();
 
                 let mut drawn = read_prompts(&output);
                 assert_eq!(
