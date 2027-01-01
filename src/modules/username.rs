@@ -19,32 +19,27 @@ const USERNAME_ENV_VAR: &str = "USERNAME";
 /// Does not display the username:
 ///     - If the option `username.detect_env_vars` is set with a negated environment variable [A]
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
-    #[cfg(not(any(test, target_os = "android")))]
-    let mut username = whoami::username()
-        .inspect_err(|e| log::debug!("Failed to get username {e:?}"))
-        .ok()
-        .or_else(|| context.get_env(USERNAME_ENV_VAR))?;
-
-    #[cfg(any(test, target_os = "android"))]
-    let mut username = context.get_env(USERNAME_ENV_VAR)?;
-
     let mut module = context.new_module("username");
     let config: UsernameConfig = UsernameConfig::try_load(module.config);
     let has_detected_env_var = context.detect_env_vars2(&config.detect_env_vars);
 
+    if has_detected_env_var == Detected::Negated {
+        return None; // [A]
+    }
+
     let is_root = is_root_user();
+    let show_without_login_check = config.show_always
+        || is_root // [1]
+        || context.is_ssh_session() // [3]
+        || has_detected_env_var == Detected::Yes; // [4]
+
+    let mut username = current_username(context)?;
     if cfg!(target_os = "windows") && is_root {
         username = "Administrator".to_string();
     }
 
-    let show_username = config.show_always
-        || is_root // [1]
-        || !is_login_user(context, &username) // [2]
-        || context.is_ssh_session() // [3]
-        || has_detected_env_var == Detected::Yes; // [4]
-
-    if !show_username || has_detected_env_var == Detected::Negated {
-        return None; // [A]
+    if !show_without_login_check && is_login_user(context, &username) {
+        return None; // [2]
     }
 
     if let Some(&alias) = config.aliases.get(&username) {
@@ -79,6 +74,19 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     });
 
     Some(module)
+}
+
+#[cfg(not(any(test, target_os = "android")))]
+fn current_username(context: &Context) -> Option<String> {
+    whoami::username()
+        .inspect_err(|e| log::debug!("Failed to get username {e:?}"))
+        .ok()
+        .or_else(|| context.get_env(USERNAME_ENV_VAR))
+}
+
+#[cfg(any(test, target_os = "android"))]
+fn current_username(context: &Context) -> Option<String> {
+    context.get_env(USERNAME_ENV_VAR)
 }
 
 fn is_login_user(context: &Context, username: &str) -> bool {
@@ -203,7 +211,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore]
     fn logname_equals_user() {
         let actual = ModuleRenderer::new("username")
             .env("LOGNAME", "astronaut")
