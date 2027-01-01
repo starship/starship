@@ -396,6 +396,17 @@ fn redraws_in_place(shell: Shell) {
     session.arguments = vec!["--status=3"];
     session.send("\r");
     session.shows("", "the prompt after a command that failed");
+
+    let typed = "x0123456789";
+    let wrapped = typed.repeat(COLUMNS / 4);
+    session.send(&wrapped);
+    session.shows(&wrapped, "typing that wraps");
+    session.send(&"\x7f".repeat(wrapped.len() - typed.len()));
+    session.shows(typed, "erasing what wrapped");
+
+    session.above.clear();
+    session.send("\x0c");
+    session.shows(typed, "a cleared screen");
 }
 
 #[test]
