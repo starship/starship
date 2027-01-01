@@ -135,7 +135,7 @@ enum Commands {
         #[clap(long, conflicts_with = "right", conflicts_with = "profile")]
         continuation: bool,
         /// Stream the main and right prompts instead, as `main\0right\0` each
-        /// time they change
+        /// time they change: first before slow modules finish, then as they do
         #[clap(long, conflicts_with_all = ["right", "profile", "continuation"])]
         stream: bool,
         #[clap(flatten)]

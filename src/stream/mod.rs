@@ -1,10 +1,13 @@
-//! Stream the main and right prompts.
+//! Stream the main and right prompts as their modules render.
 //!
 //! A shell reads `main\0right\0` each time the prompts change, until the
-//! stream ends.
+//! stream ends: once nothing will change them again. Modules render on the shared workers, from a thread the
+//! stream never waits for: it ends the process instead.
 
 use std::collections::BTreeSet;
 use std::io::{self, Write};
+use std::sync::mpsc::{self, Receiver};
+use std::thread::{self, Scope};
 
 use crate::context::{Context, Properties, Target};
 use crate::formatter::StringFormatter;
@@ -19,34 +22,40 @@ type Prompts = [String; 2];
 /// Streams both prompts to standard output.
 pub fn stream(properties: Properties) -> ! {
     let context = Context::new(properties, Target::Main);
-    if let Err(error) = run(&context, &mut io::stdout().lock()) {
-        log::error!("Unable to stream the prompt: {error}");
-    }
-    std::process::exit(0)
+    run(&context, &mut io::stdout().lock(), |streamed| {
+        if let Err(error) = streamed {
+            log::error!("Unable to stream the prompt: {error}");
+        }
+        std::process::exit(0)
+    })
 }
 
-/// Streams the prompts of `context` to `output`.
-fn run(context: &Context, output: &mut impl Write) -> io::Result<()> {
+/// Streams the prompts of `context` to `output`, then hands how that went to
+/// `end` while modules may still render: a process exits, a test waits.
+fn run<T>(context: &Context, output: &mut impl Sink, end: impl FnOnce(io::Result<()>) -> T) -> T {
     if print::is_dumb_terminal(context) {
-        return draw(
-            output,
-            &[DUMB_TERMINAL_PROMPT, DUMB_TERMINAL_PROMPT].map(str::to_owned),
-        );
+        return end(output.draw(&[DUMB_TERMINAL_PROMPT, DUMB_TERMINAL_PROMPT].map(str::to_owned)));
     }
 
     let formats = Formats::new(context);
     let layout = formats.plan(context);
-    let _caller = WORKERS.enter_render();
-    let shown = WORKERS.map(&layout.plan.names, |name| {
-        print::isolated(name, || modules::handle(name, context))
-            .map_or_else(Vec::new, |module| module.segments)
-    });
-    draw(output, &layout.compose(&shown))
-}
-
-fn draw(output: &mut impl Write, prompts: &Prompts) -> io::Result<()> {
-    output.write_all(encode(prompts).as_bytes())?;
-    output.flush()
+    let (sender, receiver) = mpsc::channel();
+    let render = |position: usize| {
+        let name = &*layout.plan.names[position];
+        let segments = print::isolated(name, || modules::handle(name, context))
+            .map_or_else(Vec::new, |module| module.segments);
+        // The stream may have ended without it.
+        let _ = sender.send(Rendered { position, segments });
+    };
+    let mut session = Session::new(&layout);
+    thread::scope(|scope| {
+        let mut workers = Workers {
+            scope,
+            render: &render,
+            receiver,
+        };
+        end(session.run(&mut workers, output))
+    })
 }
 
 /// The formats of both prompts, and every module either names.
@@ -83,13 +92,29 @@ struct Layout<'a> {
 }
 
 impl Layout<'_> {
-    /// The prompts, given what each module shows.
-    fn compose(&self, shown: &[Vec<Segment>]) -> Prompts {
+    /// The prompts, showing what each module in `slots` does.
+    fn compose(&self, slots: &[Slot]) -> Prompts {
         self.formats.prompts.each_ref().map(|(target, formatter)| {
             print::compose(self.context, target, formatter.clone(), |variable| {
-                shown[self.plan.range(variable)].concat()
+                slots[self.plan.range(variable)]
+                    .iter()
+                    .flat_map(|slot| slot.shown.iter().cloned())
+                    .collect()
             })
         })
+    }
+}
+
+/// Where a stream draws its prompts.
+trait Sink {
+    /// Draws `prompts` in place of those drawn before.
+    fn draw(&mut self, prompts: &Prompts) -> io::Result<()>;
+}
+
+impl<W: Write> Sink for W {
+    fn draw(&mut self, prompts: &Prompts) -> io::Result<()> {
+        self.write_all(encode(prompts).as_bytes())?;
+        self.flush()
     }
 }
 
@@ -102,17 +127,392 @@ fn encode(prompts: &Prompts) -> String {
         .collect()
 }
 
+/// What a module shows, now that it has rendered.
+struct Rendered {
+    position: usize,
+    segments: Vec<Segment>,
+}
+
+/// What renders modules for a stream: the workers, or a simulation of them.
+trait Renderer {
+    /// Starts rendering every module.
+    fn start(&mut self, modules: usize);
+
+    /// Waits until a module renders, returning what rendered by then, or
+    /// nothing once the stream is to end.
+    fn wait(&mut self) -> Option<impl Iterator<Item = Rendered> + '_>;
+}
+
+/// Renders modules on the workers every render shares.
+struct Workers<'scope, 'environment, F> {
+    scope: &'scope Scope<'scope, 'environment>,
+    render: &'environment F,
+    receiver: Receiver<Rendered>,
+}
+
+impl<F: Fn(usize) + Sync> Renderer for Workers<'_, '_, F> {
+    fn start(&mut self, modules: usize) {
+        let render = self.render;
+        // This thread only waits, so the one mapping counts as the caller.
+        let every = move || {
+            let _caller = WORKERS.enter_render();
+            let positions: Vec<usize> = (0..modules).collect();
+            WORKERS.map(&positions, |&position| render(position));
+        };
+        if let Err(error) = thread::Builder::new().spawn_scoped(self.scope, every) {
+            log::debug!("Rendering before drawing: {error}");
+            every();
+        }
+    }
+
+    fn wait(&mut self) -> Option<impl Iterator<Item = Rendered> + '_> {
+        // The sender outlives every render, so this never finds it gone.
+        let first = self.receiver.recv().ok()?;
+        Some(std::iter::once(first).chain(self.receiver.try_iter()))
+    }
+}
+
+/// A module of the plan, as the stream shows it.
+#[derive(Default)]
+struct Slot {
+    shown: Vec<Segment>,
+    rendered: bool,
+}
+
+impl Slot {
+    /// Shows `segments`, and returns whether that changes what it shows.
+    fn land(&mut self, segments: Vec<Segment>) -> bool {
+        self.rendered = true;
+        let changed = self.shown != segments;
+        self.shown = segments;
+        changed
+    }
+}
+
+struct Session<'a> {
+    layout: &'a Layout<'a>,
+    slots: Vec<Slot>,
+    /// Whether anything changed since the prompts were last drawn.
+    changed: bool,
+    /// The prompts last drawn, once any have been.
+    drawn: Option<Prompts>,
+}
+
+impl<'a> Session<'a> {
+    fn new(layout: &'a Layout<'a>) -> Self {
+        Self {
+            layout,
+            slots: layout.plan.names.iter().map(|_| Slot::default()).collect(),
+            // The prompt itself, before any module has rendered.
+            changed: true,
+            drawn: None,
+        }
+    }
+
+    fn run(&mut self, renderer: &mut impl Renderer, output: &mut impl Sink) -> io::Result<()> {
+        renderer.start(self.slots.len());
+        loop {
+            if self.changed {
+                self.draw(output)?;
+            }
+            if self.rendered() {
+                return Ok(());
+            }
+            let Some(rendered) = renderer.wait() else {
+                return Ok(());
+            };
+            for Rendered { position, segments } in rendered {
+                self.changed |= self.slots[position].land(segments);
+            }
+        }
+    }
+
+    fn draw(&mut self, output: &mut impl Sink) -> io::Result<()> {
+        self.changed = false;
+        let prompts = self.layout.compose(&self.slots);
+        // Modules can change without changing what they compose.
+        if self.drawn.as_ref() != Some(&prompts) {
+            output.draw(&prompts)?;
+            self.drawn = Some(prompts);
+        }
+        Ok(())
+    }
+
+    /// Whether every module has rendered.
+    fn rendered(&self) -> bool {
+        self.slots.iter().all(|slot| slot.rendered)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::context::Shell;
     use crate::test::default_context;
     use proptest::prelude::*;
+    use std::cell::{Cell, RefCell};
+    use std::convert::identity;
+    use std::time::{Duration, Instant};
+
+    fn milliseconds(milliseconds: u64) -> Duration {
+        Duration::from_millis(milliseconds)
+    }
 
     fn context(configuration: toml::Table) -> Context<'static> {
         let mut context = default_context().set_config(configuration);
         context.width = 20;
         context
+    }
+
+    /// What happened in a stream, in the order it happened, each at a time
+    /// since the stream started.
+    #[derive(Clone, Debug, PartialEq)]
+    enum Event {
+        /// A module, by position in the plan, started rendering.
+        Started(Duration, usize),
+        /// A module rendered, and shows this.
+        Landed(Duration, usize, String),
+        Drawn(Duration, Prompts),
+    }
+
+    /// A simulated clock, and what happened by it.
+    struct World {
+        start: Instant,
+        now: Cell<Instant>,
+        events: RefCell<Vec<Event>>,
+    }
+
+    impl World {
+        fn since(&self) -> Duration {
+            self.now.get() - self.start
+        }
+
+        fn log(&self, event: Event) {
+            self.events.borrow_mut().push(event);
+        }
+    }
+
+    /// Each module's renders, as how many milliseconds each takes and what it
+    /// shows, in turn, over and over.
+    type Script<'a> = &'a [(&'a str, &'a [(u64, &'a str)])];
+
+    /// Modules rendering on the simulated clock, until a horizon.
+    struct Simulation<'a> {
+        world: &'a World,
+        renders: Vec<std::iter::Cycle<std::slice::Iter<'a, (u64, &'a str)>>>,
+        horizon: Instant,
+        rendering: Vec<(Instant, usize, &'a str)>,
+        reached_horizon: bool,
+    }
+
+    impl Renderer for Simulation<'_> {
+        fn start(&mut self, modules: usize) {
+            for position in 0..modules {
+                let &(took, text) = self.renders[position].next().expect("a render");
+                self.world.log(Event::Started(self.world.since(), position));
+                let lands = self.world.now.get() + milliseconds(took);
+                self.rendering.push((lands, position, text));
+            }
+        }
+
+        fn wait(&mut self) -> Option<impl Iterator<Item = Rendered> + '_> {
+            let lands = self.rendering.iter().map(|&(lands, ..)| lands);
+            let next = lands.min().expect("the stream waits for nothing at all");
+            if next > self.horizon {
+                self.reached_horizon = true;
+                return None;
+            }
+            let now = next.max(self.world.now.get());
+            let (landed, rendering) = self
+                .rendering
+                .drain(..)
+                .partition::<Vec<_>, _>(|&(lands, ..)| lands <= now);
+            self.rendering = rendering;
+            self.world.now.set(now);
+            let rendered = landed
+                .into_iter()
+                .map(|(_, position, text)| {
+                    self.world
+                        .log(Event::Landed(self.world.since(), position, text.to_owned()));
+                    let segments = if text.is_empty() {
+                        Vec::new()
+                    } else {
+                        Segment::from_text(None, text)
+                    };
+                    Rendered { position, segments }
+                })
+                .collect::<Vec<_>>();
+            Some(rendered.into_iter())
+        }
+    }
+
+    impl Sink for &World {
+        fn draw(&mut self, prompts: &Prompts) -> io::Result<()> {
+            self.log(Event::Drawn(self.since(), prompts.clone()));
+            Ok(())
+        }
+    }
+
+    struct Simulated {
+        events: Vec<Event>,
+        /// Whether the stream ended before the horizon.
+        ended: bool,
+    }
+
+    impl Simulated {
+        fn drawn(&self) -> impl Iterator<Item = (Duration, &Prompts)> {
+            self.events.iter().filter_map(|event| match event {
+                Event::Drawn(at, prompts) => Some((*at, prompts)),
+                Event::Started(..) | Event::Landed(..) => None,
+            })
+        }
+    }
+
+    fn simulate_in(horizon: u64, context: &Context, script: Script) -> Simulated {
+        let formats = Formats::new(context);
+        let layout = formats.plan(context);
+        let modules: Vec<String> = layout.plan.names.iter().map(ToString::to_string).collect();
+        let start = Instant::now();
+        let world = World {
+            start,
+            now: Cell::new(start),
+            events: RefCell::new(Vec::new()),
+        };
+        let renders = modules
+            .iter()
+            .map(|module| {
+                let (_, renders) = script
+                    .iter()
+                    .rfind(|(name, _)| name == module)
+                    .unwrap_or_else(|| panic!("no script for {module}"));
+                assert!(!renders.is_empty(), "an empty script for {module}");
+                renders.iter().cycle()
+            })
+            .collect();
+        let mut simulation = Simulation {
+            world: &world,
+            renders,
+            horizon: start + milliseconds(horizon),
+            rendering: Vec::new(),
+            reached_horizon: false,
+        };
+        let mut session = Session::new(&layout);
+        session.run(&mut simulation, &mut &world).unwrap();
+        Simulated {
+            events: world.events.take(),
+            ended: !simulation.reached_horizon,
+        }
+    }
+
+    /// A module of a simulated prompt.
+    #[derive(Clone, Debug)]
+    struct Module {
+        /// Whether it is in the right prompt rather than the main one.
+        right: bool,
+        /// How long each render takes, in milliseconds, and what it shows,
+        /// in turn.
+        renders: Vec<(u64, &'static str)>,
+    }
+
+    /// A simulated prompt, its configuration, and how long it is watched.
+    #[derive(Clone, Debug)]
+    struct Scenario {
+        modules: Vec<Module>,
+        horizon: u64,
+    }
+
+    impl Scenario {
+        /// A prompt of `modules`, watched until long after every one has
+        /// rendered.
+        fn plain(modules: Vec<Module>) -> Self {
+            let mut scenario = Self {
+                modules,
+                horizon: 0,
+            };
+            scenario.horizon = scenario.complete() + 1_000;
+            scenario
+        }
+
+        fn name(index: usize) -> String {
+            format!("custom.{index}")
+        }
+
+        fn context(&self) -> Context<'static> {
+            let format = |right: bool| -> String {
+                (0..self.modules.len())
+                    .filter(|&index| self.modules[index].right == right)
+                    .map(|index| format!("${{{}}}", Self::name(index)))
+                    .collect()
+            };
+            let custom: toml::Table = self
+                .modules
+                .iter()
+                .enumerate()
+                .map(|(index, _)| {
+                    let configuration = toml::toml! { command = "generated" };
+                    (index.to_string(), configuration.into())
+                })
+                .collect();
+            let mut configuration = toml::toml! {
+                add_newline = false
+            };
+            configuration.insert("format".into(), format(false).into());
+            configuration.insert("right_format".into(), format(true).into());
+            configuration.insert("custom".into(), custom.into());
+            context(configuration)
+        }
+
+        /// When every module has rendered once, in milliseconds.
+        fn complete(&self) -> u64 {
+            let first = self.modules.iter().map(|module| module.renders[0].0);
+            first.max().unwrap_or(0)
+        }
+
+        fn simulate(&self) -> Simulated {
+            let names: Vec<String> = (0..self.modules.len()).map(Self::name).collect();
+            let script: Vec<(&str, &[(u64, &str)])> = names
+                .iter()
+                .zip(&self.modules)
+                .map(|(name, module)| (name.as_str(), module.renders.as_slice()))
+                .collect();
+            simulate_in(self.horizon, &self.context(), &script)
+        }
+    }
+
+    /// The main prompts drawn, and when, for modules that each take so long to
+    /// show that.
+    fn mains(renders: &[(u64, &'static str)]) -> Vec<(u128, String)> {
+        let modules = renders.iter().map(|&render| Module {
+            right: false,
+            renders: vec![render],
+        });
+        Scenario::plain(modules.collect())
+            .simulate()
+            .drawn()
+            .map(|(at, [main, _])| (at.as_millis(), main.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn the_prompt_is_drawn_as_its_modules_land() {
+        assert_eq!(
+            vec![(0, "".into()), (100, "a".into()), (500, "ab".into())],
+            mains(&[(60, ""), (100, "a"), (500, "b")])
+        );
+    }
+
+    #[test]
+    fn a_change_that_composes_the_same_prompts_is_not_drawn() {
+        // The right prompt leaves out line breaks.
+        let module = |right, render| Module {
+            right,
+            renders: vec![render],
+        };
+        let modules = vec![module(false, (0, "a")), module(true, (100, "\n"))];
+        let simulated = Scenario::plain(modules).simulate();
+        // Before `a` lands, and after.
+        assert_eq!(2, simulated.drawn().count());
+        assert!(simulated.ended);
     }
 
     proptest! {
@@ -148,7 +548,7 @@ mod tests {
         let mut context = context(toml::toml! { format = "$time" });
         context.env.insert("TERM", "dumb".to_owned());
         let mut output = Vec::new();
-        run(&context, &mut output).unwrap();
+        run(&context, &mut output, identity).unwrap();
 
         assert_eq!(DUMB_TERMINAL_PROMPT, print::get_prompt(&context));
         assert_eq!(
@@ -196,7 +596,7 @@ mod tests {
                 context
             };
             let mut output = Vec::new();
-            run(&context_for(Target::Main), &mut output).unwrap();
+            run(&context_for(Target::Main), &mut output, identity).unwrap();
 
             let mut drawn = read_prompts(&output);
             assert_eq!(
