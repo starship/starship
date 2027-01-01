@@ -22,8 +22,15 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
     // Hide prompt if current time is not inside time_range
     let (display_start, display_end) = parse_time_range(config.time_range);
-    let time_now = ZonedDateTime::now().time();
-    if !is_inside_time_range(time_now, display_start, display_end) {
+    let mut local_now = None;
+    let mut get_local_now = || {
+        local_now
+            .get_or_insert_with(|| Timestamp::now().to_zoned_datetime(local_timezone()))
+            .clone()
+    };
+    if (display_start.is_some() || display_end.is_some())
+        && !is_inside_time_range(get_local_now().time(), display_start, display_end)
+    {
         return None;
     }
 
@@ -40,7 +47,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         }
         Either::Second("local") => {
             // Use local timezone
-            format_time(time_format, ZonedDateTime::now())
+            format_time(time_format, get_local_now())
         }
         Either::Second(utc_time_offset) => {
             // Use numeric offset
@@ -49,7 +56,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                     log::warn!(
                         "Invalid utc_time_offset configuration provided! Falling back to \"local\"."
                     );
-                    format_time(time_format, ZonedDateTime::now())
+                    format_time(time_format, get_local_now())
                 })
         }
     };
@@ -76,6 +83,18 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     });
 
     Some(module)
+}
+
+fn local_timezone() -> TimeZone {
+    #[cfg(all(unix, not(target_os = "android")))]
+    if std::env::var_os("TZ").is_none()
+        && std::env::var_os("TZDIR").is_none()
+        && let Ok(tz) = jiff::tz::TimeZoneDatabase::none().try_system()
+    {
+        return tz;
+    }
+
+    TimeZone::system()
 }
 
 fn create_offset_time_string(
@@ -171,7 +190,7 @@ mod tests {
     fn test_midnight_12hr() {
         let time = date(2014, 7, 8)
             .at(0, 0, 0, 0)
-            .to_zoned_datetime(TimeZone::system())
+            .to_zoned_datetime(local_timezone())
             .unwrap();
         let formatted = format_time(FMT_12, time);
         assert_eq!(formatted, "12:00:00 AM");
@@ -181,7 +200,7 @@ mod tests {
     fn test_midnight_24hr() {
         let time = date(2014, 7, 8)
             .at(0, 0, 0, 0)
-            .to_zoned_datetime(TimeZone::system())
+            .to_zoned_datetime(local_timezone())
             .unwrap();
         let formatted = format_time(FMT_24, time);
         assert_eq!(formatted, "00:00:00");
@@ -191,7 +210,7 @@ mod tests {
     fn test_noon_12hr() {
         let time = date(2014, 7, 8)
             .at(12, 0, 0, 0)
-            .to_zoned_datetime(TimeZone::system())
+            .to_zoned_datetime(local_timezone())
             .unwrap();
         let formatted = format_time(FMT_12, time);
         assert_eq!(formatted, "12:00:00 PM");
@@ -201,7 +220,7 @@ mod tests {
     fn test_noon_24hr() {
         let time = date(2014, 7, 8)
             .at(12, 0, 0, 0)
-            .to_zoned_datetime(TimeZone::system())
+            .to_zoned_datetime(local_timezone())
             .unwrap();
         let formatted = format_time(FMT_24, time);
         assert_eq!(formatted, "12:00:00");
@@ -211,7 +230,7 @@ mod tests {
     fn test_arbtime_12hr() {
         let time = date(2014, 7, 8)
             .at(15, 36, 47, 0)
-            .to_zoned_datetime(TimeZone::system())
+            .to_zoned_datetime(local_timezone())
             .unwrap();
         let formatted = format_time(FMT_12, time);
         assert_eq!(formatted, "3:36:47 PM");
@@ -221,7 +240,7 @@ mod tests {
     fn test_arbtime_24hr() {
         let time = date(2014, 7, 8)
             .at(15, 36, 47, 0)
-            .to_zoned_datetime(TimeZone::system())
+            .to_zoned_datetime(local_timezone())
             .unwrap();
         let formatted = format_time(FMT_24, time);
         assert_eq!(formatted, "15:36:47");
@@ -231,7 +250,7 @@ mod tests {
     fn test_format_with_paren() {
         let time = date(2014, 7, 8)
             .at(15, 36, 47, 0)
-            .to_zoned_datetime(TimeZone::system())
+            .to_zoned_datetime(local_timezone())
             .unwrap();
         let formatted = format_time("[%T]", time);
         assert_eq!(formatted, "[15:36:47]");
