@@ -3,10 +3,15 @@
 //! Each change a module makes to the prompt boards a bus, which draws
 //! everything aboard when it leaves; the prompt itself boards at the start.
 //! While modules still render, the bus waits a fallback after its first
-//! change boarded, so that what lands close together is drawn together.
+//! change boarded, so that what lands close together is drawn together. It
+//! never leaves within a pause of the last draw, as that would flash.
 
 use std::ops::Add;
 use std::time::{Duration, Instant};
+
+/// How long a draw stays up, at least. Any sooner, and replacing it looks like
+/// a flash instead of a change.
+pub const PAUSE: Duration = Duration::from_millis(100);
 
 /// A span of time a stream plans with: at most a day, longer than anything a
 /// prompt waits for, and short enough that adding up as many as a stream ever
@@ -73,6 +78,8 @@ pub struct Bus {
     fallback: Span,
     /// When what is aboard longest boarded, if anything is.
     aboard: Option<Instant>,
+    /// When the prompt was last drawn, if it has been.
+    drawn: Option<Instant>,
 }
 
 impl Bus {
@@ -81,6 +88,7 @@ impl Bus {
         Self {
             fallback,
             aboard: Some(start),
+            drawn: None,
         }
     }
 
@@ -93,20 +101,27 @@ impl Bus {
         self.aboard.is_none()
     }
 
-    /// The bus leaves, and what was aboard is drawn.
+    /// The bus leaves.
     pub const fn leave(&mut self) {
         self.aboard = None;
     }
 
+    /// The prompt was drawn at `now`.
+    pub const fn drew(&mut self, now: Instant) {
+        self.drawn = Some(now);
+    }
+
     /// When the bus leaves, if anything is aboard: a fallback after it first
-    /// boarded while modules are `rendering`, and otherwise now.
+    /// boarded while modules are `rendering`, and otherwise now, but no sooner
+    /// than a pause after the last draw.
     pub fn departure(&self, now: Instant, rendering: bool) -> Option<Instant> {
         let since = self.aboard?;
-        Some(if rendering {
+        let leaves = if rendering {
             since + self.fallback
         } else {
             now
-        })
+        };
+        Some(self.drawn.map_or(leaves, |drawn| leaves.max(drawn + PAUSE)))
     }
 }
 
@@ -134,6 +149,26 @@ mod tests {
         bus.board(later);
         bus.board(later + FALLBACK);
         assert_eq!(Some(later + FALLBACK), bus.departure(later, true));
+    }
+
+    #[test]
+    fn a_bus_leaves_no_sooner_than_a_pause_after_the_last_draw() {
+        let start = Instant::now();
+        let later = start + milliseconds(5);
+        let mut bus = Bus::new(start, FALLBACK);
+        assert_eq!(
+            Some(later),
+            bus.departure(later, false),
+            "nothing to wait for"
+        );
+
+        bus.leave();
+        bus.drew(later);
+        assert_eq!(None, bus.departure(later, false), "nothing aboard");
+        bus.board(later + milliseconds(1));
+        assert_eq!(Some(later + PAUSE), bus.departure(later, false));
+        let after = later + PAUSE + milliseconds(7);
+        assert_eq!(Some(after), bus.departure(after, false));
     }
 
     #[test]

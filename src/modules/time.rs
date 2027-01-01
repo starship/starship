@@ -12,8 +12,8 @@ use crate::config::Either;
 use crate::configs::time::{TimeConfig, TimezoneWrapper};
 use crate::formatter::StringFormatter;
 
-/// How often the time shown turns over: every hundredth or tenth of a second,
-/// or second, if Jiff shows that, and else every minute, as every time zone's
+/// How often the time shown turns over: every tenth of a second, as the prompt
+/// is not drawn more often, or second, if Jiff shows that, and else every minute, as every time zone's
 /// hours turn over on one. A time range is kept to the second, and a format
 /// showing no time, outside one, is never redrawn.
 pub fn period(context: &Context) -> Option<Duration> {
@@ -40,14 +40,10 @@ pub fn period(context: &Context) -> Option<Duration> {
         strtime::format(format, &at).ok()
     };
     let before = shown(Duration::ZERO);
-    let turns_over = [
-        Duration::from_millis(10),
-        Duration::from_millis(100),
-        Duration::from_secs(1),
-    ]
-    .into_iter()
-    .find(|&step| shown(step) != before)
-    .unwrap_or(Duration::from_secs(60));
+    let turns_over = [Duration::from_millis(100), Duration::from_secs(1)]
+        .into_iter()
+        .find(|&step| shown(step) != before)
+        .unwrap_or(Duration::from_secs(60));
 
     Some(if ranged {
         turns_over.min(Duration::from_secs(1))
@@ -222,21 +218,21 @@ mod tests {
             (Some("%-I:%M %p"), "-", every(60_000)),
             (Some("%Y-%m-%d"), "-", every(60_000)),
             (Some("%Z"), "-", every(60_000)),
-            (Some("%H:%M:%S%.3f"), "-", every(10)),
+            (Some("%H:%M:%S%.3f"), "-", every(100)),
             (Some("%1f"), "-", every(100)),
             (Some("%.1f"), "-", every(100)),
             (Some("%1N"), "-", every(100)),
             (Some("%01f"), "-", every(100)),
             (Some("%5.1f"), "-", every(100)),
             (Some("%S %.1f"), "-", every(100)),
-            (Some("%2f"), "-", every(10)),
-            (Some("%.3f"), "-", every(10)),
-            (Some("%f"), "-", every(10)),
-            (Some("%.f"), "-", every(10)),
-            (Some("%N"), "-", every(10)),
-            (Some("%0N"), "-", every(10)),
-            (Some("%0f"), "-", every(10)),
-            (Some("%9f"), "-", every(10)),
+            (Some("%2f"), "-", every(100)),
+            (Some("%.3f"), "-", every(100)),
+            (Some("%f"), "-", every(100)),
+            (Some("%.f"), "-", every(100)),
+            (Some("%N"), "-", every(100)),
+            (Some("%0N"), "-", every(100)),
+            (Some("%0f"), "-", every(100)),
+            (Some("%9f"), "-", every(100)),
             (Some("%%f %S"), "-", every(1_000)),
             (Some("%.0f"), "-", every(60_000)),
             (Some("100%% done"), "-", None),

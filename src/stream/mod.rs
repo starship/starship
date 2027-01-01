@@ -495,7 +495,7 @@ impl<'a> Session<'a> {
         loop {
             let departure = self.departure(now);
             let drawn = if departure.is_some_and(|departure| departure <= now) {
-                self.draw(output)
+                self.draw(now, output)
             } else {
                 Ok(())
             };
@@ -551,12 +551,13 @@ impl<'a> Session<'a> {
         self.bus.departure(now, self.slots.iter().any(rendering))
     }
 
-    fn draw(&mut self, output: &mut impl Sink) -> io::Result<()> {
+    fn draw(&mut self, now: Instant, output: &mut impl Sink) -> io::Result<()> {
         self.bus.leave();
         let prompts = self.layout.compose(&self.slots);
         // Modules can change without changing what they compose.
         if self.drawn.as_ref() != Some(&prompts) {
             output.draw(&prompts)?;
+            self.bus.drew(now);
             self.drawn = Some(prompts);
             self.draws = self.draws.map(|draws| draws.saturating_sub(1));
         }
@@ -1070,8 +1071,8 @@ mod tests {
     }
 
     /// What a stream must do, whatever its timetable: draw the prompts just
-    /// as its modules show them, never the same twice running, at most a
-    /// fallback late; render again exactly as the wall clock turns over each
+    /// as its modules show them, never the same twice running, never within
+    /// a pause of the last, and at most a fallback or a pause late; render again exactly as the wall clock turns over each
     /// period; end exactly when nothing will change the prompts again, or
     /// once complete for a shell that can draw only so often; and keep what
     /// each module did for this prompt as soon as each has rendered once.
@@ -1134,7 +1135,8 @@ mod tests {
                         "drawn as shown at {:?}",
                         at
                     );
-                    if let Some(&(_, previous)) = drawn.last() {
+                    if let Some(&(last, previous)) = drawn.last() {
+                        prop_assert!(*at - last >= bus::PAUSE, "a flash at {:?}", at);
                         prop_assert_ne!(previous, prompts, "drawn twice running");
                     }
                     drawn.push((*at, prompts));
@@ -1154,7 +1156,9 @@ mod tests {
             }
         }
 
-        let ends_by_horizon = complete + fallback <= horizon;
+        // A change can land just after a draw.
+        let late = fallback.max(bus::PAUSE);
+        let ends_by_horizon = complete + late <= horizon;
         match scenario.redraws {
             Some(redraws) => {
                 prop_assert!(drawn.len() <= redraws + 1, "drawn {} times", drawn.len());
@@ -1191,11 +1195,13 @@ mod tests {
 
         if scenario.asynchronous {
             if scenario.redraws.is_none() {
-                // Whenever the modules last showed something a fallback ago,
+                let first = drawn.first().map(|&(at, _)| at);
+                prop_assert!(fallback > horizon || first.is_some_and(|at| at <= fallback));
+                // Whenever the modules last showed something that long ago,
                 // the shell shows that or something newer.
                 let then =
                     std::iter::once(Duration::ZERO).chain(composed.iter().map(|&(at, _)| at));
-                for at in then.map(|at| at + fallback).filter(|&at| at <= horizon) {
+                for at in then.map(|at| at + late).filter(|&at| at <= horizon) {
                     let shows = drawn.iter().rev().find(|&&(drawn, _)| drawn <= at);
                     let current = composed
                         .iter()
@@ -1204,12 +1210,12 @@ mod tests {
                             let until = composed
                                 .get(position + 1)
                                 .map_or(Duration::MAX, |&(until, _)| until);
-                            from <= at && until.saturating_add(fallback) >= at
+                            from <= at && until.saturating_add(late) >= at
                         });
                     let mut current = current.map(|(_, (_, prompts))| prompts);
                     prop_assert!(
                         shows.is_some_and(|&(_, shows)| current.any(|prompts| prompts == shows)),
-                        "at {:?} the shell shows {:?}, over a fallback late",
+                        "at {:?} the shell shows {:?}, which is too old",
                         at,
                         shows
                     );
