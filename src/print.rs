@@ -193,7 +193,7 @@ pub fn get_prompt(context: &Context) -> String {
         buf.push_str("\x1b[J"); // An ASCII control code to clear screen
     }
 
-    let (formatter, modules) = load_formatter_and_modules(context);
+    let (formatter, modules) = load_formatter_and_modules(context, &context.target);
 
     let selected = formatter.get_variables();
     let plan = Plan::new(context, &selected, &modules);
@@ -389,7 +389,7 @@ pub fn explain(args: Properties) {
 }
 
 fn compute_modules<'a>(context: &'a Context) -> Vec<Module<'a>> {
-    let (_, modules) = load_formatter_and_modules(context);
+    let (_, modules) = load_formatter_and_modules(context, &context.target);
     Plan::new(context, &modules, &modules)
         .render(|name| modules::handle(name, context))
         .into_iter()
@@ -480,12 +480,15 @@ pub fn format_duration(duration: &Duration) -> String {
     }
 }
 
-/// Load the correct formatter for the context (ie left prompt or right prompt)
-/// and the list of all modules used in a format string
-fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>, BTreeSet<String>) {
+/// Load the formatter of `target` (ie left prompt or right prompt) and the
+/// list of all modules used in a format string
+fn load_formatter_and_modules<'a>(
+    context: &'a Context,
+    target: &Target,
+) -> (StringFormatter<'a>, BTreeSet<String>) {
     let config = &context.root_config;
 
-    if context.target == Target::Continuation {
+    if *target == Target::Continuation {
         let cf = &config.continuation_prompt;
         let formatter = StringFormatter::new(cf);
         return match formatter {
@@ -500,9 +503,9 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
         };
     }
 
-    let (left_format_str, right_format_str): (&str, &str) = match context.target {
+    let (left_format_str, right_format_str): (&str, &str) = match target {
         Target::Main | Target::Right => (&config.format, &config.right_format),
-        Target::Profile(ref name) => {
+        Target::Profile(name) => {
             if let Some(lf) = config.get_profile(name) {
                 (lf, "")
             } else {
@@ -517,7 +520,7 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
     let rf = StringFormatter::new(right_format_str);
 
     if let Err(ref e) = lf {
-        let name = if let Target::Profile(ref profile_name) = context.target {
+        let name = if let Target::Profile(profile_name) = target {
             format!("profile.{profile_name}")
         } else {
             "format".to_string()
@@ -535,7 +538,7 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
         .flat_map(VariableHolder::get_variables)
         .collect();
 
-    let main_formatter = match context.target {
+    let main_formatter = match target {
         Target::Main | Target::Profile(_) => lf,
         Target::Right => rf,
         Target::Continuation => unreachable!("Continuation prompt should have been handled above"),
@@ -618,7 +621,7 @@ mod test {
             format = "$status$character$jobs$character"
             right_format = "$jobs"
         });
-        let (_, names) = load_formatter_and_modules(&context);
+        let (_, names) = load_formatter_and_modules(&context, &context.target);
         let results = Plan::new(&context, &names, &names).render(|name| match name {
             "jobs" => {
                 let sum = parallel::WORKERS.sum::<_, usize>(&[1, 2], |batch| {
@@ -872,7 +875,7 @@ mod test {
             format = "b"
         });
         context.current_dir = context.root_dir.path().to_owned();
-        let (_, names) = load_formatter_and_modules(&context);
+        let (_, names) = load_formatter_and_modules(&context, &context.target);
         assert_eq!(Plan::new(&context, &names, &names).names, ["custom.a"]);
         assert_eq!(get_prompt(&context), "\na");
     }
@@ -927,7 +930,7 @@ mod test {
         context.env.insert("legacy", "legacy".to_string());
         context.env.insert("a", "a".to_string());
 
-        let (_, names) = load_formatter_and_modules(&context);
+        let (_, names) = load_formatter_and_modules(&context, &context.target);
         assert_eq!(Plan::new(&context, &names, &names).names, ["env_var.a"]);
 
         let expected = String::from("\na");
