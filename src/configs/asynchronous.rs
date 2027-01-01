@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// How `starship prompt --stream` draws a prompt.
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[cfg_attr(
     feature = "config-schema",
     derive(schemars::JsonSchema),
@@ -9,7 +9,19 @@ use serde::{Deserialize, Serialize};
 )]
 #[serde(default)]
 pub struct AsynchronousConfig {
+    /// Draw a prompt before every module has rendered, then refine it as they
+    /// do. When disabled, the prompt is drawn once every module has rendered.
+    pub enabled: bool,
     pub bus: BusConfig,
+}
+
+impl Default for AsynchronousConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            bus: BusConfig::default(),
+        }
+    }
 }
 
 /// When a streamed prompt is redrawn.

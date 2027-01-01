@@ -34,6 +34,7 @@
     "async": {
       "$ref": "#/$defs/AsynchronousConfig",
       "default": {
+        "enabled": true,
         "bus": {
           "fallback": 50
         }
@@ -2030,6 +2031,11 @@
       "description": "How `starship prompt --stream` draws a prompt.",
       "type": "object",
       "properties": {
+        "enabled": {
+          "description": "Draw a prompt before every module has rendered, then refine it as they\ndo. When disabled, the prompt is drawn once every module has rendered.",
+          "type": "boolean",
+          "default": true
+        },
         "bus": {
           "$ref": "#/$defs/BusConfig",
           "default": {

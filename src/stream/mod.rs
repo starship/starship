@@ -254,6 +254,10 @@ impl<'a> Session<'a> {
 
     /// When to draw, if there is anything to.
     fn departure(&self, now: Instant) -> Option<Instant> {
+        // A shell that waits for every module does so however long it takes.
+        if !self.layout.context.root_config.asynchronous.enabled && !self.rendered() {
+            return None;
+        }
         self.bus.departure(now, !self.rendered())
     }
 
@@ -465,6 +469,7 @@ mod tests {
     struct Scenario {
         modules: Vec<Module>,
         fallback: u64,
+        asynchronous: bool,
         horizon: u64,
     }
 
@@ -475,6 +480,7 @@ mod tests {
             let mut scenario = Self {
                 modules,
                 fallback,
+                asynchronous: true,
                 horizon: 0,
             };
             scenario.horizon = scenario.complete() + fallback + 1_000;
@@ -501,9 +507,12 @@ mod tests {
                     (index.to_string(), configuration.into())
                 })
                 .collect();
+            let enabled = self.asynchronous;
             let fallback = i64::try_from(self.fallback).unwrap();
             let mut configuration = toml::toml! {
                 add_newline = false
+                [async]
+                enabled = enabled
                 [async.bus]
                 fallback = fallback
             };
@@ -611,53 +620,63 @@ mod tests {
     #[test]
     fn a_stream_ends_on_the_prompts_starship_prints() {
         let directory = tempfile::tempdir().unwrap();
-        let configuration = toml::toml! {
-            format = "[$directory](bold)${custom.slow}$fill${custom.raw}$line_break$status$character"
-            right_format = "${custom.slow}[$jobs](red)"
-            // Commands on a busy machine can take longer than the default.
-            command_timeout = 10_000
-            [directory]
-            format = "$path "
-            [custom.slow]
-            command = "echo '50% $HOME `tick`'"
-            when = true
-            format = "[$output](cyan) "
-            [custom.raw]
-            command = "echo '%~'"
-            when = true
-            unsafe_no_escape = true
-            [status]
-            disabled = false
-        };
-        for shell in [
-            Shell::Zsh,
-            Shell::Bash,
-            Shell::Fish,
-            Shell::Tcsh,
-            Shell::Xonsh,
-            Shell::Unknown,
-        ] {
-            let context_for = |target| {
-                let mut context = context(configuration.clone());
-                context.shell = shell;
-                context.target = target;
-                context.current_dir = directory.path().to_path_buf();
-                context.properties.status_code = Some("1".to_owned());
-                context.properties.jobs = 2;
-                context
+        for asynchronous in [true, false] {
+            let mut configuration = toml::toml! {
+                format = "[$directory](bold)${custom.slow}$fill${custom.raw}$line_break$status$character"
+                right_format = "${custom.slow}[$jobs](red)"
+                // Commands on a busy machine can take longer than the default.
+                command_timeout = 10_000
+                [directory]
+                format = "$path "
+                [custom.slow]
+                command = "echo '50% $HOME `tick`'"
+                when = true
+                format = "[$output](cyan) "
+                [custom.raw]
+                command = "echo '%~'"
+                when = true
+                unsafe_no_escape = true
+                [status]
+                disabled = false
             };
-            let mut output = Vec::new();
-            run(&context_for(Target::Main), &mut output, identity).unwrap();
-
-            let mut drawn = read_prompts(&output);
-            assert_eq!(
-                Some([
-                    print::get_prompt(&context_for(Target::Main)),
-                    print::get_prompt(&context_for(Target::Right))
-                ]),
-                drawn.pop(),
-                "under {shell:?}"
+            configuration.insert(
+                "async".to_owned(),
+                toml::toml! { enabled = asynchronous }.into(),
             );
+            for shell in [
+                Shell::Zsh,
+                Shell::Bash,
+                Shell::Fish,
+                Shell::Tcsh,
+                Shell::Xonsh,
+                Shell::Unknown,
+            ] {
+                let context_for = |target| {
+                    let mut context = context(configuration.clone());
+                    context.shell = shell;
+                    context.target = target;
+                    context.current_dir = directory.path().to_path_buf();
+                    context.properties.status_code = Some("1".to_owned());
+                    context.properties.jobs = 2;
+                    context
+                };
+                let mut output = Vec::new();
+                run(&context_for(Target::Main), &mut output, identity).unwrap();
+
+                let mut drawn = read_prompts(&output);
+                assert_eq!(
+                    Some([
+                        print::get_prompt(&context_for(Target::Main)),
+                        print::get_prompt(&context_for(Target::Right))
+                    ]),
+                    drawn.pop(),
+                    "under {shell:?}"
+                );
+                assert!(
+                    asynchronous || drawn.is_empty(),
+                    "without async, drawn once complete"
+                );
+            }
         }
     }
 }
