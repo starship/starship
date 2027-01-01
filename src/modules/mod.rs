@@ -304,6 +304,7 @@ pub fn period(module: &str, context: &Context) -> Option<Duration> {
         #[cfg(feature = "battery")]
         "battery" => battery::period(context),
         "memory_usage" => memory_usage::period(context),
+        "localip" => localip::period(context),
         custom => custom::period(custom.strip_prefix("custom.")?, context),
     }
 }
@@ -327,6 +328,17 @@ mod test {
             (
                 "memory_usage",
                 "memory_usage = { disabled = false, refresh = false }",
+                None,
+            ),
+            (
+                "localip",
+                "localip = { disabled = false, ssh_only = false }",
+                seconds(30),
+            ),
+            ("localip", "localip.disabled = false", None),
+            (
+                "localip",
+                "localip = { disabled = false, ssh_only = false, refresh = false }",
                 None,
             ),
             ("time", "", None),

@@ -1109,7 +1109,8 @@
         "ssh_only": true,
         "format": "[$localipv4]($style) ",
         "style": "yellow bold",
-        "disabled": true
+        "disabled": true,
+        "refresh": true
       }
     },
     "lua": {
@@ -5360,6 +5361,11 @@
           "default": "yellow bold"
         },
         "disabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "refresh": {
+          "description": "Redraw the address every thirty seconds while the prompt is shown.",
           "type": "boolean",
           "default": true
         }

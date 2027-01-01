@@ -8,12 +8,13 @@ The `localip` module shows the IPv4 address of the primary network interface.
 
 ### Options
 
-| Option     | Default                   | Description                                            |
-| ---------- | ------------------------- | ------------------------------------------------------ |
-| `ssh_only` | `true`                    | Only show IP address when connected to an SSH session. |
-| `format`   | `'[$localipv4]($style) '` | The format for the module.                             |
-| `style`    | `'bold yellow'`           | The style for the module.                              |
-| `disabled` | `true`                    | Disables the `localip` module.                         |
+| Option     | Default                   | Description                                                        |
+| ---------- | ------------------------- | ------------------------------------------------------------------ |
+| `ssh_only` | `true`                    | Only show IP address when connected to an SSH session.             |
+| `format`   | `'[$localipv4]($style) '` | The format for the module.                                         |
+| `style`    | `'bold yellow'`           | The style for the module.                                          |
+| `disabled` | `true`                    | Disables the `localip` module.                                     |
+| `refresh`  | `true`                    | Redraw the address every thirty seconds while the prompt is shown. |
 
 ### Variables
 
