@@ -190,10 +190,43 @@ struct Rendered {
     period: Option<Duration>,
 }
 
+/// How long a module takes for a thread of its own to be worth starting.
+const SLOW: Duration = Duration::from_millis(50);
+
+/// How the modules of a plan, by position, first render.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Schedule {
+    /// Shared among the workers, each batch in turn on whichever takes it.
+    batches: Vec<Vec<usize>>,
+    /// Each on a thread of its own, for as long as it takes.
+    alone: Vec<usize>,
+}
+
+impl Schedule {
+    /// Modules known to take no time go in one batch, as handing each to a
+    /// worker would take longer than rendering it. Slow ones render alone: they
+    /// mostly wait, and as many as there are workers would hold up the rest.
+    fn new(estimates: impl Iterator<Item = Option<Estimate>>) -> Self {
+        let mut schedule = Self::default();
+        let mut instant = Vec::new();
+        for (position, estimate) in estimates.enumerate() {
+            match estimate.map(Estimate::took) {
+                Some(took) if took == Span::default() => instant.push(position),
+                Some(took) if took.get() >= SLOW => schedule.alone.push(position),
+                _ => schedule.batches.push(vec![position]),
+            }
+        }
+        if !instant.is_empty() {
+            schedule.batches.insert(0, instant);
+        }
+        schedule
+    }
+}
+
 /// What renders modules for a stream: the workers, or a simulation of them.
 trait Renderer {
     /// Starts rendering every module.
-    fn start(&mut self, modules: usize);
+    fn start(&mut self, schedule: Schedule);
 
     /// Starts rendering the module at `position` again.
     fn render(&mut self, position: usize);
@@ -228,13 +261,21 @@ impl<'scope, F, A> Workers<'scope, '_, F, A> {
 }
 
 impl<F: Fn(usize) + Sync, A: Fn(usize) + Sync> Renderer for Workers<'_, '_, F, A> {
-    fn start(&mut self, modules: usize) {
+    fn start(&mut self, schedule: Schedule) {
         let first = self.first;
+        let Schedule { mut batches, alone } = schedule;
+        if crate::num_configured_starship_threads().is_some() {
+            // Threads were limited on purpose: quick modules go first instead.
+            batches.extend(alone.into_iter().map(|position| vec![position]));
+        } else {
+            for position in alone {
+                self.spawn(move || first(position));
+            }
+        }
         // This thread only waits, so the one mapping counts as the caller.
         self.spawn(move || {
             let _caller = WORKERS.enter_render();
-            let positions: Vec<usize> = (0..modules).collect();
-            WORKERS.map(&positions, |&position| first(position));
+            WORKERS.map(&batches, |batch| batch.iter().copied().for_each(first));
         });
     }
 
@@ -449,7 +490,7 @@ impl<'a> Session<'a> {
     }
 
     fn run(&mut self, renderer: &mut impl Renderer, output: &mut impl Sink) -> io::Result<()> {
-        renderer.start(self.slots.len());
+        renderer.start(Schedule::new(self.slots.iter().map(|slot| slot.estimate)));
         let mut now = self.clock.start;
         loop {
             let departure = self.departure(now);
@@ -559,6 +600,7 @@ mod tests {
     use std::convert::identity;
     #[cfg(unix)]
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn milliseconds(milliseconds: u64) -> Duration {
         Duration::from_millis(milliseconds)
@@ -617,8 +659,11 @@ mod tests {
     }
 
     impl Renderer for Simulation<'_> {
-        fn start(&mut self, modules: usize) {
-            for position in 0..modules {
+        fn start(&mut self, schedule: Schedule) {
+            let mut modules = [schedule.batches.concat(), schedule.alone].concat();
+            modules.sort_unstable();
+            assert!(modules.iter().copied().eq(0..self.renders.len()));
+            for position in modules {
                 self.render(position);
             }
         }
@@ -1347,6 +1392,60 @@ mod tests {
 
         assert_eq!(vec![(1, "a")], simulated.mains());
         assert!(!simulated.ended, "both run again each second");
+    }
+
+    #[test]
+    fn modules_are_scheduled_by_what_they_took_before() {
+        let took = |it| Some(Estimate::Changed(milliseconds(it).into()));
+        let nothing = Some(Estimate::Unchanged(milliseconds(0).into()));
+        let schedule = |estimates: &[Option<Estimate>]| {
+            let Schedule { batches, alone } = Schedule::new(estimates.iter().copied());
+            (batches, alone)
+        };
+
+        assert_eq!(
+            (vec![vec![0, 5], vec![1], vec![2]], vec![3, 4]),
+            schedule(&[took(0), None, took(49), took(50), took(5_000), nothing])
+        );
+        assert_eq!(
+            (vec![vec![0, 1]], vec![]),
+            schedule(&[took(0), nothing]),
+            "a prompt that takes no time needs no helper"
+        );
+        assert_eq!((vec![], vec![]), schedule(&[]));
+    }
+
+    #[test]
+    fn slow_modules_hold_up_neither_each_other_nor_the_rest() {
+        // More than there are workers, and one shared among them.
+        let alone = crate::num_threads() + 1;
+        let barrier = AtomicUsize::new(0);
+        let (sender, receiver) = mpsc::channel();
+        let render = |position| {
+            barrier.fetch_add(1, Ordering::SeqCst);
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while barrier.load(Ordering::SeqCst) <= alone && Instant::now() < deadline {
+                thread::yield_now();
+            }
+            let met = barrier.load(Ordering::SeqCst) > alone;
+            sender.send((position, met)).unwrap();
+        };
+        thread::scope(|scope| {
+            let mut workers = Workers {
+                scope,
+                first: &render,
+                again: &|_| unreachable!("nothing refreshes"),
+                receiver: mpsc::channel().1,
+            };
+            workers.start(Schedule {
+                batches: vec![vec![alone]],
+                alone: (0..alone).collect(),
+            });
+        });
+
+        let mut met: Vec<_> = receiver.try_iter().collect();
+        met.sort_unstable();
+        assert!(met.into_iter().eq((0..=alone).map(|it| (it, true))));
     }
 
     #[test]

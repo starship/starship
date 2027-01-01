@@ -256,3 +256,36 @@ refresh = 20
     drop(output);
     assert!(exit(&mut child).success());
 }
+
+/// Slow modules get threads of their own, but not past a limit set on purpose.
+#[test]
+fn a_thread_limit_holds_for_modules_known_to_be_slow() {
+    let directory = TempDir::new().unwrap();
+    let module = |name| {
+        format!(
+            r#"
+[custom.{name}]
+command = "mkdir busy && sleep 0.1 && rmdir busy && echo alone || echo overlapped"
+shell = ["/bin/sh"]
+when = true
+format = "$output "
+"#
+        )
+    };
+    let configuration = format!(
+        "add_newline = false\nformat = '$custom'\ncommand_timeout = 10_000\n[async]\nenabled = false\n{}{}",
+        module("a"),
+        module("b")
+    );
+    // The first prompt of the session measures them, and the second knows.
+    for _ in 0..2 {
+        let mut child = spawn(
+            stream(directory.path(), &configuration)
+                .env("STARSHIP_SESSION_KEY", "session")
+                .env("STARSHIP_NUM_THREADS", "1"),
+        );
+        let mut output = BufReader::new(child.stdout.take().unwrap());
+        assert_eq!(["alone alone ", ""], prompts(&mut output).each_ref());
+        assert!(exit(&mut child).success());
+    }
+}
