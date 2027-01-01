@@ -1,6 +1,6 @@
-//! `starship prompt --stream` as the process a shell runs: when it ends, and
-//! what it takes with it. What it draws is tested beside the code that draws
-//! it.
+//! `starship prompt --stream` as the process a shell runs: when it ends, what
+//! it takes with it, and what it reports. What it draws is tested beside the
+//! code that draws it.
 #![cfg(unix)]
 
 use std::fs;
@@ -48,7 +48,8 @@ fn stream(directory: &Path, configuration: &str) -> Command {
         .env_remove("STARSHIP_LOG")
         .env_remove("STARSHIP_SHELL")
         .stdin(Stdio::null())
-        .stdout(Stdio::piped());
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     command
 }
 
@@ -200,4 +201,30 @@ format = "$output"
         prompts(&mut BufReader::new(&mut read)).each_ref()
     );
     assert_eq!(Some(7), exit(&mut neighbor).code(), "ended by a signal");
+}
+
+/// Warnings show above the prompt, and nothing can follow them once there is
+/// one: the error output closes with the first paint, not with the stream.
+#[test]
+fn a_stream_reports_nothing_once_it_has_drawn() {
+    let directory = TempDir::new().unwrap();
+    let configuration = format!("right_format = '['{}", never_finishing(true));
+    let mut child = spawn(&mut stream(directory.path(), &configuration));
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    prompts(&mut output);
+
+    let mut reported = String::new();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let mut errors = child.stderr.take().unwrap().take(1 << 16);
+    thread::spawn(move || {
+        #[expect(clippy::disallowed_methods, reason = "bounded above")]
+        let read = errors.read_to_string(&mut reported);
+        sender.send(read.map(|_| reported)).unwrap();
+    });
+    let reported = receiver.recv_timeout(TIMEOUT);
+    assert_eq!(None, child.try_wait().unwrap(), "it still renders");
+    drop(output);
+    exit(&mut child);
+    let reported = reported.expect("the error output closes").unwrap();
+    assert!(reported.contains("right_format"), "{reported:?}");
 }

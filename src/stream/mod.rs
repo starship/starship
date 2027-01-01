@@ -31,7 +31,28 @@ type Prompts = [String; 2];
 pub fn stream(properties: Properties, redraws: Option<usize>) -> ! {
     process::start();
     let context = Context::new(properties, Target::Main);
-    run(&context, redraws, &mut io::stdout().lock(), process::end)
+    let mut output = ShellOutput {
+        output: io::stdout().lock(),
+        drawn: false,
+    };
+    run(&context, redraws, &mut output, process::end)
+}
+
+/// The shell reading this process. What is reported before the first paint
+/// shows above the prompt; the rest goes to the log alone.
+struct ShellOutput<W> {
+    output: W,
+    drawn: bool,
+}
+
+impl<W: Write> Sink for ShellOutput<W> {
+    fn draw(&mut self, prompts: &Prompts) -> io::Result<()> {
+        if !self.drawn {
+            process::close_error_output();
+            self.drawn = true;
+        }
+        self.output.draw(prompts)
+    }
 }
 
 /// Streams the prompts of `context` to `output`, then hands how that went to
