@@ -556,7 +556,7 @@ impl<'a> Session<'a> {
             return None;
         }
         // Without async, whatever refreshes is waited for like the first time.
-        let adaptive = configuration.enabled;
+        let adaptive = configuration.enabled && configuration.bus.adaptive;
         let rendering = self.slots.iter().filter_map(|slot| {
             Some(Rendering {
                 since: slot.since()?,
@@ -889,6 +889,7 @@ mod tests {
         modules: Vec<Module>,
         fallback: u64,
         asynchronous: bool,
+        adaptive: bool,
         refresh: bool,
         redraws: Option<usize>,
         wall: u64,
@@ -903,6 +904,7 @@ mod tests {
                 modules,
                 fallback,
                 asynchronous: true,
+                adaptive: true,
                 refresh: true,
                 redraws: None,
                 wall: 0,
@@ -933,7 +935,7 @@ mod tests {
                     (index.to_string(), configuration.into())
                 })
                 .collect();
-            let (enabled, refresh) = (self.asynchronous, self.refresh);
+            let (enabled, refresh, adaptive) = (self.asynchronous, self.refresh, self.adaptive);
             let fallback = i64::try_from(self.fallback).unwrap();
             let mut configuration = toml::toml! {
                 add_newline = false
@@ -941,6 +943,7 @@ mod tests {
                 enabled = enabled
                 refresh = refresh
                 [async.bus]
+                adaptive = adaptive
                 fallback = fallback
             };
             configuration.insert("format".into(), format(false).into());
@@ -1056,16 +1059,27 @@ mod tests {
                     10_u64..100,
                     any::<bool>(),
                     any::<bool>(),
+                    any::<bool>(),
                     prop::option::of(0_usize..3),
                     0_u64..2_000,
                     prop::bool::weighted(0.1),
                 )
                     .prop_map(
-                        move |(modules, fallback, asynchronous, refresh, redraws, wall, short)| {
+                        move |(
+                            modules,
+                            fallback,
+                            asynchronous,
+                            adaptive,
+                            refresh,
+                            redraws,
+                            wall,
+                            short,
+                        )| {
                             let mut scenario = Scenario {
                                 modules,
                                 fallback,
                                 asynchronous,
+                                adaptive,
                                 refresh: refresh && live,
                                 redraws,
                                 wall,
@@ -1310,9 +1324,9 @@ mod tests {
             let simulated = scenario.simulate();
             check(&scenario, &simulated)?;
 
-            // Without async, what any module did for the previous prompt makes
-            // no difference.
-            if !scenario.asynchronous {
+            // Without adaptive planning, or without async, what any module
+            // did for the previous prompt makes no difference.
+            if !(scenario.asynchronous && scenario.adaptive) {
                 let mut unmeasured = scenario.clone();
                 for module in &mut unmeasured.modules {
                     module.previous = None;

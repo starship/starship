@@ -38,6 +38,10 @@ impl Default for AsynchronousConfig {
 )]
 #[serde(default)]
 pub struct BusConfig {
+    /// Plan redraws from what each module did for the previous prompt. When
+    /// disabled, every module is waited for as one never measured is.
+    pub adaptive: bool,
+
     /// How long, in milliseconds, a draw waits at most for modules still
     /// rendering. It waits this long for one never measured.
     pub fallback: u64,
@@ -45,6 +49,9 @@ pub struct BusConfig {
 
 impl Default for BusConfig {
     fn default() -> Self {
-        Self { fallback: 50 }
+        Self {
+            adaptive: true,
+            fallback: 50,
+        }
     }
 }
