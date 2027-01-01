@@ -47,6 +47,32 @@ blue = '21'
 mustard = '#af8700'
 ```
 
+### Async {#async}
+
+`starship prompt --stream` draws the prompt before slow modules finish, then redraws it as they do,
+ending on what `starship prompt` prints. It is meant for shell integrations: it writes the main and
+right prompts, each followed by a NUL, every time they change, and ends once nothing will change them
+again or the shell stops reading. Pass `--redraws <count>` for a shell that can redraw only so many
+times.
+
+Warnings, such as those about the configuration, show above the prompt. Those reported after it is
+first drawn are written only to the log.
+
+These options belong to the `[async]` table:
+
+| Option         | Default | Description                                                                                                              |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`      | `true`  | Draw the prompt while modules still render. Set to `false` to draw it once every module has.                             |
+| `bus.fallback` | `50`    | How long a redraw waits for modules still rendering, in milliseconds, so that results close together are drawn together. |
+
+```toml
+# ~/.config/starship.toml
+
+# Show whatever is ready after 20 milliseconds
+[async.bus]
+fallback = 20
+```
+
 ### Default Prompt Format {#default-prompt-format}
 
 The default `format` is used to define the format of the prompt, if empty or no `format` is provided. The default is as shown:
