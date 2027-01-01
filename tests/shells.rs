@@ -13,7 +13,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 use std::{env, fmt, fs, sync::mpsc, thread};
 
-use alacritty_terminal::event::{Event, EventListener, WindowSize};
+use alacritty_terminal::event::{Event, EventListener, OnResize, WindowSize};
 use alacritty_terminal::index::{Line, Point};
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::{Config, Term, test::TermSize};
@@ -407,6 +407,14 @@ fn redraws_in_place(shell: Shell) {
     session.above.clear();
     session.send("\x0c");
     session.shows(typed, "a cleared screen");
+
+    session.columns += 20;
+    let size = TermSize::new(session.columns, LINES);
+    session.terminal.term.resize(size);
+    session.pty.on_resize(window(session.columns));
+    session.read();
+    session.send("y");
+    session.shows(&format!("{typed}y"), "typing in a wider terminal");
 }
 
 #[test]
