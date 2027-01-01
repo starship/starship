@@ -13,4 +13,4 @@ proc-macro = true
 [dependencies]
 proc-macro2 = "1.0.113"
 quote = "1.0.47"
-syn = { version = "3.0.10", default-features = false, features = ["derive", "parsing", "printing", "proc-macro"] }
+syn = { version = "3.0.12", default-features = false, features = ["derive", "parsing", "printing", "proc-macro"] }
