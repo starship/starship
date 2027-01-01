@@ -113,6 +113,8 @@ onMounted(() => {
    starship init powershell | Out-String | Invoke-Expression
    ```
 
+   If PowerShell blocks your profile because script execution is disabled, see Microsoft's [execution policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies) to check or update your user policy (e.g., to `RemoteSigned`).
+
    #### Ion
 
    Add the following to the end of `~/.config/ion/initrc`:
