@@ -38,6 +38,7 @@ mod git_commit;
 mod git_metrics;
 mod git_state;
 pub mod git_status;
+mod git_tag;
 mod gleam;
 mod golang;
 mod gradle;
@@ -186,10 +187,11 @@ builtin_modules! {
     fossil_metrics: "The currently added/deleted lines in your check-out",
     gcloud: "The current GCP client configuration",
     git_branch: "The active branch of the current Git repo",
-    git_commit: "The active commit (and tag if any) of the current Git repo",
+    git_commit: "The active commit of the current Git repo",
     git_metrics: "The currently added/deleted lines in your Git repo",
     git_state: "The current Git operation, and its progress",
     git_status: "Symbols representing the state of the current Git repo, filtered to your current directory",
+    git_tag: "The tag of the current Git repo",
     gleam: "The currently installed version of Gleam",
     golang: "The currently installed version of Golang",
     gradle: "The currently installed version of Gradle",

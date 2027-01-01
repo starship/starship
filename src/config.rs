@@ -545,6 +545,8 @@ define_typed_modules! {
     c: crate::configs::c::CConfig,
     cpp: crate::configs::cpp::CppConfig,
     fortran: crate::configs::fortran::FortranConfig,
+    git_commit: crate::configs::git_commit::GitCommitConfig,
+    git_tag: crate::configs::git_tag::GitTagConfig,
     golang: crate::configs::go::GoConfig,
     nodejs: crate::configs::nodejs::NodejsConfig,
     rust: crate::configs::rust::RustConfig,

@@ -71,6 +71,7 @@ pub const PROMPT_ORDER: &[&str] = &[
     "fossil_metrics",
     "git_branch",
     "git_commit",
+    "git_tag",
     "git_state",
     "git_metrics",
     "git_status",
