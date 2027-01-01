@@ -167,18 +167,25 @@ pub fn prompt_with_ai_statusline(
     write!(handle, "{}", get_prompt(&context)).unwrap();
 }
 
+/// Shown in place of a prompt by a terminal that cannot draw one.
+const DUMB_TERMINAL_PROMPT: &str = "Starship disabled due to TERM=dumb > ";
+
+/// Whether the terminal is too limited for a prompt, which is also logged.
+fn is_dumb_terminal(context: &Context) -> bool {
+    let dumb = context.get_env("TERM").is_some_and(|term| term == "dumb");
+    if dumb {
+        log::error!("Under a 'dumb' terminal (TERM=dumb).");
+    }
+    dumb
+}
+
 pub fn get_prompt(context: &Context) -> String {
+    if is_dumb_terminal(context) {
+        return DUMB_TERMINAL_PROMPT.to_owned();
+    }
+
     let config = &context.root_config;
     let mut buf = String::new();
-
-    match context.get_env("TERM") {
-        Some(term) if term == "dumb" => {
-            log::error!("Under a 'dumb' terminal (TERM=dumb).");
-            buf.push_str("Starship disabled due to TERM=dumb > ");
-            return buf;
-        }
-        _ => {}
-    }
 
     // A workaround for a fish bug (see #739,#279). Applying it to all shells
     // breaks things (see #808,#824,#834). Should only be printed in fish.
