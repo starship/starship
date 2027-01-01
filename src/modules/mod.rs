@@ -299,7 +299,10 @@ pub(crate) fn is_builtin(name: &str) -> bool {
 /// prompt is shown, if it can show and is configured to. Each module decides,
 /// beside what decides whether it shows.
 pub fn period(module: &str, context: &Context) -> Option<Duration> {
-    custom::period(module.strip_prefix("custom.")?, context)
+    match module {
+        "time" => time::period(context),
+        custom => custom::period(custom.strip_prefix("custom.")?, context),
+    }
 }
 
 pub fn description(module: &str) -> &'static str {
@@ -316,6 +319,8 @@ mod test {
     fn modules_render_again_as_often_as_they_go_stale_if_shown_and_allowed() {
         let seconds = |seconds| Some(Duration::from_secs(seconds));
         for (module, configuration, expected) in [
+            ("time", "", None),
+            ("time", "time = { disabled = false, refresh = false }", None),
             ("git_status", "", None),
             (
                 "custom.weather",

@@ -1893,7 +1893,8 @@
         "use_12hr": false,
         "disabled": true,
         "utc_time_offset": "local",
-        "time_range": "-"
+        "time_range": "-",
+        "refresh": true
       }
     },
     "typst": {
@@ -7496,6 +7497,11 @@
         "time_range": {
           "type": "string",
           "default": "-"
+        },
+        "refresh": {
+          "description": "Redraw the time while the prompt is shown, as often as what it shows\nturns over.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false

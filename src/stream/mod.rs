@@ -85,7 +85,14 @@ fn run<T>(
         });
     };
     let first = |position| render(position, context);
-    let again = |position| render(position, &context.renewed());
+    let again = |position: usize| {
+        // Only a custom module observes what a context keeps.
+        if layout.plan.names[position].starts_with("custom.") {
+            render(position, &context.renewed());
+        } else {
+            render(position, context);
+        }
+    };
     let mut session = Session::new(&layout, redraws, Clock::now());
     thread::scope(|scope| {
         let mut workers = Workers {
@@ -288,12 +295,18 @@ impl Clock {
     }
 }
 
+/// How long the time shown can stay wrong once the clock is set, or the machine
+/// wakes, which a stream waiting for a monotonic deadline does not notice.
+const LOOK_AT_THE_WALL: Duration = Duration::from_secs(1);
+
 /// A module of the plan, as the stream shows it.
 struct Slot {
     shown: Vec<Segment>,
     /// How often it renders again while the prompt is shown, if it does, as
     /// of its last render.
     period: Option<Duration>,
+    /// How long it waits, at most, to read the wall clock again.
+    patience: Duration,
     state: State,
 }
 
@@ -308,10 +321,15 @@ enum State {
 }
 
 impl Slot {
-    const fn new() -> Self {
+    fn new(module: &str) -> Self {
         Self {
             shown: Vec::new(),
             period: None,
+            patience: if module == "time" {
+                LOOK_AT_THE_WALL
+            } else {
+                Duration::MAX
+            },
             state: State::Rendering,
         }
     }
@@ -339,7 +357,7 @@ impl Slot {
 
     /// When to look at the wall clock again for it.
     fn look(&self, now: Instant, wall: Duration) -> Option<Instant> {
-        let wait = self.due()?.saturating_sub(wall);
+        let wait = self.due()?.saturating_sub(wall).min(self.patience);
         Some(now + Span::from(wait))
     }
 
@@ -379,7 +397,8 @@ impl<'a> Session<'a> {
         // A shell that can draw only so often is done once it draws the whole
         // prompt, and leaves nothing to refresh.
         let refreshes = redraws.is_none();
-        let slots = layout.plan.names.iter().map(|_| Slot::new()).collect();
+        let names = &layout.plan.names;
+        let slots = names.iter().map(|name| Slot::new(name)).collect();
         let fallback = Duration::from_millis(configuration.bus.fallback);
         Self {
             layout,
@@ -481,6 +500,8 @@ mod tests {
     use proptest::prelude::*;
     use std::cell::{Cell, RefCell};
     use std::convert::identity;
+    #[cfg(unix)]
+    use std::path::PathBuf;
 
     fn milliseconds(milliseconds: u64) -> Duration {
         Duration::from_millis(milliseconds)
@@ -1121,10 +1142,12 @@ mod tests {
 
     #[test]
     fn a_refresh_falls_due_by_the_wall_clock_however_it_is_set() {
+        let now = Instant::now();
         let at = Duration::from_secs;
         let due_at_100 = || Slot {
             shown: Vec::new(),
             period: Some(at(60)),
+            patience: LOOK_AT_THE_WALL,
             state: State::Rendered(Some(at(100))),
         };
         for (wall, due, why) in [
@@ -1139,6 +1162,22 @@ mod tests {
         ] {
             assert_eq!(due, due_at_100().refresh(at(wall)), "{why}");
         }
+        // Looked for as its time comes, and meanwhile every second, in case
+        // the clock is set before then.
+        for (wall, look) in [
+            (milliseconds(99_750), milliseconds(250)),
+            (at(40), LOOK_AT_THE_WALL),
+            (at(101), Duration::ZERO),
+        ] {
+            assert_eq!(Some(now + look), due_at_100().look(now, wall));
+        }
+        let mut patient = due_at_100();
+        patient.patience = Duration::MAX;
+        assert_eq!(
+            Some(now + at(60)),
+            patient.look(now, at(40)),
+            "a module that shows no time wakes the stream only when due"
+        );
     }
 
     #[test]
@@ -1171,6 +1210,59 @@ mod tests {
         assert!(!simulated.ended, "both run again each second");
     }
 
+    #[test]
+    fn time_refreshes_follow_configured_zone_boundaries_and_dst() {
+        for (format, zone, wall, before, after) in [
+            (
+                "%F",
+                "-4",
+                "2026-10-16T03:59:59.750Z",
+                "2026-10-15",
+                "2026-10-16",
+            ),
+            ("%H", "+5.75", "2026-10-16T06:14:59.750Z", "11", "12"),
+            (
+                "%Z",
+                "America/New_York",
+                "2026-11-01T05:59:59.750Z",
+                "EDT",
+                "EST",
+            ),
+            (
+                "%:z",
+                "America/New_York",
+                "2026-11-01T05:59:59.750Z",
+                "-04:00",
+                "-05:00",
+            ),
+        ] {
+            let mut configuration = toml::toml! {
+                add_newline = false
+                format = "$time"
+                time.disabled = false
+            };
+            let time = configuration["time"].as_table_mut().unwrap();
+            time.insert("time_format".to_owned(), format.into());
+            time.insert("utc_time_offset".to_owned(), zone.into());
+            let wall: jiff::Timestamp = wall.parse().unwrap();
+            let renders = [(1, before), (1, after)];
+            let simulated = simulate_in(
+                Settings {
+                    wall: u64::try_from(wall.as_millisecond()).unwrap(),
+                    horizon: 500,
+                    ..Settings::default()
+                },
+                &context(configuration),
+                &[("time", &renders)],
+            );
+            assert_eq!(
+                simulated.mains(),
+                vec![(1, before), (251, after)],
+                "{format} in {zone}"
+            );
+        }
+    }
+
     /// The prompts drawn as `bytes`, in order.
     fn read_prompts(bytes: &[u8]) -> Vec<Prompts> {
         let fields: Vec<String> = std::str::from_utf8(bytes)
@@ -1196,6 +1288,103 @@ mod tests {
         assert_eq!(
             vec![[DUMB_TERMINAL_PROMPT, DUMB_TERMINAL_PROMPT].map(str::to_owned)],
             read_prompts(&output)
+        );
+    }
+
+    /// A shell that stops reading once it has been drawn so many prompts.
+    struct ClosesAfter {
+        draws: usize,
+        drawn: Vec<Prompts>,
+    }
+
+    impl Sink for ClosesAfter {
+        fn draw(&mut self, prompts: &Prompts) -> io::Result<()> {
+            if self.drawn.len() == self.draws {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            self.drawn.push(prompts.clone());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_stream_keeps_its_prompt_current_until_the_shell_stops_reading() {
+        let context = context(toml::toml! {
+            add_newline = false
+            format = "$time"
+            time.disabled = false
+            time.time_format = "%T%.f"
+        });
+        let mut shell = ClosesAfter {
+            draws: 4,
+            drawn: Vec::new(),
+        };
+
+        let error = run(&context, None, &mut shell, identity).unwrap_err();
+        assert_eq!(io::ErrorKind::BrokenPipe, error.kind());
+        assert_eq!(4, shell.drawn.len());
+        assert!(shell.drawn.windows(2).all(|pair| pair[0] != pair[1]));
+    }
+
+    /// A shell that creates a marker once drawn the first prompts, and stops
+    /// reading once drawn prompts showing `until`, or at a deadline.
+    #[cfg(unix)]
+    struct Watching {
+        written: Vec<u8>,
+        marker: PathBuf,
+        until: &'static str,
+        deadline: Instant,
+    }
+
+    #[cfg(unix)]
+    impl Write for Watching {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let shown = String::from_utf8_lossy(&self.written).contains(self.until);
+            if shown || Instant::now() >= self.deadline {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            self.written.extend_from_slice(bytes);
+            std::fs::write(&self.marker, "")?;
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_module_rendering_again_finds_what_appeared_since() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut context = context(toml::toml! {
+            add_newline = false
+            format = "${custom.found}$time"
+            time.disabled = false
+            time.time_format = "%.3f"
+            [custom.found]
+            command = "printf found"
+            detect_files = ["marker"]
+            when = false
+            format = "$output"
+            refresh = 50
+        });
+        context.current_dir = directory.path().to_path_buf();
+        let mut shell = Watching {
+            written: Vec::new(),
+            marker: directory.path().join("marker"),
+            until: "found",
+            deadline: Instant::now() + Duration::from_secs(20),
+        };
+
+        let error = run(&context, None, &mut shell, identity).unwrap_err();
+        assert_eq!(io::ErrorKind::BrokenPipe, error.kind());
+        let prompts = read_prompts(&shell.written);
+        assert!(!prompts[0][0].contains("found"), "{:?}", prompts[0]);
+        assert!(
+            prompts.iter().any(|[main, _]| main.contains("found")),
+            "a refresh kept what the first render observed, to {:?}",
+            prompts.last()
         );
     }
 
