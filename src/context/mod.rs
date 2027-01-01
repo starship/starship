@@ -6,6 +6,7 @@ use crate::utils::{CommandOutput, PathExt, read_file};
 use crate::modules;
 use crate::utils;
 use clap::Parser;
+use clap::builder::{OsStringValueParser, TypedValueParser};
 use gix::{Repository, ThreadSafeRepository};
 #[cfg(test)]
 use std::collections::HashMap;
@@ -109,22 +110,38 @@ impl<'a> Context<'a> {
     pub fn new(arguments: Properties, target: Target) -> Self {
         let shell = Context::get_shell();
 
-        // Retrieve the "current directory".
-        // If the path argument is not set fall back to the OS current directory.
-        let path = arguments
-            .path
+        // Empty path arguments are treated as absent so shells can pass
+        // `--path=` when a provider has no physical path.
+        let path_arg = arguments.path.clone();
+        let logical_path_arg = arguments
+            .logical_path
             .clone()
-            .or_else(|| env::current_dir().ok())
-            .or_else(|| env::var("PWD").map(PathBuf::from).ok())
-            .or_else(|| arguments.logical_path.clone())
-            .unwrap_or_default();
+            .filter(|path| !path.as_os_str().is_empty());
+        let empty_path_arg = path_arg
+            .as_ref()
+            .is_some_and(|path| path.as_os_str().is_empty());
+
+        // Retrieve the "current directory".
+        // When the shell explicitly reports an empty path, prefer the logical path over the OS
+        // current directory. If the path argument is not set fall back to the OS current directory.
+        let path = if empty_path_arg {
+            logical_path_arg
+                .clone()
+                .or_else(|| env::current_dir().ok())
+                .or_else(|| env::var("PWD").map(PathBuf::from).ok())
+                .unwrap_or_default()
+        } else {
+            path_arg
+                .or_else(|| env::current_dir().ok())
+                .or_else(|| env::var("PWD").map(PathBuf::from).ok())
+                .or(logical_path_arg.clone())
+                .unwrap_or_default()
+        };
 
         // Retrieve the "logical directory".
         // If the path argument is not set fall back to the PWD env variable set by many shells
         // or to the other path.
-        let logical_path = arguments
-            .logical_path
-            .clone()
+        let logical_path = logical_path_arg
             .or_else(|| env::var("PWD").map(PathBuf::from).ok())
             .unwrap_or_else(|| path.clone());
 
@@ -991,11 +1008,11 @@ pub struct Properties {
     #[clap(short = 'w', long, default_value_t=default_width(), value_parser=parse_width)]
     terminal_width: usize,
     /// The path that the prompt should render for.
-    #[clap(short, long)]
+    #[clap(short, long, value_parser = OsStringValueParser::new().map(PathBuf::from))]
     path: Option<PathBuf>,
     /// The logical path that the prompt should render for.
     /// This path should be a virtual/logical representation of the PATH argument.
-    #[clap(short = 'P', long)]
+    #[clap(short = 'P', long, value_parser = OsStringValueParser::new().map(PathBuf::from))]
     logical_path: Option<PathBuf>,
     /// The execution duration of the last command, in milliseconds
     #[clap(short = 'd', long)]
@@ -1027,17 +1044,18 @@ impl Default for Properties {
     }
 }
 
-/// Parse String, but treat empty strings as `None`
-fn parse_trim<F: FromStr>(value: &str) -> Option<Result<F, F::Err>> {
+/// Parse a value after trimming it, treating an empty value as `None`.
+fn parse_trimmed<F: FromStr>(value: &str) -> Result<Option<F>, F::Err> {
     let value = value.trim();
     if value.is_empty() {
-        return None;
+        Ok(None)
+    } else {
+        value.parse().map(Some)
     }
-    Some(F::from_str(value))
 }
 
 fn parse_i64(value: &str) -> Result<i64, ParseIntError> {
-    parse_trim(value).unwrap_or(Ok(0))
+    Ok(parse_trimmed(value)?.unwrap_or(0))
 }
 
 fn default_width() -> usize {
@@ -1045,7 +1063,7 @@ fn default_width() -> usize {
 }
 
 fn parse_width(width: &str) -> Result<usize, ParseIntError> {
-    parse_trim(width).unwrap_or_else(|| Ok(default_width()))
+    Ok(parse_trimmed(width)?.unwrap_or_else(default_width))
 }
 
 #[cfg(test)]
@@ -1073,6 +1091,55 @@ mod tests {
             assert!(Properties::try_parse_from(["starship", flag, "--jobs"]).is_err());
             assert!(Properties::try_parse_from(["starship", flag, "--not-a-number"]).is_err());
         }
+    }
+
+    #[test]
+    fn properties_accept_empty_path_values() {
+        let properties = Properties::try_parse_from([
+            "starship",
+            "--path=",
+            "--logical-path=Alias:\\",
+            "--jobs=0",
+        ])
+        .unwrap();
+
+        assert_eq!(properties.path, Some(PathBuf::new()));
+        assert_eq!(properties.logical_path, Some(PathBuf::from("Alias:\\")));
+    }
+
+    #[test]
+    fn properties_trim_numeric_values_and_default_empty_ones() {
+        let properties = Properties::try_parse_from([
+            "starship",
+            "--jobs=",
+            "--terminal-width= 123 ",
+            "--shlvl= 4 ",
+        ])
+        .unwrap();
+
+        assert_eq!(properties.jobs, 0);
+        assert_eq!(properties.terminal_width, 123);
+        assert_eq!(properties.shlvl, Some(4));
+
+        let properties = Properties::try_parse_from(["starship", "--terminal-width=   "]).unwrap();
+        assert_eq!(properties.terminal_width, default_width());
+        assert!(Properties::try_parse_from(["starship", "--jobs=not-a-number"]).is_err());
+    }
+
+    #[test]
+    fn context_constructor_treats_empty_paths_as_missing() {
+        let properties = Properties::try_parse_from([
+            "starship",
+            "--path=",
+            "--logical-path=Alias:\\",
+            "--jobs=0",
+        ])
+        .unwrap();
+
+        let context = Context::new(properties, Target::Main);
+
+        assert_eq!(context.current_dir, PathBuf::from("Alias:\\"));
+        assert_eq!(context.logical_dir, PathBuf::from("Alias:\\"));
     }
 
     #[test]
