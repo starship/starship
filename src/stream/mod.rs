@@ -431,6 +431,8 @@ mod tests {
 
     struct Simulated {
         events: Vec<Event>,
+        /// The modules of the plan, by position.
+        modules: Vec<String>,
         /// Whether the stream ended before the horizon.
         ended: bool,
     }
@@ -477,11 +479,23 @@ mod tests {
         session.run(&mut simulation, &mut &world).unwrap();
         Simulated {
             events: world.events.take(),
+            modules,
             ended: !simulation.reached_horizon,
         }
     }
 
-    /// A module of a simulated prompt.
+    /// What generated modules show. Shared among them, so that modules can
+    /// change what they show without changing what they compose.
+    const OUTPUTS: [&str; 4] = ["", "a", "b", "ab"];
+
+    /// Outputs that no two modules share, for tests that tell modules apart
+    /// by what they show.
+    const DISTINCT: [&str; 5] = ["a", "b", "c", "d", "e"];
+
+    /// A render that takes longer than any span a stream plans with.
+    const DAY_AND_A_MILLISECOND: u64 = 86_400_001;
+
+    /// A module of a generated prompt.
     #[derive(Clone, Debug)]
     struct Module {
         /// Whether it is in the right prompt rather than the main one.
@@ -491,7 +505,7 @@ mod tests {
         renders: Vec<(u64, &'static str)>,
     }
 
-    /// A simulated prompt, its configuration, and how long it is watched.
+    /// A generated prompt, its configuration, and how long it is watched.
     #[derive(Clone, Debug)]
     struct Scenario {
         modules: Vec<Module>,
@@ -570,6 +584,238 @@ mod tests {
             };
             simulate_in(settings, &self.context(), &script)
         }
+
+        /// The prompts the modules compose, given which output each shows.
+        fn compose(&self, shown: &[&str]) -> Prompts {
+            let side = |right: bool| -> String {
+                (0..self.modules.len())
+                    .filter(|&index| self.modules[index].right == right)
+                    .map(|index| shown[index])
+                    .collect()
+            };
+            [side(false), side(true)]
+        }
+    }
+
+    /// A module showing one of `outputs`, whose render may take longer than a
+    /// day.
+    fn module(outputs: &'static [&'static str]) -> impl Strategy<Value = Module> {
+        let took = prop_oneof![9 => 0_u64..400, 1 => Just(DAY_AND_A_MILLISECOND)];
+        (any::<bool>(), took, prop::sample::select(outputs)).prop_map(|(right, took, output)| {
+            Module {
+                right,
+                renders: vec![(took, output)],
+            }
+        })
+    }
+
+    /// A prompt, some of whose modules show only nothing or `a`, so that two
+    /// of them swapping what they show compose the same prompt.
+    fn scenario() -> impl Strategy<Value = Scenario> {
+        prop_oneof![Just(&OUTPUTS[..]), Just(&OUTPUTS[..2])].prop_flat_map(|outputs| {
+            (
+                prop::collection::vec(module(outputs), 1..=DISTINCT.len()),
+                10_u64..100,
+                any::<bool>(),
+                prop::option::of(0_usize..3),
+                prop::bool::weighted(0.1),
+            )
+                .prop_map(|(modules, fallback, asynchronous, redraws, short)| {
+                    let mut scenario = Scenario {
+                        modules,
+                        fallback,
+                        asynchronous,
+                        redraws,
+                        horizon: 0,
+                    };
+                    let complete = scenario.complete();
+                    scenario.horizon = if short && complete > 0 {
+                        complete - 1
+                    } else {
+                        complete + fallback + 1_000
+                    };
+                    scenario
+                })
+        })
+    }
+
+    /// What a stream must do, whatever its timetable: draw the prompts just
+    /// as its modules show them, never the same twice running, at most a
+    /// fallback late; and end once every module has rendered.
+    fn check(scenario: &Scenario, simulated: &Simulated) -> Result<(), TestCaseError> {
+        let index = |position: usize| -> usize {
+            simulated.modules[position]
+                .strip_prefix("custom.")
+                .and_then(|index| index.parse().ok())
+                .expect("a generated module")
+        };
+        let count = scenario.modules.len();
+        let fallback = milliseconds(scenario.fallback);
+        let complete = milliseconds(scenario.complete());
+        let horizon = milliseconds(scenario.horizon);
+        let finished = complete <= horizon;
+
+        let mut shown = vec![""; count];
+        // What the modules composed, from when.
+        let mut composed = vec![(Duration::ZERO, scenario.compose(&shown))];
+        let mut drawn: Vec<(Duration, &Prompts)> = Vec::new();
+        for event in &simulated.events {
+            match event {
+                Event::Started(at, _) => {
+                    prop_assert_eq!(Duration::ZERO, *at, "every module starts at once");
+                }
+                Event::Landed(at, position, text) => {
+                    let module = index(*position);
+                    shown[module] = text;
+                    composed.push((*at, scenario.compose(&shown)));
+                }
+                Event::Drawn(at, prompts) => {
+                    prop_assert_eq!(
+                        &scenario.compose(&shown),
+                        prompts,
+                        "drawn as shown at {:?}",
+                        at
+                    );
+                    if let Some(&(_, previous)) = drawn.last() {
+                        prop_assert_ne!(previous, prompts, "drawn twice running");
+                    }
+                    drawn.push((*at, prompts));
+                }
+            }
+        }
+        let last = scenario.compose(&shown);
+
+        let ends_by_horizon = complete + fallback <= horizon;
+        match scenario.redraws {
+            Some(redraws) => {
+                prop_assert!(drawn.len() <= redraws + 1, "drawn {} times", drawn.len());
+                if finished {
+                    prop_assert!(simulated.ended || !ends_by_horizon, "ends once complete");
+                } else {
+                    prop_assert!(
+                        drawn.len() <= redraws,
+                        "the last draw waits for every module"
+                    );
+                    prop_assert!(!simulated.ended);
+                }
+            }
+            None => {
+                prop_assert!(simulated.ended || !ends_by_horizon, "nothing renders again");
+                prop_assert!(finished || !simulated.ended);
+            }
+        }
+        if simulated.ended {
+            prop_assert_eq!(
+                drawn.last().map(|&(_, prompts)| prompts),
+                Some(&last),
+                "ends as shown"
+            );
+        }
+
+        if scenario.asynchronous {
+            if scenario.redraws.is_none() {
+                // Whenever the modules last showed something a fallback ago,
+                // the shell shows that or something newer.
+                let then =
+                    std::iter::once(Duration::ZERO).chain(composed.iter().map(|&(at, _)| at));
+                for at in then.map(|at| at + fallback).filter(|&at| at <= horizon) {
+                    let shows = drawn.iter().rev().find(|&&(drawn, _)| drawn <= at);
+                    let current = composed
+                        .iter()
+                        .enumerate()
+                        .filter(|&(position, &(from, _))| {
+                            let until = composed
+                                .get(position + 1)
+                                .map_or(Duration::MAX, |&(until, _)| until);
+                            from <= at && until.saturating_add(fallback) >= at
+                        });
+                    let mut current = current.map(|(_, (_, prompts))| prompts);
+                    prop_assert!(
+                        shows.is_some_and(|&(_, shows)| current.any(|prompts| prompts == shows)),
+                        "at {:?} the shell shows {:?}, over a fallback late",
+                        at,
+                        shows
+                    );
+                }
+            }
+        } else {
+            prop_assert!(
+                drawn.iter().all(|&(at, _)| at >= complete),
+                "drawn before every module rendered"
+            );
+            if complete.max(fallback) <= horizon && finished {
+                prop_assert!(
+                    drawn
+                        .first()
+                        .is_some_and(|&(at, _)| at <= complete.max(fallback))
+                );
+            }
+        }
+
+        Ok(())
+    }
+
+    /// What `modules` show and how long each took to: those that show
+    /// something, rendering once.
+    fn visible(modules: &[Module]) -> Vec<(Duration, &'static str)> {
+        modules
+            .iter()
+            .map(|module| (milliseconds(module.renders[0].0), module.renders[0].1))
+            .filter(|(_, output)| !output.is_empty())
+            .collect()
+    }
+
+    /// Modules that each render once, telling themselves apart.
+    fn distinct(renders: impl IntoIterator<Item = (u64, bool)>) -> Vec<Module> {
+        renders
+            .into_iter()
+            .zip(DISTINCT)
+            .map(|((took, shows), output)| Module {
+                right: false,
+                renders: vec![(took, if shows { output } else { "" })],
+            })
+            .collect()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+
+        #[test]
+        fn a_stream_shows_its_modules_faithfully_and_promptly(scenario in scenario()) {
+            check(&scenario, &scenario.simulate())?;
+        }
+
+        /// Modules never measured are waited for until the fallback, and the
+        /// first paint shows all of them that have rendered by then.
+        #[test]
+        fn modules_never_measured_are_waited_for_until_the_fallback(
+            took in prop::collection::vec(0_u64..120, 1..=DISTINCT.len()),
+            fallback in 10_u64..100,
+        ) {
+            let modules = distinct(took.iter().map(|&took| (took, true)));
+            let simulated = Scenario::plain(modules.clone(), fallback).simulate();
+            let (first_paint, [prompt, _]) = simulated.drawn().next().unwrap();
+            let rendered: String = visible(&modules)
+                .into_iter()
+                .filter(|&(took, _)| took <= first_paint)
+                .map(|(_, output)| output)
+                .collect();
+
+            prop_assert_eq!(milliseconds(*took.iter().max().unwrap()).min(milliseconds(fallback)), first_paint);
+            prop_assert_eq!(&rendered, prompt);
+        }
+
+        /// Prompts arrive as they were drawn, but for any NUL within them.
+        #[test]
+        fn prompts_survive_encoding_but_for_nuls(
+            main in prop_oneof![any::<String>(), "[\\x00-\\x7f]{0,80}"],
+            right in prop_oneof![any::<String>(), "[\\x00-\\x7f]{0,80}"],
+        ) {
+            prop_assert_eq!(
+                vec![[main.replace('\0', ""), right.replace('\0', "")]],
+                read_prompts(encode(&[main, right]).as_bytes())
+            );
+        }
     }
 
     /// The main prompts drawn, and when, for modules that each take so long to
@@ -606,20 +852,6 @@ mod tests {
         let simulated = Scenario::plain(modules, 50).simulate();
         assert_eq!(1, simulated.drawn().count());
         assert!(simulated.ended);
-    }
-
-    proptest! {
-        /// Prompts arrive as they were drawn, but for any NUL within them.
-        #[test]
-        fn prompts_survive_encoding_but_for_nuls(
-            main in prop_oneof![any::<String>(), "[\\x00-\\x7f]{0,80}"],
-            right in prop_oneof![any::<String>(), "[\\x00-\\x7f]{0,80}"],
-        ) {
-            prop_assert_eq!(
-                vec![[main.replace('\0', ""), right.replace('\0', "")]],
-                read_prompts(encode(&[main, right]).as_bytes())
-            );
-        }
     }
 
     /// The prompts drawn as `bytes`, in order.
