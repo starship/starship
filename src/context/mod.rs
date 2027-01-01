@@ -19,7 +19,7 @@ use std::num::ParseIntError;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::string::String;
-use std::sync::{Arc, OnceLock, mpsc};
+use std::sync::{OnceLock, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 use terminal_size::terminal_size;
@@ -610,43 +610,46 @@ impl DirContents {
         timeout: Duration,
         follow_symlinks: bool,
     ) -> Result<Self, std::io::Error> {
-        let _ = fs::read_dir(base)?; // Early return if invalid base
-
         let start = Instant::now();
-
+        let base = base.to_owned();
         let (tx, rx) = mpsc::channel();
 
-        {
-            let base = Arc::from(base);
-            let worker = move || {
-                let dir_iter = fs::read_dir(base).unwrap();
-                let _ = dir_iter
-                    .filter_map(std::result::Result::ok)
-                    .try_for_each(|entry| tx.send(entry).map_err(Box::new));
-            };
-
-            let _ = thread::Builder::new()
-                .name("from_path_with_timeout worker".into())
-                .spawn(worker)?;
-        }
+        // Opening the directory and resolving symlinks can both block on network mounts.
+        thread::Builder::new()
+            .name("from_path_with_timeout worker".into())
+            .spawn(move || {
+                let entries = match fs::read_dir(base) {
+                    Ok(entries) => entries,
+                    Err(err) => {
+                        let _ = tx.send(Err(err));
+                        return;
+                    }
+                };
+                for entry in entries.flatten() {
+                    let is_dir = match entry.file_type() {
+                        Ok(kind) if follow_symlinks && kind.is_symlink() => entry.path().is_dir(),
+                        Ok(kind) => kind.is_dir(),
+                        Err(_) if follow_symlinks => entry.path().is_dir(),
+                        Err(_) => false,
+                    };
+                    if tx
+                        .send(Ok((PathBuf::from(entry.file_name()), is_dir)))
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            })?;
 
         let timeout = (!cfg!(test)).then_some(timeout);
-        Ok(Self::from_entries(
-            base,
-            rx,
-            start,
-            timeout,
-            follow_symlinks,
-        ))
+        Self::from_entries(rx, start, timeout)
     }
 
     fn from_entries(
-        base: &Path,
-        rx: mpsc::Receiver<fs::DirEntry>,
+        rx: mpsc::Receiver<std::io::Result<(PathBuf, bool)>>,
         start: Instant,
         timeout: Option<Duration>,
-        follow_symlinks: bool,
-    ) -> Self {
+    ) -> std::io::Result<Self> {
         let mut folders: HashSet<PathBuf> = HashSet::new();
         let mut files: HashSet<PathBuf> = HashSet::new();
         let mut file_names: HashSet<String> = HashSet::new();
@@ -659,41 +662,25 @@ impl DirContents {
             };
             match msg {
                 Ok(entry) => {
-                    let path = PathBuf::from(entry.path().strip_prefix(base).unwrap());
-
-                    let is_dir = if follow_symlinks {
-                        entry.path().is_dir()
-                    } else {
-                        fs::symlink_metadata(entry.path()).is_ok_and(|m| m.is_dir())
-                    };
-
+                    let (path, is_dir) = entry?;
                     if is_dir {
                         folders.insert(path);
                     } else {
-                        if !path.to_string_lossy().starts_with('.') {
-                            // Extract the file extensions (yes, that's plural) from a filename.
-                            // Why plural? Consider the case of foo.tar.gz. It's a compressed
-                            // tarball (tar.gz), and it's a gzipped file (gz). We should be able
-                            // to match both.
-
-                            // find the minimal extension on a file. ie, the gz in foo.tar.gz
-                            // NB the .to_string_lossy().to_string() here looks weird but is
-                            // required to convert it from a Cow.
-                            path.extension()
-                                .map(|ext| extensions.insert(ext.to_string_lossy().to_string()));
-
-                            // find the full extension on a file. ie, the tar.gz in foo.tar.gz
-                            path.file_name().map(|file_name| {
-                                file_name
-                                    .to_string_lossy()
-                                    .split_once('.')
-                                    .map(|(_, after)| extensions.insert(after.to_string()))
-                            });
+                        let name = path.to_string_lossy();
+                        // Index both tar.gz and gz for foo.tar.gz, skipping dotfiles.
+                        if !name.starts_with('.')
+                            && let Some((_, full)) = name.split_once('.')
+                        {
+                            if !extensions.contains(full) {
+                                extensions.insert(full.to_owned());
+                            }
+                            if let Some((_, short)) = full.rsplit_once('.')
+                                && !extensions.contains(short)
+                            {
+                                extensions.insert(short.to_owned());
+                            }
                         }
-                        if let Some(file_name) = path.file_name() {
-                            // this .to_string_lossy().to_string() is also required
-                            file_names.insert(file_name.to_string_lossy().to_string());
-                        }
+                        file_names.insert(name.into_owned());
                         files.insert(path);
                     }
                 }
@@ -713,12 +700,12 @@ impl DirContents {
             start.elapsed()
         );
 
-        Self {
+        Ok(Self {
             files,
             file_names,
             folders,
             extensions,
-        }
+        })
     }
 
     pub fn files(&self) -> impl Iterator<Item = &PathBuf> {
@@ -1385,33 +1372,33 @@ mod tests {
     }
 
     #[test]
-    fn test_scan_dir_drains_queued_entries() -> io::Result<()> {
-        let dir = testdir(&["README.md", "Cargo.toml", "src/main.rs"])?;
-        let (tx, rx) = mpsc::channel();
-        for entry in fs::read_dir(dir.path())? {
-            tx.send(entry?).unwrap();
-        }
-        drop(tx);
+    fn test_scan_dir_open_error() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let err = DirContents::from_path(&dir.path().join("missing"), true).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
+        dir.close()
+    }
 
-        let contents =
-            DirContents::from_entries(dir.path(), rx, Instant::now(), Some(Duration::ZERO), true);
+    #[test]
+    fn test_scan_dir_drains_queued_entries() -> io::Result<()> {
+        let (tx, rx) = mpsc::channel();
+        for (name, is_dir) in [("README.md", false), ("Cargo.toml", false), ("src", true)] {
+            tx.send(Ok((PathBuf::from(name), is_dir))).unwrap();
+        }
+
+        let contents = DirContents::from_entries(rx, Instant::now(), Some(Duration::ZERO))?;
         assert!(contents.has_file("README.md"));
         assert!(contents.has_file("Cargo.toml"));
         assert!(contents.has_folder("src"));
-        dir.close()
+        drop(tx);
+        Ok(())
     }
 
     #[test]
     fn test_scan_dir_stalled_sender() {
         let (tx, rx) = mpsc::channel();
 
-        let contents = DirContents::from_entries(
-            Path::new("."),
-            rx,
-            Instant::now(),
-            Some(Duration::ZERO),
-            true,
-        );
+        let contents = DirContents::from_entries(rx, Instant::now(), Some(Duration::ZERO)).unwrap();
         assert!(contents.files.is_empty());
         drop(tx);
     }
