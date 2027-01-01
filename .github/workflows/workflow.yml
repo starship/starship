@@ -227,13 +227,13 @@ jobs:
           RUSTFLAGS: ""
 
       # Install Mercurial
-      - name: Setup | Mercurial (linux)
+      - name: Setup | Mercurial and shells (linux)
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends mercurial
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends fish mercurial zsh
 
-      - name: Setup | Mercurial (macos)
+      - name: Setup | Mercurial and shells (macos)
         if: matrix.os == 'macOS-latest'
-        run: brew install mercurial
+        run: brew install fish mercurial
 
       - name: Setup | Mercurial (windows)
         if: matrix.os == 'windows-latest'
