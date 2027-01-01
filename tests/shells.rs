@@ -66,6 +66,7 @@ const TEXT: &str = concat!(
 enum Shell {
     Bash,
     Fish,
+    Zsh,
 }
 
 impl Shell {
@@ -73,6 +74,7 @@ impl Shell {
         match self {
             Self::Bash => "bash",
             Self::Fish => "fish",
+            Self::Zsh => "zsh",
         }
     }
 
@@ -89,9 +91,10 @@ impl Shell {
     fn startup(self, path: &str) -> (Vec<&str>, &'static str) {
         match self {
             Self::Bash => (vec!["--noprofile", "--rcfile", path, "-i"], ""),
+            Self::Zsh => (vec!["-d", "-i"], ""),
             // Typed text is to look as it does in any other shell.
             Self::Fish => (
-                vec!["--no-config", "-i", "-C", "source ~/startup"],
+                vec!["--no-config", "-i", "-C", "source ~/.zshrc"],
                 "set -g fish_greeting
                 set -g fish_autosuggestion_enabled 0
                 for part in normal command error param option quote valid_path
@@ -107,6 +110,7 @@ impl Shell {
         match self {
             Self::Bash => None,
             Self::Fish => Some(0),
+            Self::Zsh => Some(1),
         }
     }
 }
@@ -241,7 +245,8 @@ impl Session {
         let file = |name| home.path().join(name);
         fs::write(file("starship.toml"), CONFIGURATION).unwrap();
         fs::write(file("text"), TEXT).unwrap();
-        let startup = file("startup").display().to_string();
+        // zsh finds its startup file by this name, and the rest are told it.
+        let startup = file(".zshrc").display().to_string();
         let (arguments, script) = shell.startup(&startup);
         let mut script = Vec::from(script);
         script.extend(starship(
@@ -304,8 +309,12 @@ impl Session {
 
     /// The prompt with `typed` after it, as a terminal draws it by itself.
     fn prompt(&self, typed: &str) -> Vec<u8> {
-        // Neither renders a new prompt for a new width.
-        let width = format!("--terminal-width={COLUMNS}");
+        let columns = match self.shell {
+            Shell::Zsh => self.columns,
+            // These render no new prompt for a new width.
+            Shell::Bash | Shell::Fish => COLUMNS,
+        };
+        let width = format!("--terminal-width={columns}");
         let print = |side: &[&str]| {
             let arguments = [&["prompt", &width], side, &self.arguments].concat();
             let printed = String::from_utf8(starship(self.home.path(), &arguments)).unwrap();
@@ -467,4 +476,10 @@ fn bash_redraws_in_place() {
 #[ignore = "requires fish"]
 fn fish_redraws_in_place() {
     redraws_in_place(Shell::Fish);
+}
+
+#[test]
+#[ignore = "requires zsh"]
+fn zsh_redraws_in_place() {
+    redraws_in_place(Shell::Zsh);
 }
