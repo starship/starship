@@ -24,7 +24,7 @@ impl Default for PulumiConfig<'_> {
             symbol: " ",
             style: "bold 5",
             disabled: false,
-            search_upwards: true,
+            search_upwards: false,
         }
     }
 }

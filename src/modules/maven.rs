@@ -94,11 +94,17 @@ fn get_wrapper_properties_file(context: &Context, recursive: bool) -> Option<Str
     }
 
     // Try parent directories if recursive
-    if recursive
-        && let Some(base_dir) = context.begin_ancestor_scan().set_folders(&[".mvn"]).scan()
-        && let Some(properties) = read_wrapper_properties(&base_dir)
-    {
-        return Some(properties);
+    if recursive {
+        let mut dir = context.current_dir.clone();
+        while let Some(scan) = context.begin_parent_scan(&dir) {
+            let Some(base_dir) = scan.set_folders(&[".mvn"]).scan() else {
+                break;
+            };
+            if let Some(properties) = read_wrapper_properties(&base_dir) {
+                return Some(properties);
+            }
+            dir = base_dir;
+        }
     }
 
     None
@@ -186,6 +192,45 @@ wrapperVersion=3.3.4
 
         let target_dir = dir.path().join("working_dir");
         fs::create_dir(&target_dir)?;
+        File::create(target_dir.join("pom.xml"))?.sync_all()?;
+
+        let actual = ModuleRenderer::new("maven")
+            .config(toml::toml! {
+                [maven]
+                recursive = true
+            })
+            .path(target_dir)
+            .collect();
+
+        let expected = Some(format!(
+            "via {}",
+            Color::LightCyan.bold().paint("🅼 v3.9.4 ")
+        ));
+        assert_eq!(expected, actual);
+        dir.close()
+    }
+
+    #[test]
+    fn maven_wrapper_recursive_skips_cwd_mvn_without_properties() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let properties = dir
+            .path()
+            .join(".mvn")
+            .join("wrapper")
+            .join("maven-wrapper.properties");
+        fs::create_dir_all(properties.parent().unwrap())?;
+        File::create(dir.path().join("pom.xml"))?.sync_all()?;
+        let mut file = File::create(properties)?;
+        file.write_all(
+            b"\
+distributionUrl=https\\://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.4/apache-maven-3.9.4-bin.zip
+wrapperVersion=3.3.4
+",
+        )?;
+        file.sync_all()?;
+
+        let target_dir = dir.path().join("working_dir");
+        fs::create_dir_all(target_dir.join(".mvn"))?;
         File::create(target_dir.join("pom.xml"))?.sync_all()?;
 
         let actual = ModuleRenderer::new("maven")

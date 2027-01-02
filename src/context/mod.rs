@@ -19,7 +19,7 @@ use std::num::ParseIntError;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::string::String;
-use std::sync::{Arc, OnceLock, mpsc};
+use std::sync::{OnceLock, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 use terminal_size::terminal_size;
@@ -344,8 +344,31 @@ impl<'a> Context<'a> {
     /// Begins an ancestor scan at the current directory, see [`ScanAncestors`] for available
     /// methods.
     pub fn begin_ancestor_scan(&'a self) -> ScanAncestors<'a> {
+        self.begin_ancestor_scan_from(&self.current_dir)
+    }
+
+    /// Resume scanning above a directory already checked, without crossing its device boundary.
+    pub(crate) fn begin_parent_scan(&'a self, child: &'a Path) -> Option<ScanAncestors<'a>> {
+        let parent = child.parent()?;
+        if parent.device_id() != child.device_id() {
+            return None;
+        }
+        Some(self.begin_ancestor_scan_from(parent))
+    }
+
+    /// Begins an ancestor scan at the given directory, see [`ScanAncestors`] for available
+    /// methods.
+    pub fn begin_ancestor_scan_from(&'a self, path: &'a Path) -> ScanAncestors<'a> {
+        let dir_contents = if path.normalised_equals(&self.current_dir) {
+            self.dir_contents().ok()
+        } else {
+            None
+        };
+        let timeout = (!cfg!(test)).then_some(Duration::from_millis(self.root_config.scan_timeout));
         ScanAncestors {
-            path: &self.current_dir,
+            path,
+            dir_contents,
+            timeout,
             files: &[],
             folders: &[],
         }
@@ -597,6 +620,16 @@ pub struct DirContents {
     folders: HashSet<PathBuf>,
     // HashSet of all extensions found, without dots, e.g. "js" instead of ".js".
     extensions: HashSet<String>,
+    // Whether every directory entry was read before the timeout.
+    complete: bool,
+    // Whether symlinks were followed when classifying directory entries.
+    follow_symlinks: bool,
+}
+
+enum DirScanMessage {
+    Entry(PathBuf),
+    EntryFailed,
+    Finished,
 }
 
 impl DirContents {
@@ -610,19 +643,22 @@ impl DirContents {
         timeout: Duration,
         follow_symlinks: bool,
     ) -> Result<Self, std::io::Error> {
-        let _ = fs::read_dir(base)?; // Early return if invalid base
-
+        let entries = fs::read_dir(base)?;
         let start = Instant::now();
-
         let (tx, rx) = mpsc::channel();
 
         {
-            let base = Arc::from(base);
             let worker = move || {
-                let dir_iter = fs::read_dir(base).unwrap();
-                let _ = dir_iter
-                    .filter_map(std::result::Result::ok)
-                    .try_for_each(|entry| tx.send(entry).map_err(Box::new));
+                for entry in entries {
+                    let message = match entry {
+                        Ok(entry) => DirScanMessage::Entry(entry.file_name().into()),
+                        Err(_) => DirScanMessage::EntryFailed,
+                    };
+                    if tx.send(message).is_err() {
+                        return;
+                    }
+                }
+                let _ = tx.send(DirScanMessage::Finished);
             };
 
             let _ = thread::Builder::new()
@@ -642,7 +678,7 @@ impl DirContents {
 
     fn from_entries(
         base: &Path,
-        rx: mpsc::Receiver<fs::DirEntry>,
+        rx: mpsc::Receiver<DirScanMessage>,
         start: Instant,
         timeout: Option<Duration>,
         follow_symlinks: bool,
@@ -651,6 +687,8 @@ impl DirContents {
         let mut files: HashSet<PathBuf> = HashSet::new();
         let mut file_names: HashSet<String> = HashSet::new();
         let mut extensions: HashSet<String> = HashSet::new();
+        let mut complete = false;
+        let mut entry_failed = false;
 
         loop {
             let msg = match timeout {
@@ -658,13 +696,17 @@ impl DirContents {
                 None => rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected),
             };
             match msg {
-                Ok(entry) => {
-                    let path = PathBuf::from(entry.path().strip_prefix(base).unwrap());
-
+                Ok(DirScanMessage::EntryFailed) => entry_failed = true,
+                Ok(DirScanMessage::Finished) => {
+                    complete = !entry_failed;
+                    break;
+                }
+                Ok(DirScanMessage::Entry(path)) => {
+                    let full_path = base.join(&path);
                     let is_dir = if follow_symlinks {
-                        entry.path().is_dir()
+                        full_path.is_dir()
                     } else {
-                        fs::symlink_metadata(entry.path()).is_ok_and(|m| m.is_dir())
+                        fs::symlink_metadata(full_path).is_ok_and(|m| m.is_dir())
                     };
 
                     if is_dir {
@@ -718,6 +760,8 @@ impl DirContents {
             file_names,
             folders,
             extensions,
+            complete,
+            follow_symlinks,
         }
     }
 
@@ -857,10 +901,18 @@ impl<'a> ScanDir<'a> {
     }
 }
 
+fn is_single_component(marker: &str) -> bool {
+    let mut components = Path::new(marker).components();
+    matches!(components.next(), Some(std::path::Component::Normal(_)))
+        && components.next().is_none()
+}
+
 /// Scans the ancestors of a given path until a directory containing one of the given files or
 /// folders is found.
 pub struct ScanAncestors<'a> {
     path: &'a Path,
+    dir_contents: Option<&'a DirContents>,
+    timeout: Option<Duration>,
     files: &'a [&'a str],
     folders: &'a [&'a str],
 }
@@ -878,11 +930,97 @@ impl<'a> ScanAncestors<'a> {
         self
     }
 
+    fn is_timed_out(&self, start: Instant) -> bool {
+        if self
+            .timeout
+            .is_some_and(|timeout| start.elapsed() >= timeout)
+        {
+            log::warn!("Scanning ancestor directories timed out.");
+            log::warn!(
+                "You can set scan_timeout in your config to a higher value to allow longer-running scans to keep executing."
+            );
+            return true;
+        }
+        false
+    }
+
+    fn probe_entry(
+        &self,
+        buf: &mut PathBuf,
+        marker: &str,
+        start: Instant,
+        check: fn(&Path) -> bool,
+    ) -> Option<bool> {
+        if self.is_timed_out(start) {
+            return None;
+        }
+        let matched = if is_single_component(marker) {
+            buf.push(marker);
+            let matched = check(buf);
+            buf.pop();
+            matched
+        } else {
+            check(&buf.join(marker))
+        };
+        Some(matched)
+    }
+
+    /// Checks `buf` using cached `DirContents` first, falling back to filesystem probes for
+    /// multi-component markers, file-hit verification, symlinked folders when `dc` did not
+    /// follow symlinks, and absent markers when `dc` is incomplete.
+    ///
+    /// Returns `Some(true)` on match, `Some(false)` to continue upward, or `None` on timeout.
+    fn matches_with_dir_contents(
+        &self,
+        buf: &mut PathBuf,
+        dc: &DirContents,
+        start: Instant,
+    ) -> Option<bool> {
+        for file in self.files {
+            if is_single_component(file)
+                && dc.has_file(file)
+                && self.probe_entry(buf, file, start, Path::is_file)?
+            {
+                return Some(true);
+            }
+        }
+
+        for folder in self.folders {
+            if is_single_component(folder) && dc.has_folder(folder) {
+                return Some(true);
+            }
+        }
+
+        for file in self.files {
+            if (!is_single_component(file) || (!dc.complete && !dc.has_file(file)))
+                && self.probe_entry(buf, file, start, Path::is_file)?
+            {
+                return Some(true);
+            }
+        }
+
+        for folder in self.folders {
+            let needs_probe = !is_single_component(folder)
+                || (!dc.has_folder(folder)
+                    && (!dc.complete || (!dc.follow_symlinks && dc.has_file(folder))));
+            if needs_probe && self.probe_entry(buf, folder, start, Path::is_dir)? {
+                return Some(true);
+            }
+        }
+
+        Some(false)
+    }
+
     /// Scans upwards starting from the initial path until a directory containing one of the given
     /// files or folders is found.
     ///
     /// The scan does not cross device boundaries.
     pub fn scan(&self) -> Option<PathBuf> {
+        let start = Instant::now();
+        if self.is_timed_out(start) {
+            return None;
+        }
+
         let path = self.path;
         let initial_device_id = path.device_id();
 
@@ -892,35 +1030,37 @@ impl<'a> ScanAncestors<'a> {
         let mut buf = PathBuf::with_capacity(path.as_os_str().len() + 15);
         path.clone_into(&mut buf);
 
-        loop {
+        if let Some(dc) = self.dir_contents {
             if initial_device_id != buf.device_id() {
+                return None;
+            }
+
+            if self.matches_with_dir_contents(&mut buf, dc, start)? {
+                return Some(buf);
+            }
+
+            if !buf.pop() {
+                return None;
+            }
+        }
+
+        loop {
+            if self.is_timed_out(start) || initial_device_id != buf.device_id() {
                 break;
             }
 
             for file in self.files {
                 // Then for each file, we look for `buf/file`
-                buf.push(file);
-
-                if buf.is_file() {
-                    buf.pop();
+                if self.probe_entry(&mut buf, file, start, Path::is_file)? {
                     return Some(buf);
                 }
-
-                // Removing the last pushed item means removing `file`, to replace it with either
-                // the next `file` or the first `folder`, if any
-                buf.pop();
             }
 
             for folder in self.folders {
                 // Then for each folder, we look for `buf/folder`
-                buf.push(folder);
-
-                if buf.is_dir() {
-                    buf.pop();
+                if self.probe_entry(&mut buf, folder, start, Path::is_dir)? {
                     return Some(buf);
                 }
-
-                buf.pop();
             }
 
             // Then we go up one level until there is no more level to go up with
@@ -1215,15 +1355,15 @@ mod tests {
     #[test]
     fn test_scan_dir_no_symlinks() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(not(target_os = "windows"))]
-        use std::os::unix::fs::symlink;
+        use std::os::unix::fs::{symlink as symlink_dir, symlink as symlink_file};
         #[cfg(target_os = "windows")]
-        use std::os::windows::fs::symlink_dir as symlink;
+        use std::os::windows::fs::{symlink_dir, symlink_file};
 
         let d = testdir(&["file"])?;
         fs::create_dir(d.path().join("folder"))?;
 
-        symlink(d.path().join("folder"), d.path().join("link_to_folder"))?;
-        symlink(d.path().join("file"), d.path().join("link_to_file"))?;
+        symlink_dir(d.path().join("folder"), d.path().join("link_to_folder"))?;
+        symlink_file(d.path().join("file"), d.path().join("link_to_file"))?;
 
         let dc_following_symlinks = DirContents::from_path(d.path(), true)?;
 
@@ -1389,16 +1529,26 @@ mod tests {
         let dir = testdir(&["README.md", "Cargo.toml", "src/main.rs"])?;
         let (tx, rx) = mpsc::channel();
         for entry in fs::read_dir(dir.path())? {
-            tx.send(entry?).unwrap();
+            tx.send(DirScanMessage::Entry(entry?.file_name().into()))
+                .unwrap();
         }
-        drop(tx);
+        tx.send(DirScanMessage::Finished).unwrap();
 
         let contents =
             DirContents::from_entries(dir.path(), rx, Instant::now(), Some(Duration::ZERO), true);
+        assert!(contents.complete);
         assert!(contents.has_file("README.md"));
         assert!(contents.has_file("Cargo.toml"));
         assert!(contents.has_folder("src"));
         dir.close()
+    }
+
+    #[test]
+    fn test_scan_dir_disconnected_worker() {
+        let (tx, rx) = mpsc::channel();
+        drop(tx);
+        let contents = DirContents::from_entries(Path::new("."), rx, Instant::now(), None, true);
+        assert!(!contents.complete);
     }
 
     #[test]
@@ -1413,7 +1563,233 @@ mod tests {
             true,
         );
         assert!(contents.files.is_empty());
+        assert!(!contents.complete);
         drop(tx);
+    }
+
+    #[test]
+    fn test_scan_ancestors_lazily_initializes_dir_contents_only_for_current_dir() -> io::Result<()>
+    {
+        let root = testdir(&["root-marker", "sub/child-marker"])?;
+        let sub = dunce::canonicalize(root.path().join("sub"))?;
+        let context = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            sub.clone(),
+            sub.clone(),
+            Env::default(),
+        );
+
+        assert!(context.dir_contents.get().is_none());
+
+        // Scanning from a different directory must not initialize or reuse current_dir's cache.
+        let found = context
+            .begin_ancestor_scan_from(root.path())
+            .set_files(&["root-marker"])
+            .scan();
+        assert_eq!(found, Some(root.path().to_path_buf()));
+        assert!(context.dir_contents.get().is_none());
+
+        // Scanning from current_dir lazily populates and reuses dir_contents.
+        let found = context
+            .begin_ancestor_scan()
+            .set_files(&["child-marker"])
+            .scan();
+        assert_eq!(found, Some(sub));
+        assert!(context.dir_contents.get().is_some());
+        assert!(
+            context
+                .dir_contents
+                .get()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .complete
+        );
+
+        root.close()
+    }
+
+    #[test]
+    fn test_scan_ancestors_follows_symlinks_when_disabled_in_dir_contents() -> io::Result<()> {
+        #[cfg(not(target_os = "windows"))]
+        use std::os::unix::fs::{symlink as symlink_dir, symlink as symlink_file};
+        #[cfg(target_os = "windows")]
+        use std::os::windows::fs::{symlink_dir, symlink_file};
+
+        let root = testdir(&["target-file"])?;
+        let root_path = dunce::canonicalize(root.path())?;
+        fs::create_dir(root_path.join("target-dir"))?;
+        let sub = root_path.join("sub");
+        fs::create_dir(&sub)?;
+
+        // Symlinks in both ancestor (root) and current_dir (sub)
+        symlink_file(root_path.join("target-file"), root_path.join("link-file"))?;
+        symlink_dir(root_path.join("target-dir"), root_path.join("link-dir"))?;
+        symlink_file(root_path.join("target-file"), sub.join("cwd-link-file"))?;
+        symlink_dir(root_path.join("target-dir"), sub.join("cwd-link-dir"))?;
+
+        let ctx_no_follow = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            sub.clone(),
+            sub.clone(),
+            Env::default(),
+        )
+        .set_config(toml::toml! { follow_symlinks = false });
+
+        // DirContents stores cwd-link-dir as a file entry because it did not follow symlinks,
+        // yet ScanAncestors still resolves both symlinked files and folders.
+        assert!(!ctx_no_follow.dir_contents().unwrap().follow_symlinks);
+        assert!(
+            ctx_no_follow
+                .dir_contents()
+                .unwrap()
+                .has_file("cwd-link-dir")
+        );
+        assert!(
+            !ctx_no_follow
+                .dir_contents()
+                .unwrap()
+                .has_folder("cwd-link-dir")
+        );
+
+        assert_eq!(
+            ctx_no_follow
+                .begin_ancestor_scan()
+                .set_files(&["cwd-link-file"])
+                .scan(),
+            Some(sub.clone())
+        );
+        assert_eq!(
+            ctx_no_follow
+                .begin_ancestor_scan()
+                .set_folders(&["cwd-link-dir"])
+                .scan(),
+            Some(sub)
+        );
+        assert_eq!(
+            ctx_no_follow
+                .begin_ancestor_scan()
+                .set_files(&["link-file"])
+                .scan(),
+            Some(root_path.clone())
+        );
+        assert_eq!(
+            ctx_no_follow
+                .begin_ancestor_scan()
+                .set_folders(&["link-dir"])
+                .scan(),
+            Some(root_path)
+        );
+
+        root.close()
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn test_scan_ancestors_rejects_broken_symlink_in_dir_contents() -> io::Result<()> {
+        use std::os::unix::fs::symlink;
+
+        let root = testdir(&[])?;
+        let root_path = dunce::canonicalize(root.path())?;
+        symlink(root_path.join("does-not-exist"), root_path.join("marker"))?;
+
+        let context = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            root_path.clone(),
+            root_path.clone(),
+            Env::default(),
+        );
+
+        // DirContents records the broken symlink as a file name,
+        // but ScanAncestors must verify is_file_entry and reject it.
+        assert!(context.dir_contents().unwrap().has_file("marker"));
+        assert_eq!(
+            context.begin_ancestor_scan().set_files(&["marker"]).scan(),
+            None
+        );
+
+        root.close()
+    }
+
+    #[test]
+    fn test_scan_ancestors_incomplete_dir_contents_fallback() -> io::Result<()> {
+        let root = testdir(&["cached", "missed"])?;
+        let root_path = dunce::canonicalize(root.path())?;
+
+        let (tx, rx) = mpsc::channel();
+        tx.send(DirScanMessage::EntryFailed).unwrap();
+        tx.send(DirScanMessage::Entry("cached".into())).unwrap();
+        tx.send(DirScanMessage::Finished).unwrap();
+        let partial = DirContents::from_entries(&root_path, rx, Instant::now(), None, true);
+        assert!(!partial.complete);
+
+        let scanner = ScanAncestors {
+            path: &root_path,
+            dir_contents: Some(&partial),
+            timeout: None,
+            files: &["cached"],
+            folders: &[],
+        };
+        assert_eq!(scanner.scan(), Some(root_path.clone()));
+
+        let scanner_miss = ScanAncestors {
+            path: &root_path,
+            dir_contents: Some(&partial),
+            timeout: None,
+            files: &["missed"],
+            folders: &[],
+        };
+        assert_eq!(scanner_miss.scan(), Some(root_path));
+
+        root.close()
+    }
+
+    #[test]
+    fn test_scan_ancestors_matches_multi_component_marker_with_complete_cache() -> io::Result<()> {
+        let root = testdir(&["gradle/wrapper/gradle-wrapper.properties"])?;
+        let root_path = dunce::canonicalize(root.path())?;
+        let context = Context::new_with_shell_and_path(
+            Properties::default(),
+            Shell::Unknown,
+            Target::Main,
+            root_path.clone(),
+            root_path.clone(),
+            Env::default(),
+        );
+
+        assert!(context.dir_contents().unwrap().complete);
+        assert_eq!(
+            context
+                .begin_ancestor_scan()
+                .set_files(&["gradle/wrapper/gradle-wrapper.properties"])
+                .scan(),
+            Some(root_path)
+        );
+
+        root.close()
+    }
+
+    #[test]
+    fn test_scan_ancestors_stops_on_timeout() -> io::Result<()> {
+        let root = testdir(&["marker"])?;
+        let root_path = dunce::canonicalize(root.path())?;
+
+        let scanner = ScanAncestors {
+            path: &root_path,
+            dir_contents: None,
+            timeout: Some(Duration::ZERO),
+            files: &["marker"],
+            folders: &[],
+        };
+        assert_eq!(scanner.scan(), None);
+
+        root.close()
     }
 
     #[test]

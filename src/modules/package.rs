@@ -331,12 +331,19 @@ fn get_cargo_version(context: &Context, config: &PackageConfig) -> Option<String
             &cargo_toml
         } else {
             // Assume the workspace root is the first ancestor with a readable Cargo.toml.
-            let workspace_contents = context
-                .current_dir
-                .ancestors()
-                .skip(1)
-                .find_map(|path| read_file(path.join("Cargo.toml")).ok())?;
-            ancestor_cargo_toml = toml::from_str(&workspace_contents).ok()?;
+            let mut workspace_contents = None;
+            let mut dir = context.current_dir.clone();
+            while let Some(scan) = context.begin_parent_scan(&dir) {
+                let Some(base_dir) = scan.set_files(&["Cargo.toml"]).scan() else {
+                    break;
+                };
+                if let Ok(contents) = read_file(base_dir.join("Cargo.toml")) {
+                    workspace_contents = Some(contents);
+                    break;
+                }
+                dir = base_dir;
+            }
+            ancestor_cargo_toml = toml::from_str(&workspace_contents?).ok()?;
             &ancestor_cargo_toml
         };
 

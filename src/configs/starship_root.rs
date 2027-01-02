@@ -178,7 +178,7 @@ impl Default for StarshipRootConfig {
             scan_timeout: 30,
             command_timeout: 500,
             add_newline: true,
-            follow_symlinks: true,
+            follow_symlinks: false,
             palette: None,
             palettes: HashMap::default(),
         }

@@ -3,7 +3,6 @@ use log::{Level, Metadata, Record};
 use nu_ansi_term::Color;
 use std::sync::OnceLock;
 use std::{
-    cmp,
     collections::HashSet,
     env,
     ffi::OsString,
@@ -16,8 +15,56 @@ use std::{
 pub struct StarshipLogger {
     log_file: OnceLock<Result<Mutex<File>, std::io::Error>>,
     log_file_path: PathBuf,
-    log_file_content: RwLock<HashSet<String>>,
+    log_file_content: OnceLock<RwLock<HashSet<String>>>,
     log_level: Level,
+}
+
+fn log_level_from_env() -> Level {
+    env::var("STARSHIP_LOG").map_or(Level::Warn, |level| {
+        match level.to_ascii_lowercase().as_str() {
+            "trace" => Level::Trace,
+            "debug" => Level::Debug,
+            "info" => Level::Info,
+            "warn" => Level::Warn,
+            "error" => Level::Error,
+            _ => Level::Warn,
+        }
+    })
+}
+
+struct LazyLogger {
+    log_level: Level,
+    logger: OnceLock<StarshipLogger>,
+}
+
+impl LazyLogger {
+    const fn new(log_level: Level) -> Self {
+        Self {
+            log_level,
+            logger: OnceLock::new(),
+        }
+    }
+}
+
+impl log::Log for LazyLogger {
+    fn enabled(&self, metadata: &Metadata) -> bool {
+        metadata.level() <= self.log_level
+    }
+
+    fn log(&self, record: &Record) {
+        if !self.enabled(record.metadata()) {
+            return;
+        }
+        self.logger
+            .get_or_init(|| StarshipLogger::with_level(self.log_level))
+            .log(record);
+    }
+
+    fn flush(&self) {
+        if let Some(logger) = self.logger.get() {
+            logger.flush();
+        }
+    }
 }
 
 fn get_cache_dir_with(
@@ -29,7 +76,10 @@ fn get_cache_dir_with(
         return PathBuf::from(cache_dir);
     }
 
-    utils::xdg_dir_from_env_os(xdg_cache_home)
+    // The usual XDG parser logs relative paths, including during logger initialization.
+    xdg_cache_home
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
         .or_else(|| home_dir.map(|home| home.join(".cache")))
         .or_else(dirs::cache_dir)
         .unwrap_or_else(std::env::temp_dir)
@@ -151,6 +201,12 @@ fn cleanup_log_dirs_in(new_dir: &Path, legacy_dir: Option<&Path>) {
 
 impl Default for StarshipLogger {
     fn default() -> Self {
+        Self::with_level(log_level_from_env())
+    }
+}
+
+impl StarshipLogger {
+    fn with_level(log_level: Level) -> Self {
         let log_dir = get_cache_dir();
 
         if let Err(err) = fs::create_dir_all(&log_dir) {
@@ -162,30 +218,13 @@ impl Default for StarshipLogger {
         ));
 
         Self {
-            log_file_content: RwLock::new(
-                utils::read_file(&session_log_file)
-                    .unwrap_or_default()
-                    .lines()
-                    .map(std::string::ToString::to_string)
-                    .collect(),
-            ),
+            log_file_content: OnceLock::new(),
             log_file: OnceLock::new(),
             log_file_path: session_log_file,
-            log_level: env::var("STARSHIP_LOG").map_or(Level::Warn, |level| {
-                match level.to_ascii_lowercase().as_str() {
-                    "trace" => Level::Trace,
-                    "debug" => Level::Debug,
-                    "info" => Level::Info,
-                    "warn" => Level::Warn,
-                    "error" => Level::Error,
-                    _ => Level::Warn,
-                }
-            }),
+            log_level,
         }
     }
-}
 
-impl StarshipLogger {
     /// Override the minimum log level
     pub const fn set_log_level(&mut self, level: log::Level) {
         self.log_level = level;
@@ -194,12 +233,7 @@ impl StarshipLogger {
     /// Override the log level path
     /// This won't change anything if a log file was already opened
     pub fn set_log_file_path(&mut self, path: PathBuf) {
-        let contents = utils::read_file(&path)
-            .unwrap_or_default()
-            .lines()
-            .map(std::string::ToString::to_string)
-            .collect();
-        self.log_file_content = RwLock::new(contents);
+        self.log_file_content.take();
         self.log_file_path = path;
     }
 }
@@ -224,25 +258,17 @@ impl log::Log for StarshipLogger {
             record.module_path().unwrap_or_default(),
         );
 
-        // A log message is only printed or written to the log file,
-        // if it's not already in the log file or has been printed in this session.
-        // To help with debugging, duplicate detection only runs if the log level is warn or lower
-        let is_debug = record.level() > Level::Warn;
-        let is_duplicate = {
-            !is_debug
-                && self
-                    .log_file_content
-                    .read()
-                    .is_ok_and(|c| c.contains(to_print.as_str()))
-        };
+        // Only warnings and errors need deduplication. Reading the session file
+        // can emit trace and debug records, which must bypass this OnceLock.
+        if record.level() <= Level::Warn {
+            let contents = self.log_file_content.get_or_init(|| {
+                let previous = utils::read_file(&self.log_file_path).unwrap_or_default();
+                RwLock::new(previous.lines().map(str::to_owned).collect())
+            });
+            if contents.read().is_ok_and(|c| c.contains(&to_print)) {
+                return;
+            }
 
-        if is_duplicate {
-            return;
-        }
-
-        // Write warning messages to the log file
-        // If log level is error, only write error messages to the log file
-        if record.level() <= cmp::min(Level::Warn, self.log_level) {
             let log_file = match self.log_file.get_or_init(|| {
                 OpenOptions::new()
                     .create(true)
@@ -270,6 +296,9 @@ impl log::Log for StarshipLogger {
             if let Err(err) = writeln!(file_handle, "{to_print}") {
                 eprintln!("Unable to write to session log file {err:?}!");
             }
+            if let Ok(mut c) = contents.write() {
+                c.insert(to_print);
+            }
         }
 
         // Print messages to stderr
@@ -284,11 +313,6 @@ impl log::Log for StarshipLogger {
             },
             record.module_path().unwrap_or_default(),
         );
-
-        // Add to duplicate detection set
-        if let Ok(mut c) = self.log_file_content.write() {
-            c.insert(to_print);
-        }
     }
 
     fn flush(&self) {
@@ -305,10 +329,9 @@ impl log::Log for StarshipLogger {
 }
 
 pub fn init() {
-    let logger = Box::<StarshipLogger>::default();
-    let level = logger.log_level.to_level_filter();
-    log::set_boxed_logger(logger).unwrap();
-    log::set_max_level(level);
+    let log_level = log_level_from_env();
+    log::set_boxed_logger(Box::new(LazyLogger::new(log_level))).unwrap();
+    log::set_max_level(log_level.to_level_filter());
 }
 
 #[cfg(test)]
@@ -319,6 +342,17 @@ mod test {
     use std::fs::{File, FileTimes};
     use std::io;
     use std::time::SystemTime;
+
+    #[test]
+    fn lazy_logger_skips_disabled_records_without_initializing() {
+        let logger = LazyLogger::new(Level::Warn);
+        let record = Record::builder()
+            .level(Level::Debug)
+            .args(format_args!("debug"))
+            .build();
+        logger.log(&record);
+        assert!(logger.logger.get().is_none());
+    }
 
     #[test]
     fn test_log_to_file() -> io::Result<()> {

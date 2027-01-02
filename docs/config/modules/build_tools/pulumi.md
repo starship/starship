@@ -9,7 +9,7 @@ The `pulumi` module shows the current username, selected [Pulumi Stack](https://
 By default the module will be shown if any of the following conditions are met:
 
 - The current directory contains either `Pulumi.yaml` or `Pulumi.yml`
-- A parent directory contains either `Pulumi.yaml` or `Pulumi.yml` unless `search_upwards` is set to `false`
+- A parent directory contains either `Pulumi.yaml` or `Pulumi.yml` when `search_upwards` is set to `true`
 
 ### Options
 
@@ -19,7 +19,7 @@ By default the module will be shown if any of the following conditions are met:
 | `version_format` | `'v${raw}'`                                  | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
 | `symbol`         | `' '`                                       | A format string shown before the Pulumi stack.                            |
 | `style`          | `'bold 5'`                                   | The style for the module.                                                 |
-| `search_upwards` | `true`                                       | Enable discovery of pulumi config files in parent directories.            |
+| `search_upwards` | `false`                                      | Enable discovery of pulumi config files in parent directories.            |
 | `disabled`       | `false`                                      | Disables the `pulumi` module.                                             |
 
 ### Variables
