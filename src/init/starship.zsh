@@ -60,9 +60,36 @@ prompt_starship_preexec() {
 }
 
 # Add hook functions
-autoload -Uz add-zsh-hook
+autoload -Uz add-zsh-hook add-zle-hook-widget
 add-zsh-hook precmd prompt_starship_precmd
 add-zsh-hook preexec prompt_starship_preexec
+
+starship_zle-line-finish() {
+    [[ $CONTEXT == start && -n $BUFFER ]] || return 0
+    local -a starship_args=(
+        --terminal-width="$COLUMNS" --keymap="${KEYMAP:-}"
+        --status="${STARSHIP_CMD_STATUS:-0}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}"
+        --cmd-duration="${STARSHIP_DURATION:-0}" --jobs="${STARSHIP_JOBS_COUNT:-0}"
+    )
+    # Redraw while the transient prompts are in scope, before the next hook runs.
+    local PROMPT='%B%F{green}❯%f%b ' RPROMPT=''
+    if (( $+functions[starship_transient_prompt_func] )); then
+        PROMPT='$(starship_transient_prompt_func "${starship_args[@]}")'
+    fi
+    if (( $+functions[starship_transient_rprompt_func] )); then
+        RPROMPT='$(starship_transient_rprompt_func "${starship_args[@]}")'
+    fi
+    zle .reset-prompt
+    zle -R
+}
+
+enable_transience() {
+    add-zle-hook-widget line-finish starship_zle-line-finish
+}
+
+disable_transience() {
+    add-zle-hook-widget -d line-finish starship_zle-line-finish
+}
 
 # Set up a function to redraw the prompt if the user switches vi modes
 starship_zle-keymap-select() {

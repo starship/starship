@@ -103,6 +103,31 @@ starship init fish | source
 enable_transience
 ```
 
+## TransientPrompt and TransientRightPrompt in Zsh
+
+Add these lines to `~/.zshrc` to shorten the prompt when you press Enter on a nonempty command line.
+Run `disable_transience` to turn it off for the current session. If a plugin replaces Zsh's
+`zle-line-finish` widget, load that plugin before calling `enable_transience`.
+
+```zsh
+eval "$(starship init zsh)"
+enable_transience
+```
+
+The completed line shows a green `❯` on the left and an empty right prompt. Zsh redraws the primary
+prompt when its line editor accepts input. Canceled input and continuation prompts keep their usual
+appearance.
+
+To customize either side, define `starship_transient_prompt_func` or `starship_transient_rprompt_func`.
+Both receive the usual Starship prompt arguments, including the exit status and the current keymap.
+A `transient` profile in `starship.toml` can supply the left prompt.
+
+```zsh
+starship_transient_prompt_func() {
+  starship prompt --profile transient "$@"
+}
+```
+
 ## TransientPrompt and TransientRightPrompt in Bash
 
 The [Ble.sh](https://github.com/akinomyoga/ble.sh) framework at v0.4 or higher allows you to replace
