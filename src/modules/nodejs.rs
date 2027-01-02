@@ -105,7 +105,7 @@ fn check_engines_version(nodejs_version: Option<&str>, engines_version: Option<&
         return true;
     };
 
-    let Ok(r) = VersionReq::parse(engines_version) else {
+    let Some(ranges) = parse_engines_version(engines_version) else {
         return true;
     };
 
@@ -121,7 +121,39 @@ fn check_engines_version(nodejs_version: Option<&str>, engines_version: Option<&
         Ok(v) => v,
         Err(_e) => return true,
     };
-    r.matches(&v)
+    ranges.iter().any(|r| r.matches(&v))
+}
+
+/// Parses an npm version range, e.g. `^18.18.0 || >=20.9.0 <23`.
+///
+/// npm separates alternative ranges with `||` and the comparators of a single
+/// range with whitespace, while `VersionReq` only accepts one comma-separated range.
+fn parse_engines_version(engines_version: &str) -> Option<Vec<VersionReq>> {
+    // Whitespace following an operator (`>= 18`) belongs to the comparator
+    let comparator_separator = Regex::new(r"([^\s<>=~^,])\s+").unwrap();
+
+    engines_version
+        .split("||")
+        .map(|range| {
+            // npm hyphen ranges include both endpoints.
+            let mut parts = range.split_whitespace();
+            if let (Some(low), Some("-"), Some(high), None) =
+                (parts.next(), parts.next(), parts.next(), parts.next())
+            {
+                // A wildcard endpoint leaves that side unbounded.
+                let wildcard = |s: &str| matches!(s, "*" | "x" | "X");
+                let bounds = match (wildcard(low), wildcard(high)) {
+                    (true, true) => return Some(VersionReq::STAR),
+                    (true, false) => format!("<={high}"),
+                    (false, true) => format!(">={low}"),
+                    (false, false) => format!(">={low}, <={high}"),
+                };
+                return VersionReq::parse(&bounds).ok();
+            }
+            let range = comparator_separator.replace_all(range.trim(), "$1, ");
+            VersionReq::parse(&range).ok()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -131,6 +163,36 @@ mod tests {
     use std::fs::{self, File};
     use std::io;
     use std::io::Write;
+
+    #[test]
+    fn engines_hyphen_ranges_with_wildcards() {
+        let matches = |v, range| super::check_engines_version(Some(v), Some(range));
+        assert!(!matches("0.9.0", "1 - *"));
+        assert!(matches("1.0.0", "1 - *"));
+        assert!(matches("2.9.0", "* - 2"));
+        assert!(!matches("3.0.0", "* - 2"));
+        assert!(!matches("3.0.0", "x - 2 || >=4"));
+        assert!(matches("4.0.0", "x - 2 || >=4"));
+        assert!(!matches("0.9.0", "1 - X"));
+        assert_eq!(
+            super::parse_engines_version("* - *").unwrap(),
+            [semver::VersionReq::STAR]
+        );
+    }
+
+    #[test]
+    fn engines_hyphen_ranges() {
+        let matches = |v, range| super::check_engines_version(Some(v), Some(range));
+        let range = "10.0.0 - 12.0.0";
+        assert!(!matches("9.9.9", range));
+        assert!(matches("10.0.0", range));
+        assert!(matches("12.0.0", range));
+        assert!(!matches("12.0.1", range));
+        assert!(matches("12.3.4", "10 - 12 || >=18"));
+        assert!(!matches("13.0.0", "10 - 12 || >=18"));
+        assert!(matches("18.0.0", "10 - 12 || >=18"));
+        assert!(!matches("17.0.0", ">= 18 <20"));
+    }
 
     #[test]
     fn folder_without_node_files() -> io::Result<()> {
@@ -279,6 +341,49 @@ mod tests {
         let expected = Some(format!("via {}", Color::Red.bold().paint(" v12.0.0 ")));
         assert_eq!(expected, actual);
         dir.close()
+    }
+
+    #[test]
+    fn engines_node_version_npm_range_match() -> io::Result<()> {
+        for range in [
+            "^10.0.0 || ^12.0.0",
+            ">=10.0.0 <13.0.0",
+            ">= 10 < 13 || >=14",
+            "10.x || 12.x",
+        ] {
+            let dir = tempfile::tempdir()?;
+            let mut file = File::create(dir.path().join("package.json"))?;
+            file.write_all(format!(r#"{{"engines":{{"node":"{range}"}}}}"#).as_bytes())?;
+            file.sync_all()?;
+
+            let actual = ModuleRenderer::new("nodejs").path(dir.path()).collect();
+            let expected = Some(format!("via {}", Color::Green.bold().paint(" v12.0.0 ")));
+            assert_eq!(expected, actual, "engines.node = {range:?}");
+            dir.close()?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn engines_node_version_npm_range_not_match() -> io::Result<()> {
+        for range in [
+            "^10.0.0 || ^14.0.0",
+            ">=14.0.0, <17.0.0",
+            ">=14.0.0 <17.0.0",
+            ">= 8 < 11 || >=14",
+            "10.x || 14.x",
+        ] {
+            let dir = tempfile::tempdir()?;
+            let mut file = File::create(dir.path().join("package.json"))?;
+            file.write_all(format!(r#"{{"engines":{{"node":"{range}"}}}}"#).as_bytes())?;
+            file.sync_all()?;
+
+            let actual = ModuleRenderer::new("nodejs").path(dir.path()).collect();
+            let expected = Some(format!("via {}", Color::Red.bold().paint(" v12.0.0 ")));
+            assert_eq!(expected, actual, "engines.node = {range:?}");
+            dir.close()?;
+        }
+        Ok(())
     }
 
     #[test]
