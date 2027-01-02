@@ -60,11 +60,20 @@ fn get_scala_version(context: &Context) -> Option<String> {
     // try to get the version from scala-cli first as it is faster
     // and return ONLY the version which save us from parsing the version string
     context
-        .exec_cmd("scala-cli", &["version", "--scala"])
+        .command("scala-cli")
+        .args(["version", "--scala"])
+        .in_empty_dir()
+        .run()
+        .ok()
         .filter(|out| !out.stdout.is_empty())
         .map(|std_out_only| std_out_only.stdout.trim().to_string())
         .or_else(|| {
-            let command = context.exec_cmd("scalac", &["-version"])?;
+            let command = context
+                .command("scalac")
+                .arg("-version")
+                .in_empty_dir()
+                .run()
+                .ok()?;
             let scala_version_string = get_command_string_output(command);
             parse_scala_version(&scala_version_string)
         })

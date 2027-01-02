@@ -470,7 +470,11 @@ Elixir 1.10 (compiled with Erlang/OTP 22)\n",
             stdout: String::from("Fennel 1.2.1 on PUC Lua 5.4\n"),
             stderr: String::default(),
         }),
-        "fossil branch current" => Some(CommandOutput {
+        "fossil version --no-th-hook" => Some(CommandOutput {
+            stdout: String::from("This is fossil version 2.28\n"),
+            stderr: String::default(),
+        }),
+        "fossil branch current" | "fossil branch current --no-th-hook" => Some(CommandOutput {
             stdout: String::from("topic-branch"),
             stderr: String::default(),
         }),
@@ -480,14 +484,16 @@ Elixir 1.10 (compiled with Erlang/OTP 22)\n",
                 stderr: String::default(),
             })
         }
-        "fossil diff -i --numstat" => Some(CommandOutput {
-            stdout: String::from(
-                "\
+        "fossil diff -i --numstat" | "fossil diff -i --numstat --no-th-hook" => {
+            Some(CommandOutput {
+                stdout: String::from(
+                    "\
          3          2 README.md
          3          2 TOTAL over 1 changed files",
-            ),
-            stderr: String::default(),
-        }),
+                ),
+                stderr: String::default(),
+            })
+        }
         "gleam --version" => Some(CommandOutput {
             stdout: String::from("gleam 1.0.0\n"),
             stderr: String::default(),
@@ -595,10 +601,6 @@ WebAssembly: unavailable
             stderr: String::default(),
         }),
 
-        "esy ocaml -vnum" => Some(CommandOutput {
-            stdout: String::from("4.08.1\n"),
-            stderr: String::default(),
-        }),
         "perl -e printf q#%vd#,$^V;" => Some(CommandOutput {
             stdout: String::from("5.26.1"),
             stderr: String::default(),
@@ -712,9 +714,15 @@ Target: x86_64-apple-darwin19.4.0\n",
             stdout: String::from("V 0.2 30c0659"),
             stderr: String::default(),
         }),
-        "xmake --version" => Some(CommandOutput {
-            stdout: String::from(
-                r"xmake v2.9.5+HEAD.0db4fe6, A cross-platform build utility based on Lua
+        _ if cmd.as_ref() == "xmake"
+            && matches!(args, [flag, file, version]
+                if flag.as_ref() == "-F"
+                    && version.as_ref() == "--version"
+                    && std::path::Path::new(file.as_ref()).is_file()) =>
+        {
+            Some(CommandOutput {
+                stdout: String::from(
+                    r"xmake v2.9.5+HEAD.0db4fe6, A cross-platform build utility based on Lua
 Copyright (C) 2015-present Ruki Wang, tboox.org, xmake.io
                          _
     __  ___ __  __  __ _| | ______
@@ -724,9 +732,10 @@ Copyright (C) 2015-present Ruki Wang, tboox.org, xmake.io
                          by ruki, xmake.io
     👉  Manual: https://xmake.io/#/getting_started
     🙏  Donate: https://xmake.io/#/sponsor",
-            ),
-            stderr: String::default(),
-        }),
+                ),
+                stderr: String::default(),
+            })
+        }
         "zig version" => Some(CommandOutput {
             stdout: String::from("0.6.0\n"),
             stderr: String::default(),

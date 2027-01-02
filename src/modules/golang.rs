@@ -17,8 +17,17 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
         return None;
     }
 
-    let golang_version =
-        LazyLock::new(|| parse_go_version(&context.exec_cmd("go", &["version"])?.stdout));
+    let golang_version = LazyLock::new(|| {
+        parse_go_version(
+            &context
+                .command("go")
+                .arg("version")
+                .env("GOTOOLCHAIN", "local")
+                .run()
+                .ok()?
+                .stdout,
+        )
+    });
     let mod_version = LazyLock::new(|| get_go_mod_version(context));
 
     let parsed = StringFormatter::new(&config.format).and_then(|formatter| {

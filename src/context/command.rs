@@ -195,20 +195,21 @@ mod tests {
     }
 
     #[test]
-    fn env_is_passed_to_the_command() {
-        let context = context(&std::env::temp_dir());
+    fn env_overrides_context_environment() {
+        let mut context = context(&std::env::temp_dir());
+        context.env.env.insert("GOTOOLCHAIN", "auto".to_string());
         let script = if cfg!(windows) {
-            "echo %STARSHIP_TEST_VALUE%"
+            "echo %GOTOOLCHAIN%"
         } else {
-            "echo $STARSHIP_TEST_VALUE"
+            "echo $GOTOOLCHAIN"
         };
 
         let output = shell(&context, script)
-            .env("STARSHIP_TEST_VALUE", "passed")
+            .env("GOTOOLCHAIN", "local")
             .run()
             .unwrap();
 
-        assert_eq!("passed", output.stdout.trim());
+        assert_eq!("local", output.stdout.trim());
     }
 
     #[test]

@@ -54,16 +54,7 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
                     Some(Ok(name.clone()))
                 }
                 "version" => {
-                    let is_esy_project = context
-                        .try_begin_scan()?
-                        .set_folders(&["esy.lock"])
-                        .is_match();
-
-                    let ocaml_version = if is_esy_project {
-                        context.exec_cmd("esy", &["ocaml", "-vnum"])?.stdout
-                    } else {
-                        context.exec_cmd("ocaml", &["-vnum"])?.stdout
-                    };
+                    let ocaml_version = context.exec_cmd("ocaml", &["-vnum"])?.stdout;
                     VersionFormatter::format_module_version(
                         module.get_name(),
                         ocaml_version.trim(),
@@ -176,10 +167,19 @@ mod tests {
             dir.path().join("package.lock"),
             r#"{"dependencies": {"ocaml": "4.8.1000"}}"#,
         )?;
-        let actual = ModuleRenderer::new("ocaml").path(dir.path()).collect();
+        let actual = ModuleRenderer::new("ocaml")
+            .cmd(
+                "esy ocaml -vnum",
+                Some(CommandOutput {
+                    stdout: String::from("4.08.1\n"),
+                    stderr: String::default(),
+                }),
+            )
+            .path(dir.path())
+            .collect();
         let expected = Some(format!(
             "via {}",
-            Color::Yellow.bold().paint("🐫 v4.08.1 (default) ")
+            Color::Yellow.bold().paint("🐫 v4.10.0 (default) ")
         ));
         assert_eq!(expected, actual);
         dir.close()

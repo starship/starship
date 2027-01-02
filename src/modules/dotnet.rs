@@ -38,10 +38,6 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
     let dotnet_files = get_local_dotnet_files(context).ok()?;
 
-    // Internally, this module uses its own mechanism for version detection.
-    // Typically it is twice as fast as running `dotnet --version`.
-    let enable_heuristic = config.heuristic;
-
     let parsed = StringFormatter::new(config.format).and_then(|formatter| {
         formatter
             .map_style(|variable| match variable {
@@ -54,20 +50,16 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
             })
             .map_pair(
                 ("version", || {
-                    let version = if enable_heuristic {
-                        let repo_root = context
-                            .get_git_repo()
-                            .ok()
-                            .and_then(|r| r.workdir.as_deref());
-                        estimate_dotnet_version(
-                            context,
-                            &dotnet_files,
-                            &context.current_dir,
-                            repo_root,
-                        )
-                    } else {
-                        get_version_from_cli(context)
-                    };
+                    let repo_root = context
+                        .get_git_repo()
+                        .ok()
+                        .and_then(|r| r.workdir.as_deref());
+                    let version = estimate_dotnet_version(
+                        context,
+                        &dotnet_files,
+                        &context.current_dir,
+                        repo_root,
+                    );
                     VersionFormatter::format_module_version(
                         module.get_name(),
                         &version?,
@@ -152,15 +144,16 @@ fn estimate_dotnet_version(
     // but otherwise we can take any relevant file. We'll take whichever is first.
     let relevant_file = get_file_of_type(FileType::GlobalJson)
         .or_else(|| get_file_of_type(FileType::SolutionFile))
-        .or_else(|| files.iter().next())?;
+        .or_else(|| files.iter().next());
 
-    match relevant_file.file_type {
-        FileType::GlobalJson => get_sdk_from_global_json_file(relevant_file.path.as_path())
-            .map_or_else(
+    match relevant_file {
+        Some(file) if file.file_type == FileType::GlobalJson => {
+            get_sdk_from_global_json_file(file.path.as_path()).map_or_else(
                 || get_latest_sdk_from_cli(context),
                 |sdk| resolve_sdk_from_global_json(context, &sdk),
-            ),
-        FileType::SolutionFile => {
+            )
+        }
+        Some(file) if file.file_type == FileType::SolutionFile => {
             // With this heuristic, we'll assume that a "global.json" won't
             // be found in any directory above the solution file.
             get_latest_sdk_from_cli(context)
@@ -409,11 +402,6 @@ fn map_str_to_lower(value: Option<&OsStr>) -> Option<String> {
     Some(value?.to_str()?.to_ascii_lowercase())
 }
 
-fn get_version_from_cli(context: &Context) -> Option<String> {
-    let version_output = context.exec_cmd("dotnet", &["--version"])?;
-    Some(version_output.stdout.trim().to_string())
-}
-
 fn get_latest_sdk_from_cli(context: &Context) -> Option<String> {
     resolve_installed_sdk(context, None, RollForwardPolicy::LatestMajor, true, None)
 }
@@ -429,7 +417,12 @@ fn resolve_installed_sdk(
         return fallback_version.map(str::to_string);
     }
 
-    if let Some(sdks_output) = context.exec_cmd("dotnet", &["--list-sdks"]) {
+    if let Ok(sdks_output) = context
+        .command("dotnet")
+        .arg("--list-sdks")
+        .in_empty_dir()
+        .run()
+    {
         let installed = parse_installed_sdks(&sdks_output.stdout);
         if installed.is_empty() {
             if !sdks_output.stdout.trim().is_empty() {
@@ -440,20 +433,9 @@ fn resolve_installed_sdk(
 
         select_sdk_version(&installed, requested, policy, allow_prerelease)
             .or_else(|| fallback_version.map(str::to_string))
-    } else if let Some(pinned) = fallback_version {
-        log::debug!(
-            "Received a non-success exit code from `dotnet --list-sdks`. \
-             Falling back to pinned SDK version."
-        );
-        Some(pinned.to_string())
     } else {
-        // Older versions of the dotnet cli do not support the --list-sdks command
-        // So, if the status code indicates failure, fall back to `dotnet --version`
-        log::debug!(
-            "Received a non-success exit code from `dotnet --list-sdks`. \
-             Falling back to `dotnet --version`.",
-        );
-        get_version_from_cli(context)
+        log::debug!("Received a non-success exit code from `dotnet --list-sdks`.");
+        fallback_version.map(str::to_string)
     }
 }
 
@@ -785,16 +767,14 @@ mod tests {
     }
 
     #[test]
-    fn version_from_dotnet_cli() -> io::Result<()> {
+    fn does_not_fall_back_to_dotnet_version_when_list_sdks_fails() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         write_file(dir.path().join("main.cs"), "")?;
 
-        let expected = Some(format!(
-            "via {}",
-            Color::Blue.bold().paint(".NET v8.0.301 ")
-        ));
+        let expected = Some(format!("via {}", Color::Blue.bold().paint(".NET ")));
         let actual = ModuleRenderer::new("dotnet")
             .path(dir.path())
+            .cmd("dotnet --list-sdks", None)
             .cmd(
                 "dotnet --version",
                 Some(CommandOutput {
@@ -804,7 +784,6 @@ mod tests {
             )
             .config(toml::toml! {
                 [dotnet]
-                heuristic = false
                 detect_extensions = ["cs"]
             })
             .collect();

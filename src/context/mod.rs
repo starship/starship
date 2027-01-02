@@ -6,6 +6,7 @@ use crate::utils::{CommandOutput, PathExt, read_file};
 use crate::modules;
 use crate::utils;
 use clap::Parser;
+use gix::config::tree::{Key, Safe};
 use gix::{Repository, ThreadSafeRepository};
 #[cfg(test)]
 use std::collections::HashMap;
@@ -68,6 +69,9 @@ pub struct Context<'a> {
 
     /// Private field to store JJ information for modules who need it
     jj_repo: OnceLock<Option<JJRepo>>,
+
+    /// Cached result of whether `fossil` accepts `--no-th-hook`
+    fossil_supports_no_th_hook: OnceLock<Option<bool>>,
 
     /// The shell the user is assumed to be running
     pub shell: Shell,
@@ -191,6 +195,7 @@ impl<'a> Context<'a> {
             dir_contents: OnceLock::new(),
             git_repo: OnceLock::new(),
             jj_repo: OnceLock::new(),
+            fossil_supports_no_th_hook: OnceLock::new(),
             shell,
             target,
             width,
@@ -362,6 +367,9 @@ impl<'a> Context<'a> {
                     ..gix::open::permissions::Config::all()
                 };
 
+                let bare_repository_override =
+                    Safe::BARE_REPOSITORY.validated_assignment("explicit".into())?;
+
                 let shared_repo =
                     match ThreadSafeRepository::discover_with_environment_overrides_opts(
                         &self.current_dir,
@@ -370,10 +378,13 @@ impl<'a> Context<'a> {
                             ..Default::default()
                         },
                         |options, trust| {
-                            options.permissions(gix::open::Permissions {
-                                config,
-                                ..gix::open::Permissions::default_for_level(trust)
-                            })
+                            // Implicitly treat bare repositories as untrusted
+                            options
+                                .config_overrides([bare_repository_override])
+                                .permissions(gix::open::Permissions {
+                                    config,
+                                    ..gix::open::Permissions::default_for_level(trust)
+                                })
                         },
                     ) {
                         Ok(repo) => repo,
@@ -477,6 +488,39 @@ impl<'a> Context<'a> {
         args: &[U],
     ) -> Option<CommandOutput> {
         self.command(cmd).args(args).run().ok()
+    }
+
+    /// Suppress repository TH1 hooks on Fossil builds that support them.
+    pub fn exec_fossil_cmd(&self, args: &[&str]) -> Option<CommandOutput> {
+        let supports_no_th_hook = *self
+            .fossil_supports_no_th_hook
+            .get_or_init(|| self.probe_fossil_no_th_hook());
+
+        let mut command = self.command("fossil");
+        command.args(args);
+        if supports_no_th_hook? {
+            command.arg("--no-th-hook");
+        }
+        command.run().ok()
+    }
+
+    fn probe_fossil_no_th_hook(&self) -> Option<bool> {
+        let result = self
+            .command("fossil")
+            .args(["version", "--no-th-hook"])
+            .in_empty_dir()
+            .run();
+        let stderr = match result {
+            Ok(output) if output.stdout.is_empty() => output.stderr,
+            Ok(_) => return Some(true),
+            Err(utils::CommandError::Failed { stderr, .. }) => stderr,
+            Err(_) => return None,
+        };
+        if stderr.contains("--no-th-hook") && stderr.to_ascii_lowercase().contains("unrecognized") {
+            Some(false)
+        } else {
+            None
+        }
     }
 
     /// Attempt to execute several commands with `exec_cmd`, return the results of the first that works
@@ -1073,6 +1117,40 @@ mod tests {
             assert!(Properties::try_parse_from(["starship", flag, "--jobs"]).is_err());
             assert!(Properties::try_parse_from(["starship", flag, "--not-a-number"]).is_err());
         }
+    }
+
+    #[test]
+    fn git_discovery_treats_implicit_bare_repositories_as_explicit() -> io::Result<()> {
+        use crate::test::{ModuleRenderer, config_cmd_for_tests};
+        use crate::utils::create_command;
+        use gix::sec::Trust;
+
+        let dir = tempfile::tempdir()?;
+        let embedded = dir.path().join("embedded.git");
+        let mut init = create_command("git")?;
+        config_cmd_for_tests(&mut init);
+        init.args(["init", "--bare", "-q"]).arg(&embedded);
+        assert!(init.status()?.success());
+        let mut local_policy = create_command("git")?;
+        local_policy
+            .args(["-C"])
+            .arg(&embedded)
+            .args(["config", "safe.bareRepository", "all"]);
+        assert!(local_policy.status()?.success());
+
+        let context: Context = ModuleRenderer::new("git_status").path(&embedded).into();
+        let repo = context.get_git_repo().unwrap();
+        assert_eq!(
+            repo.trust,
+            Trust::Reduced,
+            "the injected explicit policy overrides both the unset default and repository-local config"
+        );
+        assert_eq!(
+            repo.use_git_executable(true),
+            Some(false),
+            "reduced trust must not run the Git executable"
+        );
+        dir.close()
     }
 
     #[test]
