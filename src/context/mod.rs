@@ -948,7 +948,7 @@ fn get_remote_repository_info(
         .map(|r| r.shorten().to_string());
     let name = repository
         .branch_remote_name(branch_name.shorten(), gix::remote::Direction::Fetch)
-        .map(|n| n.as_bstr().to_string());
+        .map(|n| n.to_string());
 
     Some(GitRemote { branch, name })
 }

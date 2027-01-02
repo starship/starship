@@ -8,7 +8,7 @@ use gix::bstr::ByteSlice;
 use gix::status::Submodule;
 use regex::Regex;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const ALL_STATUS_FORMAT: &str =
     "$conflicted$stashed$deleted$renamed$modified$typechanged$staged$untracked";
@@ -220,7 +220,7 @@ fn get_repo_status(
                     std::time::Duration::from_millis(context.root_config.command_timeout);
                 move || {
                     std::thread::sleep(abort_after);
-                    is_interrupted.store(true, std::sync::atomic::Ordering::SeqCst);
+                    is_interrupted.store(true, Ordering::SeqCst);
                 }
             })
             .expect("should be able to spawn timer thread");
@@ -268,7 +268,10 @@ fn get_repo_status(
                         .unwrap_or_default(),
                 ))
             })
-            .should_interrupt_owned(is_interrupted.clone());
+            .should_interrupt({
+                let is_interrupted = is_interrupted.clone();
+                move || is_interrupted.load(Ordering::Relaxed)
+            });
 
         // This will start the status machinery, collecting status items in the background.
         // Thus, we can do some work in this thread without blocking, before starting to count status items.
@@ -373,7 +376,7 @@ fn get_repo_status(
             // Keep it for potential reuse by `git_metrics`
             repo_status.changes.push(change);
         }
-        if is_interrupted.load(std::sync::atomic::Ordering::Relaxed) {
+        if is_interrupted.load(Ordering::Relaxed) {
             repo_status = RepoStatus {
                 ahead: repo_status.ahead,
                 behind: repo_status.behind,
@@ -408,16 +411,14 @@ fn ahead_behind_from_git(context: &Context, repo: &context::GitRepo) -> Option<(
 /// The first `branch.<name>.merge` ref is used directly when `branch.<name>.remote` is `.`.
 /// Otherwise, `remote.<name>.fetch` refspecs map it to a local tracking ref without fetching.
 ///
-/// Read these keys directly because [`gix::Repository::branch_remote_tracking_ref_name`]
-/// filters out reduced-trust repository config, doesn't special-case `.`, and constructs
-/// a `Remote` that can fail on unrelated settings such as an invalid push URL. The keys
-/// read here only select local refs; no remote connection or command is needed.
+/// Read these keys directly because [`gix::Repository::head_ahead_behind_counts`]
+/// filters out reduced-trust repository config. These keys only select local refs.
 ///
 /// Returns `None` if HEAD is detached or unborn, the upstream cannot be resolved, or the
 /// commit counts cannot be computed. For reftable repositories, use [`ahead_behind_from_git`].
-// TODO(gix): replace this with nicer APIs in next release
 fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
     use gix::refspec::{MatchGroup, match_group::Item, parse, parse::Operation};
+    use gix::revision::plumbing::ahead_behind_counts::Options;
 
     let mut branch = repo.head_ref().ok()??;
     let config = repo.config_snapshot();
@@ -452,7 +453,14 @@ fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
     };
     let mut upstream = repo.try_find_reference(upstream.as_bstr()).ok()??;
     let counts = repo
-        .ahead_behind_counts(branch.peel_to_id().ok()?, upstream.peel_to_id().ok()?)
+        .ahead_behind_counts(
+            branch.peel_to_id().ok()?,
+            upstream.peel_to_id().ok()?,
+            Options {
+                // Prefer performance, just like Git in `git status`.
+                require_exact: false,
+            },
+        )
         .ok()?;
     Some((counts.ahead, counts.behind))
 }
