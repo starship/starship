@@ -430,7 +430,10 @@ fn get_repo_status(
                         .unwrap_or_default(),
                 ))
             })
-            .should_interrupt_owned(is_interrupted.clone());
+            .should_interrupt({
+                let is_interrupted = is_interrupted.clone();
+                move || is_interrupted.load(std::sync::atomic::Ordering::Relaxed)
+            });
 
         // This will start the status machinery, collecting status items in the background.
         // Thus, we can do some work in this thread without blocking, before starting to count status items.
@@ -614,7 +617,11 @@ fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
     };
     let mut upstream = repo.try_find_reference(upstream.as_bstr()).ok()??;
     let counts = repo
-        .ahead_behind_counts(branch.peel_to_id().ok()?, upstream.peel_to_id().ok()?)
+        .ahead_behind_counts(
+            branch.peel_to_id().ok()?,
+            upstream.peel_to_id().ok()?,
+            Default::default(),
+        )
         .ok()?;
     Some((counts.ahead, counts.behind))
 }
