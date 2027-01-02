@@ -580,9 +580,9 @@ fn ahead_behind_from_git(context: &Context, repo: &context::GitRepo) -> Option<(
 ///
 /// Returns `None` if HEAD is detached or unborn, the upstream cannot be resolved, or the
 /// commit counts cannot be computed. For reftable repositories, use [`ahead_behind_from_git`].
-// TODO(gix): replace this with nicer APIs in next release
 fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
     use gix::refspec::{MatchGroup, match_group::Item, parse, parse::Operation};
+    use gix::revision::plumbing::ahead_behind_counts::Options;
 
     let mut branch = repo.head_ref().ok()??;
     let config = repo.config_snapshot();
@@ -620,7 +620,9 @@ fn ahead_behind(repo: &gix::Repository) -> Option<(usize, usize)> {
         .ahead_behind_counts(
             branch.peel_to_id().ok()?,
             upstream.peel_to_id().ok()?,
-            Default::default(),
+            Options {
+                require_exact: true,
+            },
         )
         .ok()?;
     Some((counts.ahead, counts.behind))
