@@ -286,6 +286,17 @@ impl CurrentChange {
     pub const fn immutable(&self) -> bool {
         self.status.flags & Self::IMMUTABLE == Self::IMMUTABLE
     }
+
+    /// True if the current change is unfinalized
+    pub const fn dirty(&self) -> bool {
+        self.conflicted()
+            || self.status.added
+                + self.status.copied
+                + self.status.deleted
+                + self.status.modified
+                + self.status.renamed
+                > 0
+    }
 }
 
 impl Bookmark {
