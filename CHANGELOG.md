@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.28.2](https://github.com/starship/starship/compare/v1.28.1...v1.28.2) (2027-01-02)
+
+**Security**: This release contains fixes for GHSA-jj8w-859x-3rf3, GHSA-mg3p-g5v8-7h22, GHSA-6r83-wv2x-v8mw, GHSA-8vjr-h343-xhwj, GHSA-5p63-fp7g-7x3m, and GHSA-h7w8-gx2v-g947.
+
+### Bug Fixes
+
+* **git:** preserve line counts and require exact ahead and behind counts ([f496894](https://github.com/starship/starship/commit/f49689454862b0c053dd3505a8a7db6cbb4c4c79))
+* **security:** isolate Jujutsu prompt probe and disable signing ([56597ee](https://github.com/starship/starship/commit/56597ee5212a4343bb17dcc0fbb482d672d7d2fb))
+* **security:** isolate dotnet probe and deprecate heuristic option ([f4dd178](https://github.com/starship/starship/commit/f4dd17812a7795d25592253f282baf904f4c1b75))
+* **security:** inject safe.bareRepository=explicit git setting ([82a7c77](https://github.com/starship/starship/commit/82a7c771647064fd289c09702b9d39f8585b6e53))
+* **security:** avoid code execution via fossil ([bc250ca](https://github.com/starship/starship/commit/bc250ca89f469dff625700cc42779e8f77c0145c))
+* **security:** isolate xmake version probes ([b09aeba](https://github.com/starship/starship/commit/b09aeba597fbdd8c6a335c2fb8e12be16455bc08))
+* isolate nim/scala version probes and only allow local go toolchains ([f5ad673](https://github.com/starship/starship/commit/f5ad673dcdddffd5dd25b6abd837ce40184b3e76))
+* **ocaml/security:** remove esy support ([8b0597f](https://github.com/starship/starship/commit/8b0597f17d7ded9aeb9c514dc740a6a2e2a4731f))
+* **config:** guard UTF-8 hex colors, missing tables, and stale prev_fg/prev_bg (#8020) ([d71e62f](https://github.com/starship/starship/commit/d71e62f3e8a555f4922d7727ef1ede85481a0450))
+* **maven:** keep searching past a .mvn directory without wrapper properties ([54e0ae5](https://github.com/starship/starship/commit/54e0ae53c361bf721cfaa96863dd0220ce168479))
+* **dotnet:** apply global.json rollForward in heuristic (#7916) ([94d34a9](https://github.com/starship/starship/commit/94d34a9185eb47a6c5a5d1243de869a562a20135))
+* **package:** read Gradle version from build files with CRLF line endings (#7959) ([2b1f742](https://github.com/starship/starship/commit/2b1f74260a7e267a0f295486219e69c45cc6a194))
+
+### Performance Improvements
+
+* **modules:** search parent directories through the ancestor scan ([752ad5c](https://github.com/starship/starship/commit/752ad5cac6cb45687998a3048a90c226dc95ad71))
+* **context:** reuse directory contents in ancestor scans ([84defe8](https://github.com/starship/starship/commit/84defe83ddf4e24553d883d5ffef7dba8e0a443d))
+* **logger:** create the log file only once a record is logged ([eb9f74b](https://github.com/starship/starship/commit/eb9f74b859d5a7b5b6af5b81f70b28f4d2c001ee))
+* **time:** resolve the local time zone without the tz database ([5efd078](https://github.com/starship/starship/commit/5efd078ad6890a62ae69c9137f8b37c61db0c35b))
+* improve scandir performance ([125862a](https://github.com/starship/starship/commit/125862af6681ef6c0b61aa5a3709da875e51901a))
+* port non-breaking parts of init and pwsh prompt rendering (#8016) ([71199e4](https://github.com/starship/starship/commit/71199e4b77969bcc060e3a035bd67bb08c8000f8))
+
+### Miscellaneous
+
+* **utils:** extract open_bounded_file from read_file ([2179b39](https://github.com/starship/starship/commit/2179b391550aa63aa002ba39259c7c814148271a))
+* add builder api for command launches (#8014) ([90d4023](https://github.com/starship/starship/commit/90d4023e3707d689e1000816e4cb52ca31a99795))
+* various documentation fixes (#8022) ([f6c21d9](https://github.com/starship/starship/commit/f6c21d94c778d7c2ff8d73395208aab45be6ede8))
+
 ## [1.28.1](https://github.com/starship/starship/compare/v1.28.0...v1.28.1) - 2026-12-19
 
 **Security**: This release contains fixes for GHSA-m9f3-8c77-j6v5 and GHSA-2jjw-h2m9-gg6v.
