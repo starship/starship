@@ -33,7 +33,7 @@
 | version         | `v13.12.0` | Версія `node`                                                                                                                         |
 | engines_version | `>=12.0.0` | вимоги до версії `node`, як зазначено в описі `package.json`. Буде показано лише коли потрібна версія не збігається з версією `node`. |
 | symbol          |            | Віддзеркалює значення параметра `style`                                                                                               |
-| style\*         |            | Віддзеркалює значення параметра `style`                                                                                               |
+| style\*         |            | Mirrors the value of option `style`, or `not_capable_style` if `engines.node` rejects the installed version                           |
 
 \*: Ця змінна може бути використана лише як частина стилю рядка
 

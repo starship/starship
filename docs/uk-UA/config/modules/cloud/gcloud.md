@@ -12,8 +12,8 @@
 | ----------------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | Формат модуля.                                                            |
 | `символ`          | `'☁️  '`                                                 | Символ, який використовується під час показу перед поточним профілем GCP. |
-| `region_aliases`  | `{}`                                                     | Таблиця псевдонімів регіону для показу на додачу до назви GCP.            |
-| `project_aliases` | `{}`                                                     | Таблиця псевдонімів проєкту для показу на додачу до назви GCP.            |
+| `region_aliases`  | `{}`                                                     | Table of region aliases to display instead of the GCP region.             |
+| `project_aliases` | `{}`                                                     | Table of project aliases to display instead of the GCP project.           |
 | `detect_env_vars` | `[]`                                                     | Які змінні середовища повинні запускати цей модуль                        |
 | `style`           | `'bold blue'`                                            | Стиль модуля.                                                             |
 | `disabled`        | `false`                                                  | Вимикає модуль `gcloud`.                                                  |

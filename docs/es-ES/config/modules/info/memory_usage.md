@@ -15,7 +15,7 @@ Por defecto, el uso de la memoria de intercambio se muestra si no es cero.
 | `threshold` | `75`                                      | Ocultar el uso de memoria a menos que supere este porcentaje. |
 | `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | El formato del módulo.                                        |
 | `simbol`    | `'🐏 '`                                   | El símbolo usado antes de mostrar el uso de memoria.          |
-| `style`     | `'bold dimmed white'`                     | El estilo del módulo.                                         |
+| `style`     | `'white bold dimmed'`                     | El estilo del módulo.                                         |
 | `disabled`  | `true`                                    | Disables the `memory_usage` module.                           |
 
 ### Variables

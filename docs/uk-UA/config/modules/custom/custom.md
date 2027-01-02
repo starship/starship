@@ -10,6 +10,10 @@
 - Команда `when` повертає 0
 - Поточна операційна система (std::env::consts::OS) збігається з полем `os`, якщо визначено.
 
+> [!WARNING]
+> The legacy `files`, `extensions`, and `directories` options have been removed.
+> Use `detect_files`, `detect_extensions`, and `detect_folders` instead.
+
 > [!TIP] Порада
 > Кілька власних модулів можна визначити за допомогою `.`.
 

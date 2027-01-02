@@ -19,7 +19,7 @@ The `direnv` module shows the status of the current rc file if one is present. T
 | `detect_folders`    | `[]`                                   | どのフォルダーがこのモジュールをアクティブにするか                               |
 | `detect_env_vars`   | `['DIRENV_FILE']`                      | Which environment variables should trigger this module. |
 | `allowed_msg`       | `'allowed'`                            | Rcファイルが許可されているとき (allowed) に表示されるメッセージです。               |
-| `not_allowed_msg`   | `'not allowed'`                        | Rcファイルが不許可のとき (not_allowed) に表示されるメッセージです。              |
+| `not_allowed_msg`   | `'not allowed'`                        | The message displayed when an rc file is not allowed.   |
 | `denied_msg`        | `'denied'`                             | Rcファイルが拒否されているとき (denied) に表示されるメッセージです。                |
 | `loaded_msg`        | `'loaded'`                             | Rcファイルがロードされているときに表示されるメッセージです。                         |
 | `unloaded_msg`      | `'not loaded'`                         | Rcファイルがロードされていないときに表示されるメッセージです。                        |

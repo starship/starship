@@ -15,7 +15,7 @@
 | `only_nonzero_diffs` | `true`                                                       | Показувати стан лише для змінених елементів.                                                                                  |
 | `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | Формат модуля.                                                                                                                |
 | `disabled`           | `true`                                                       | Вимикає модуль `git_metrics`.                                                                                                 |
-| `ignore_submodules`  | `false`                                                      | Ігнорувати зміни в субмодулях                                                                                                 |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules (only applies when the Git executable is used)                                                   |
 | `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Змінні

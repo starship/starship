@@ -12,23 +12,21 @@ If the `$KUBECONFIG` env var is set the module will use that if not it will use 
 
 ### Опции
 
-> [!WARNING] The `context_aliases` and `user_aliases` options are deprecated. Use `contexts` and the corresponding `context_alias` and `user_alias` options instead.
+> [!WARNING]
+> The legacy `context_aliases` and `user_aliases` options have been removed.
+> Use `contexts` with the corresponding `context_alias` and `user_alias` options instead.
 
 | Параметр            | По умолчанию                                       | Описание                                                              |
 | ------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
 | `symbol`            | `'☸ '`                                             | A format string representing the symbol displayed before the Cluster. |
 | `format`            | `'[$symbol$context( \($namespace\))]($style) in '` | Формат модуля.                                                        |
 | `style`             | `'cyan bold'`                                      | Стиль модуля.                                                         |
-| `context_aliases`\* | `{}`                                               | Table of context aliases to display.                                  |
-| `user_aliases`\*    | `{}`                                               | Table of user aliases to display.                                     |
 | `detect_extensions` | `[]`                                               | Which extensions should trigger this module.                          |
 | `detect_files`      | `[]`                                               | Which filenames should trigger this module.                           |
 | `detect_folders`    | `[]`                                               | Which folders should trigger this module.                             |
 | `detect_env_vars`   | `[]`                                               | Which environmental variables should trigger this module              |
 | `contexts`          | `[]`                                               | Customized styles and symbols for specific contexts.                  |
 | `disabled`          | `true`                                             | Отключает модуль `kubernetes`.                                        |
-
-\*: This option is deprecated, please add `contexts` with the corresponding `context_alias` and `user_alias` options instead.
 
 To customize the style of the module for specific environments, use the following configuration as part of the `contexts` list:
 

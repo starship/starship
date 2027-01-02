@@ -4,12 +4,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### 配置项
 
-| 选项         | 默认值                           | 描述                                                           |
-| ---------- | ----------------------------- | ------------------------------------------------------------ |
-| `符号`       | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`               | 此组件的样式。                                                      |
-| `format`   | `'[$symbol($name )]($style)'` | 组件格式化模板。                                                     |
-| `disabled` | `true`                        | Disables the `nats` module.                                  |
+| 选项         | 默认值                           | 描述                                       |
+| ---------- | ----------------------------- | ---------------------------------------- |
+| `符号`       | `'✉️ '`                       | The symbol used before the NATS context. |
+| `style`    | `'bold purple'`               | 此组件的样式。                                  |
+| `format`   | `'[$symbol($name )]($style)'` | 组件格式化模板。                                 |
+| `disabled` | `true`                        | Disables the `nats` module.              |
 
 ### 变量
 

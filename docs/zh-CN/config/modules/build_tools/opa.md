@@ -9,7 +9,7 @@ By default the module will be shown if the current directory contains a `.rego` 
 | ------------------- | ------------------------------------ | ---------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | 组件格式化模板。                                                   |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`                | `'🪖  '`                             | A format string representing the symbol of OPA.            |
+| `符号`                | `'🪖 '`                              | A format string representing the symbol of OPA.            |
 | `detect_extensions` | `['rego']`                           | 触发此组件的扩展名                                                  |
 | `detect_files`      | `[]`                                 | 触发此组件的文件名                                                  |
 | `detect_folders`    | `[]`                                 | 触发此组件的文件夹                                                  |

@@ -1,7 +1,7 @@
 # 电池
 
 The `battery` module shows how charged the device's battery is and its current charging status.
-这个组件只会在当前电量低于 10% 时显示。
+By default, the module is visible when the device's battery is at or below 10%; configure `display` to change the threshold.
 
 ### 配置项
 

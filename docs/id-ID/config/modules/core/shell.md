@@ -28,10 +28,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### Variabel
 
-| Variabel  | Bawaan | Deskripsi                                                  |
-| --------- | ------ | ---------------------------------------------------------- |
-| indicator |        | Mirrors the value of `indicator` for currently used shell. |
-| style\*   |        | Menyalin nilai dari opsi `style`.                          |
+| Variabel  | Bawaan | Deskripsi                                   |
+| --------- | ------ | ------------------------------------------- |
+| indicator |        | The indicator for the currently used shell. |
+| style\*   |        | Menyalin nilai dari opsi `style`.           |
 
 \*: Variabel tersebut hanya dapat digunakan sebagai bagian dari penataan string
 

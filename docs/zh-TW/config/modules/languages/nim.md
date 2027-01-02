@@ -23,11 +23,11 @@ By default the module will be shown if any of the following conditions are met:
 
 ### 變數
 
-| 變數      | 範例       | 說明                    |
-| ------- | -------- | --------------------- |
-| version | `v1.2.0` | The version of `nimc` |
-| symbol  |          | 對應 `symbol` 選項的設定值    |
-| style\* |          | 對應 `style` 選項的設定值     |
+| 變數      | 範例       | 說明                   |
+| ------- | -------- | -------------------- |
+| version | `v1.2.0` | The version of `nim` |
+| symbol  |          | 對應 `symbol` 選項的設定值   |
+| style\* |          | 對應 `style` 選項的設定值    |
 
 \*: 此變數僅能用於 style 字串的一部分
 

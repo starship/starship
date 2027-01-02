@@ -74,9 +74,9 @@ The following variables can be used in `diverged`:
 
 The following variables can be used in `conflicted`, `ahead`, `behind`, `untracked`, `stashed`, `modified`, `staged`, `renamed`, `deleted`, `typechanged`, `worktree_added`, `worktree_deleted`, `worktree_modified`, `worktree_typechanged`, `index_added`, `index_deleted`, `index_modified`, and `index_typechanged`:
 
-| گۆڕاو   | Description              |
-| ------- | ------------------------ |
-| `count` | Show the number of files |
+| گۆڕاو   | Description                                                                         |
+| ------- | ----------------------------------------------------------------------------------- |
+| `count` | Number of affected files, or commits for `ahead`/`behind`, or stashes for `stashed` |
 
 ### نموونە
 

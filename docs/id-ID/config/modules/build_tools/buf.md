@@ -13,7 +13,7 @@ The `buf` module shows the currently installed version of [Buf](https://buf.buil
 | `detect_files`      | `['buf.yaml', 'buf.gen.yaml', 'buf.work.yaml']` | filenames mana yang sebaiknya memicu modul ini.       |
 | `detect_folders`    | `[]`                                            | Folder mana yang sebaiknya memicul modul ini.         |
 | `style`             | `'bold blue'`                                   | Gaya penataan untuk modul.                            |
-| `disabled`          | `false`                                         | Menonaktifkan modul `elixir`.                         |
+| `disabled`          | `false`                                         | Disables the `buf` module.                            |
 
 ### Variabel
 

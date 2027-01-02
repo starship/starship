@@ -27,10 +27,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### 变量
 
-| 字段        | 默认值 | 描述                                                         |
-| --------- | --- | ---------------------------------------------------------- |
-| indicator |     | Mirrors the value of `indicator` for currently used shell. |
-| style\*   |     | Mirrors the value of option `style`.                       |
+| 字段        | 默认值 | 描述                                          |
+| --------- | --- | ------------------------------------------- |
+| indicator |     | The indicator for the currently used shell. |
+| style\*   |     | Mirrors the value of option `style`.        |
 
 \*: 此变量只能作为样式字符串的一部分使用
 

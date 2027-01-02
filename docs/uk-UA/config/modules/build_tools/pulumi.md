@@ -2,8 +2,8 @@
 
 Модуль `pulumi` показує імʼя поточного користувача та версію обраного [Pulumi Stack](https://www.pulumi.com/docs/intro/concepts/stack/).
 
-> [!TIP] Порада
-> Типово версія Pulumi не показується, оскільки вона завантажується на порядок довше, ніж більшість втулків (~70 мс).
+> [!TIP]
+> By default the Pulumi version is not shown, since it takes an order of magnitude longer to load than most plugins (~70ms).
 > Якщо ви все ще хочете увімкнути показ версії, [дивіться  приклад нижче](#with-pulumi-version).
 
 Типово, модуль показується, якщо виконується будь-яка з наступних умов:

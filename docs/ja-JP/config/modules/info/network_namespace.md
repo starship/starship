@@ -5,12 +5,12 @@ This uses `ip netns identify` to get the network namespace, so only network name
 
 ### オプション
 
-| オプション      | デフォルト                           | 説明                                                                |
-| ---------- | ------------------------------- | ----------------------------------------------------------------- |
-| `format`   | `'[$symbol \[$name\]]($style)'` | module のフォーマットです。                                                 |
-| `記号`       | `'🛜 '`                         | The symbol used before the network namespace (defaults to empty). |
-| `style`    | `'blue bold dimmed'`            | モジュールのスタイルです。                                                     |
-| `disabled` | `false`                         | Disables the `netns` module.                                      |
+| オプション      | デフォルト                            | 説明                                            |
+| ---------- | -------------------------------- | --------------------------------------------- |
+| `format`   | `'[$symbol \[$name\]]($style) '` | module のフォーマットです。                             |
+| `記号`       | `'🛜'`                           | The symbol used before the network namespace. |
+| `style`    | `'blue bold dimmed'`             | モジュールのスタイルです。                                 |
+| `disabled` | `false`                          | Disables the `netns` module.                  |
 
 ### 変数
 
@@ -27,5 +27,5 @@ This uses `ip netns identify` to get the network namespace, so only network name
 
 [netns]
 style = 'bold yellow'
-symbol = '🌐 '
+symbol = '🌐'
 ```

@@ -1,9 +1,15 @@
 # Fennel
 
 The `fennel` module shows the currently installed version of [Fennel](https://fennel-lang.org).
-By default the module will be shown if any of the following conditions are met:
+When enabled, the module will be shown if any of the following conditions are met:
 
 - The current directory contains a file with the `.fnl` extension
+
+> [!WARNING]
+> The legacy `detect_extentions` typo alias has been removed. Use `detect_extensions` instead.
+
+> [!TIP] This module is disabled by default.
+> Setze in deiner Konfiguration `disabled` auf `false` um es zu aktivieren.
 
 ### Optionen
 
@@ -34,5 +40,6 @@ By default the module will be shown if any of the following conditions are met:
 # ~/.config/starship.toml
 
 [fennel]
+disabled = false
 symbol = '⫰ '
 ```

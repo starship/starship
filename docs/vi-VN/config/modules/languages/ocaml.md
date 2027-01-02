@@ -27,13 +27,13 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 ### Các biến
 
-| Biến             | Ví dụ        | Mô tả                                                             |
-| ---------------- | ------------ | ----------------------------------------------------------------- |
-| version          | `v4.10.0`    | The version of `ocaml`                                            |
-| switch_name      | `my-project` | The active OPAM switch                                            |
-| switch_indicator |              | Mirrors the value of `indicator` for currently active OPAM switch |
-| symbol           |              | Giá trị ghi đè của `style`                                        |
-| style\*          |              | Giá trị ghi đè của `style`                                        |
+| Biến             | Ví dụ        | Mô tả                                                                                    |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| version          | `v4.10.0`    | The version of `ocaml`                                                                   |
+| switch_name      | `my-project` | The active OPAM switch                                                                   |
+| switch_indicator |              | Mirrors `global_switch_indicator` or `local_switch_indicator` for the active OPAM switch |
+| symbol           |              | Giá trị ghi đè của `style`                                                               |
+| style\*          |              | Giá trị ghi đè của `style`                                                               |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 

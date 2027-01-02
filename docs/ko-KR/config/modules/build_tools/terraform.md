@@ -1,7 +1,7 @@
 # Terraform
 
 The `terraform` module shows the currently selected [Terraform workspace](https://www.terraform.io/docs/language/state/workspaces.html) and version.
-It supports both Hashicorp Terraform and OpenTofu for version detection.
+It supports both HashiCorp Terraform and OpenTofu for version detection.
 
 > [!TIP] By default the Terraform/OpenTofu version is not shown, since this is slow for current versions when a lot of plugins are in use.
 > 그래도 활성화하려면, [아래에 있는 예시를 따라 하세요](#with-terraform-version).

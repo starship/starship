@@ -269,6 +269,8 @@ PowerShellの設定ファイルの最後に以下を追加してください（ 
 Invoke-Expression (&starship init powershell)
 ```
 
+If PowerShell blocks your profile because script execution is disabled, see Microsoft's [execution policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies) to check or update your user policy (e.g., to `RemoteSigned`).
+
 </details>
 
 <details><summary>Tcsh</summary>

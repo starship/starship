@@ -16,7 +16,6 @@ _BISECTING_, etc.
 | `rebase`     | `'REBASING'`              | A format string displayed when a `rebase` is in progress.     |
 | `update`     | `'UPDATING'`              | A format string displayed when a `update` is in progress.     |
 | `bisect`     | `'BISECTING'`             | A format string displayed when a `bisect` is in progress.     |
-| `shelve`     | `'SHELVING'`              | A format string displayed when a `shelve` is in progress.     |
 | `graft`      | `'GRAFTING'`              | A format string displayed when a `graft` is in progress.      |
 | `transplant` | `'TRANSPLANTING'`         | A format string displayed when a `transplant` is in progress. |
 | `histedit`   | `'HISTEDITING'`           | A format string displayed when a `histedit` is in progress.   |
@@ -26,11 +25,9 @@ _BISECTING_, etc.
 
 ### Variables
 
-| Variable         | Exemple    | Description                           |
-| ---------------- | ---------- | ------------------------------------- |
-| state            | `REBASING` | L'état actuel du dépôt                |
-| progress_current | `1`        | Progression de l'opération en cours   |
-| progress_total   | `2`        | Progression maximale de l'opération   |
-| style\*          |            | Reflète la valeur de l'option `style` |
+| Variable | Exemple    | Description                           |
+| -------- | ---------- | ------------------------------------- |
+| state    | `REBASING` | L'état actuel du dépôt                |
+| style\*  |            | Reflète la valeur de l'option `style` |
 
 \*: Cette variable peut uniquement être utilisée dans une chaine de style

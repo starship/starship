@@ -27,7 +27,7 @@
 ### Приклад
 
 ```toml
-# ~/.config/starship.toml
+# ~/.config/starship/config.toml
 
 [localip]
 ssh_only = false

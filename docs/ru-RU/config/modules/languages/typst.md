@@ -22,11 +22,10 @@ By default, the module will be shown if any of the following conditions are met:
 
 ### Переменные
 
-| Переменная    | Пример         | Описание                                        |
-| ------------- | -------------- | ----------------------------------------------- |
-| version       | `v0.9.0`       | The version of `typst`, alias for typst_version |
-| typst_version | `по умолчанию` | The current Typst version                       |
-| symbol        |                | Отражает значение параметра `symbol`            |
-| style\*       |                | Отражает значение параметра `style`             |
+| Переменная | Пример   | Описание                             |
+| ---------- | -------- | ------------------------------------ |
+| version    | `v0.9.0` | The current Typst version            |
+| symbol     |          | Отражает значение параметра `symbol` |
+| style\*    |          | Отражает значение параметра `style`  |
 
 \*: Эта переменная может использоваться только в качестве части строки style

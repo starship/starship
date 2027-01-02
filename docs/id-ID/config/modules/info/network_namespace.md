@@ -5,12 +5,12 @@ This uses `ip netns identify` to get the network namespace, so only network name
 
 ### Opsi
 
-| Opsi       | Bawaan                          | Deskripsi                                                         |
-| ---------- | ------------------------------- | ----------------------------------------------------------------- |
-| `format`   | `'[$symbol \[$name\]]($style)'` | Format dari modul.                                                |
-| `symbol`   | `'🛜 '`                         | The symbol used before the network namespace (defaults to empty). |
-| `style`    | `'blue bold dimmed'`            | Gaya penataan untuk modul.                                        |
-| `disabled` | `false`                         | Disables the `netns` module.                                      |
+| Opsi       | Bawaan                           | Deskripsi                                     |
+| ---------- | -------------------------------- | --------------------------------------------- |
+| `format`   | `'[$symbol \[$name\]]($style) '` | Format dari modul.                            |
+| `symbol`   | `'🛜'`                           | The symbol used before the network namespace. |
+| `style`    | `'blue bold dimmed'`             | Gaya penataan untuk modul.                    |
+| `disabled` | `false`                          | Disables the `netns` module.                  |
 
 ### Variabel
 
@@ -27,5 +27,5 @@ This uses `ip netns identify` to get the network namespace, so only network name
 
 [netns]
 style = 'bold yellow'
-symbol = '🌐 '
+symbol = '🌐'
 ```

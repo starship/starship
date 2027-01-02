@@ -8,15 +8,15 @@ When the module is enabled it will always be active, unless `detect_env_vars` ha
 
 ### Các tuỳ chọn
 
-| Tuỳ chọn          | Mặc định                                                 | Mô tả                                                             |
-| ----------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
-| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | Định dạng cho module.                                             |
-| `symbol`          | `'☁️  '`                                                 | Kí hiệu sử dụng hiển thị trước profile GCP hiện tại.              |
-| `region_aliases`  | `{}`                                                     | Bảng ánh xạ của các bí danh của region để hiển thị ngoài tên GCP. |
-| `project_aliases` | `{}`                                                     | Table of project aliases to display in addition to the GCP name.  |
-| `detect_env_vars` | `[]`                                                     | Which environmental variables should trigger this module          |
-| `style`           | `'bold blue'`                                            | Kiểu cho module.                                                  |
-| `disabled`        | `false`                                                  | Vô hiệu mô đun `gcloud`.                                          |
+| Tuỳ chọn          | Mặc định                                                 | Mô tả                                                           |
+| ----------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | Định dạng cho module.                                           |
+| `symbol`          | `'☁️  '`                                                 | Kí hiệu sử dụng hiển thị trước profile GCP hiện tại.            |
+| `region_aliases`  | `{}`                                                     | Table of region aliases to display instead of the GCP region.   |
+| `project_aliases` | `{}`                                                     | Table of project aliases to display instead of the GCP project. |
+| `detect_env_vars` | `[]`                                                     | Which environmental variables should trigger this module        |
+| `style`           | `'bold blue'`                                            | Kiểu cho module.                                                |
+| `disabled`        | `false`                                                  | Vô hiệu mô đun `gcloud`.                                        |
 
 ### Các biến
 

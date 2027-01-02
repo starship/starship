@@ -10,15 +10,15 @@ environment variables has been set.
 
 ### オプション
 
-| オプション             | デフォルト                                                    | 説明                            |
-| ----------------- | -------------------------------------------------------- | ----------------------------- |
-| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | module のフォーマットです。             |
-| `記号`              | `'☁️  '`                                                 | 現在のGCPプロファイルを表示する前に表示される記号です。 |
-| `region_aliases`  | `{}`                                                     | GCP名に加えて表示するリージョンのエイリアスです。    |
-| `project_aliases` | `{}`                                                     | GCP名に加えて表示するプロジェクトのエイリアスです。   |
-| `detect_env_vars` | `[]`                                                     | このモジュールを活性化する環境変数です。          |
-| `style`           | `'bold blue'`                                            | モジュールのスタイルです。                 |
-| `disabled`        | `false`                                                  | Disables the `gcloud` module. |
+| オプション             | デフォルト                                                    | 説明                                                              |
+| ----------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | module のフォーマットです。                                               |
+| `記号`              | `'☁️  '`                                                 | 現在のGCPプロファイルを表示する前に表示される記号です。                                   |
+| `region_aliases`  | `{}`                                                     | Table of region aliases to display instead of the GCP region.   |
+| `project_aliases` | `{}`                                                     | Table of project aliases to display instead of the GCP project. |
+| `detect_env_vars` | `[]`                                                     | このモジュールを活性化する環境変数です。                                            |
+| `style`           | `'bold blue'`                                            | モジュールのスタイルです。                                                   |
+| `disabled`        | `false`                                                  | Disables the `gcloud` module.                                   |
 
 ### 変数
 

@@ -3,7 +3,7 @@
 The `pulumi` module shows the current username, selected [Pulumi Stack](https://www.pulumi.com/docs/intro/concepts/stack/), and version.
 
 > [!TIP]
-> By default the Pulumi version is not shown, since it takes an order of magnitude longer to load then most plugins (~70ms).
+> By default the Pulumi version is not shown, since it takes an order of magnitude longer to load than most plugins (~70ms).
 > If you still want to enable it, [follow the example shown below](#with-pulumi-version).
 
 Secara bawaan, modul akan aktif jika beberapa syarat berikut telah terpenuhi:

@@ -2,7 +2,8 @@
 
 The `pulumi` module shows the current username, selected [Pulumi Stack](https://www.pulumi.com/docs/intro/concepts/stack/), and version.
 
-> [!TIP] By default the Pulumi version is not shown, since it takes an order of magnitude longer to load then most plugins (~70ms).
+> [!TIP]
+> By default the Pulumi version is not shown, since it takes an order of magnitude longer to load than most plugins (~70ms).
 > 그래도 활성화하려면, [아래에 있는 예시를 따라 하세요](#with-pulumi-version).
 
 By default the module will be shown if any of the following conditions are met:

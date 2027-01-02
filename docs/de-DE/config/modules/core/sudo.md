@@ -39,7 +39,7 @@ disabled = false
 
 ```toml
 # On windows
-# $HOME\.starship\config.toml
+# $HOME\.config\starship\config.toml
 
 [sudo]
 allow_windows = true

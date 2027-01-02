@@ -14,7 +14,7 @@
 | `threshold` | `75`                                      | 隐藏内存使用情况，除非它超过这个百分比。   |
 | `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | 组件格式化模板。               |
 | `符号`        | `'🐏 '`                                   | 这个字段的内容会显示在当前内存使用情况之前。 |
-| `style`     | `'bold dimmed white'`                     | 此组件的样式。                |
+| `style`     | `'white bold dimmed'`                     | 此组件的样式。                |
 | `disabled`  | `true`                                    | 禁用 `memory_usage` 组件。  |
 
 ### 变量

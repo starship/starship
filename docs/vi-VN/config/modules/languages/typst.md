@@ -22,11 +22,10 @@ By default, the module will be shown if any of the following conditions are met:
 
 ### Các biến
 
-| Biến          | Ví dụ    | Mô tả                                           |
-| ------------- | -------- | ----------------------------------------------- |
-| version       | `v0.9.0` | The version of `typst`, alias for typst_version |
-| typst_version | `ví dụ`  | The current Typst version                       |
-| symbol        |          | Giá trị ghi đè của `style`                      |
-| style\*       |          | Giá trị ghi đè của `style`                      |
+| Biến    | Ví dụ    | Mô tả                      |
+| ------- | -------- | -------------------------- |
+| version | `v0.9.0` | The current Typst version  |
+| symbol  |          | Giá trị ghi đè của `style` |
+| style\* |          | Giá trị ghi đè của `style` |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string

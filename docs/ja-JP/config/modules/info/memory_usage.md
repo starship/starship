@@ -15,7 +15,7 @@ The `memory_usage` module shows current system memory and swap usage.
 | `threshold` | `75`                                      | この閾値を超えない限り、メモリ使用率は表示されません。         |
 | `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | module のフォーマットです。                   |
 | `記号`        | `'🐏 '`                                   | メモリ使用率を表示する前に使用される記号です。             |
-| `style`     | `'bold dimmed white'`                     | モジュールのスタイルです。                       |
+| `style`     | `'white bold dimmed'`                     | モジュールのスタイルです。                       |
 | `disabled`  | `true`                                    | Disables the `memory_usage` module. |
 
 ### 変数

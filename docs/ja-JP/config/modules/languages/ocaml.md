@@ -27,13 +27,13 @@ The `ocaml` module shows the currently installed version of [OCaml](https://ocam
 
 ### 変数
 
-| 変数               | 設定例          | 説明                                                                |
-| ---------------- | ------------ | ----------------------------------------------------------------- |
-| version          | `v4.10.0`    | The version of `ocaml`                                            |
-| switch_name      | `my-project` | The active OPAM switch                                            |
-| switch_indicator |              | Mirrors the value of `indicator` for currently active OPAM switch |
-| symbol           |              | オプション `symbol` の値をミラーする                                           |
-| style\*          |              | オプション `style` の値をミラーする                                            |
+| 変数               | 設定例          | 説明                                                                                       |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| version          | `v4.10.0`    | The version of `ocaml`                                                                   |
+| switch_name      | `my-project` | The active OPAM switch                                                                   |
+| switch_indicator |              | Mirrors `global_switch_indicator` or `local_switch_indicator` for the active OPAM switch |
+| symbol           |              | オプション `symbol` の値をミラーする                                                                  |
+| style\*          |              | オプション `style` の値をミラーする                                                                   |
 
 \*: この変数は、スタイル文字列の一部としてのみ使用することができます。
 

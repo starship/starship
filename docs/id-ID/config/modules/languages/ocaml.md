@@ -27,13 +27,13 @@ Secara bawaan, modul akan aktif jika beberapa syarat berikut telah terpenuhi:
 
 ### Variabel
 
-| Variabel         | Contoh       | Deskripsi                                                         |
-| ---------------- | ------------ | ----------------------------------------------------------------- |
-| version          | `v4.10.0`    | The version of `ocaml`                                            |
-| switch_name      | `my-project` | The active OPAM switch                                            |
-| switch_indicator |              | Mirrors the value of `indicator` for currently active OPAM switch |
-| symbol           |              | Menyalin nilai dari opsi `style`                                  |
-| style\*          |              | Menyalin nilai dari opsi `style`                                  |
+| Variabel         | Contoh       | Deskripsi                                                                                |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| version          | `v4.10.0`    | The version of `ocaml`                                                                   |
+| switch_name      | `my-project` | The active OPAM switch                                                                   |
+| switch_indicator |              | Mirrors `global_switch_indicator` or `local_switch_indicator` for the active OPAM switch |
+| symbol           |              | Menyalin nilai dari opsi `style`                                                         |
+| style\*          |              | Menyalin nilai dari opsi `style`                                                         |
 
 \*: Variabel tersebut hanya dapat digunakan sebagai bagian dari penataan string
 

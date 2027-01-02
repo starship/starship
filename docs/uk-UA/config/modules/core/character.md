@@ -9,8 +9,11 @@
 
 Стандартно відбувається зміна кольору. Якщо ви також хочете змінювати й символ, подивитися на [цей приклад](#with-custom-error-shape).
 
-> [!WARNING] Попередження
-> `vimcmd_symbol` підтримується лише у cmd, fish та zsh.
+> [!WARNING]
+> The legacy `vicmd_symbol` alias has been removed. Use `vimcmd_symbol` instead.
+
+> [!WARNING]
+> `vimcmd_symbol` is only supported in cmd, fish, PowerShell, pwsh and zsh.
 > `vimcmd_replace_one_symbol`, `vimcmd_replace_symbol` та `vimcmd_visual_symbol`
 > підтримуються лише у fish через [проблеми з виявленням режиму в zsh на рівні вихідного коду](https://github.com/starship/starship/issues/625#issuecomment-732454148).
 

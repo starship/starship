@@ -1,9 +1,16 @@
 # Fennel
 
 Модуль `fennel ` показує поточну встановлену версію Fennel](https://fennel-lang.org).
-Типово, модуль показується, якщо виконується будь-яка з наступних умов:
+When enabled, the module will be shown if any of the following conditions are met:
 
 - Поточна тека містить файл `.fnl`
+
+> [!WARNING]
+> The legacy `detect_extentions` typo alias has been removed. Use `detect_extensions` instead.
+
+> [!TIP] Порада
+> Типово цей модуль вимкнено.
+> Щоб його увімкнути, встановіть значення параметра `disabled` в `false` у вашому файлі налаштувань.
 
 ### Параметри
 
@@ -34,5 +41,6 @@
 # ~/.config/starship.toml
 
 [fennel]
+disabled = false
 symbol = '⫰ '
 ```

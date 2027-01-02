@@ -22,11 +22,10 @@ The `typst` module shows the current installed version of Typst used in a projec
 
 ### 变量
 
-| 字段            | 示例       | 描述                                              |
-| ------------- | -------- | ----------------------------------------------- |
-| version       | `v0.9.0` | The version of `typst`, alias for typst_version |
-| typst_version | `示例`     | The current Typst version                       |
-| symbol        |          | Mirrors the value of option `symbol`            |
-| style\*       |          | Mirrors the value of option `style`             |
+| 字段      | 示例       | 描述                                   |
+| ------- | -------- | ------------------------------------ |
+| version | `v0.9.0` | The current Typst version            |
+| symbol  |          | Mirrors the value of option `symbol` |
+| style\* |          | Mirrors the value of option `style`  |
 
 \*: 此变量只能作为样式字符串的一部分使用

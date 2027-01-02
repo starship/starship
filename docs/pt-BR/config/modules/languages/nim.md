@@ -25,7 +25,7 @@ Por padrão o módulo vai exibir se uma das condições a seguir for atendida:
 
 | Variável | Exemplo  | Descrição                         |
 | -------- | -------- | --------------------------------- |
-| version  | `v1.2.0` | The version of `nimc`             |
+| version  | `v1.2.0` | The version of `nim`              |
 | symbol   |          | Espelha o valor da opção `symbol` |
 | style\*  |          | Espelha o valor da opção `style`  |
 

@@ -1,6 +1,11 @@
 # Docker Context
 
-Модуль `docker_context` показує поточний [Docker context](https://docs.docker.com/engine/context/working-with-contexts/) якщо його не встановлено у `default` чи `desktop-linux`, або якщо змінні середовища `DOCKER_MACHINE_NAME`, `DOCKER_HOST` або `DOCKER_CONTEXT` встановлені (оскільки вони призначені для перевизначення контексту).
+The `docker_context` module shows the currently active
+[Docker context](https://docs.docker.com/engine/context/working-with-contexts/)
+if it's not set to `default` or `desktop-linux`, and does not start with `unix://`.
+The `DOCKER_MACHINE_NAME`, `DOCKER_HOST` or `DOCKER_CONTEXT` environment variables
+override the context in use. By default, `only_with_files` is `true`, so the module
+is also only shown when the current directory contains a matching file.
 
 ### Параметри
 

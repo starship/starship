@@ -268,6 +268,8 @@ starship init nu | save -f ($nu.data-dir | path join "vendor/autoload/starship.n
 Invoke-Expression (&starship init powershell)
 ```
 
+If PowerShell blocks your profile because script execution is disabled, see Microsoft's [execution policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies) to check or update your user policy (e.g., to `RemoteSigned`).
+
 </details>
 
 <details><summary>Tcsh</summary>

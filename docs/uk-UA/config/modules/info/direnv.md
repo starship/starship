@@ -19,7 +19,7 @@
 | `detect_folders`    | `[]`                                   | В яких теках цей модуль має запускатись.                            |
 | `detect_env_vars`   | `['DIRENV_FILE']`                      | Які змінні середовища повинні запускати цей модуль.                 |
 | `allowed_msg`       | `'allowed'`                            | Повідомлення, що показується коли використання rc-файлу дозволене.  |
-| `not_allowed_msg`   | `'not allowed'`                        | Повідомлення, що показується коли використання rc-файлу заборонене. |
+| `not_allowed_msg`   | `'not allowed'`                        | The message displayed when an rc file is not allowed.               |
 | `denied_msg`        | `'denied'`                             | Повідомлення, що показується коли використання rc-файлу заборонене. |
 | `loaded_msg`        | `'loaded'`                             | Повідомлення, що показується коли rc-файл завантажений.             |
 | `unloaded_msg`      | `'not loaded'`                         | Повідомлення, що показується коли rc-файл не завантажений.          |

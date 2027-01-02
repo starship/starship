@@ -25,7 +25,7 @@ The `raku` module shows the currently installed version of [Raku](https://www.ra
 
 | 字段      | 示例       | 描述                                   |
 | ------- | -------- | ------------------------------------ |
-| version | `v1.2.0` | The version of `nimc`                |
+| version | `v1.2.0` | The version of `nim`                 |
 | symbol  |          | Mirrors the value of option `symbol` |
 | style\* |          | Mirrors the value of option `style`  |
 

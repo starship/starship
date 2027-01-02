@@ -2,8 +2,11 @@
 
 Модуль `jobs` показує поточну кількість завдань, що виконуються зараз.
 Модуль показуватиметься лише у випадку наявності фонових завдань.
-Модуль покаже кількість запущених завдань, якщо є хоча б 2 завдання, або більше за значення в `number_threshold`, за наявності.
-Модуль покаже символ, якщо є принаймні одне, чи більше за значення `symbol_threshold`, фонове завдання. Ви можете встановити обидва значення в 0, щоб _завжди_ показувати символ і кількість завдань, навіть якщо виконується 0 завдань.
+The module will show the number of jobs running if the job count is at least
+the `number_threshold` config value (2 by default). It will show a symbol if the
+job count is at least the `symbol_threshold` config value (1 by default). You can
+set both values to 0 in order to _always_ show the symbol and number of jobs,
+even if there are 0 jobs running.
 
 Стандартний функціонал:
 
@@ -13,22 +16,20 @@
 
 > [!WARNING] Попередження Цей модуль не підтримується на tcsh.
 
-> [!WARNING] Попередження
-> Параметр `threshold` є застарілим, але якщо ви хочете використовувати його, модуль покаже кількість запущених завдань, якщо їх більш ніж 1, або більше значення конфігурації `threshold`, якщо воно існує. Якщо `threshold` встановлено у 0, то модуль також показуватиметься, коли немає запущених завдань.
+> [!WARNING]
+> The legacy `threshold` option has been removed. Use `number_threshold` and
+> `symbol_threshold` instead.
 
 ### Параметри
 
 | Параметр           | Стандартно                    | Опис                                                                            |
 | ------------------ | ----------------------------- | ------------------------------------------------------------------------------- |
-| `threshold`\*      | `1`                           | Показувати кількість завдань, якщо вони перевищують значення.                   |
 | `symbol_threshold` | `1`                           | Показувати символ `symbol`, якщо кількість завдань не менше `symbol_threshold`. |
 | `number_threshold` | `2`                           | Показувати кількість завдань, якщо їх кількість не менша за `number_threshold`. |
 | `format`           | `'[$symbol$number]($style) '` | Формат модуля.                                                                  |
 | `символ`           | `'✦'`                         | Змінна для визначення символу `symbol`.                                         |
 | `style`            | `'bold blue'`                 | Стиль модуля.                                                                   |
 | `disabled`         | `false`                       | Вимикає модуль `jobs`.                                                          |
-
-\*: Цей параметр застарів, використовуйте параметри `number_threshold` та `symbol_threshold` замість цього.
 
 ### Змінні
 

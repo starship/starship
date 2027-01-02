@@ -1,7 +1,9 @@
 # OpenStack
 
-Модуль `openstack` показує поточну хмару OpenStack і проєкт. Модуль працює лише тоді, коли встановлено змінну середовища `OS_CLOUD`; у цьому випадку він зчитує файл `clouds.yaml` з будь-якого з [стандартних місць розташування](https://docs.openstack.org/python-openstackclient/latest/configuration/index.html#configuration-files),
-щоб отримати поточний проєкт для використання.
+Модуль `openstack` показує поточну хмару OpenStack і проєкт. The module
+is only active when the `OS_CLOUD` env var is set, in which case it will read the
+`clouds.yaml` file from any of the [default locations](https://docs.openstack.org/python-openstackclient/latest/configuration/index.html#configuration-files)
+to fetch the current project in use.
 
 ### Параметри
 

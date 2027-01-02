@@ -13,7 +13,7 @@ The `buf` module shows the currently installed version of [Buf](https://buf.buil
 | `detect_files`      | `['buf.yaml', 'buf.gen.yaml', 'buf.work.yaml']` | Which filenames should trigger this module.           |
 | `detect_folders`    | `[]`                                            | Which folders should trigger this module.             |
 | `style`             | `'bold blue'`                                   | The style for the module.                             |
-| `disabled`          | `false`                                         | Disables the `elixir` module.                         |
+| `disabled`          | `false`                                         | Disables the `buf` module.                            |
 
 ### Variables
 

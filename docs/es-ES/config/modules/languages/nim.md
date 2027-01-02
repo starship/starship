@@ -25,7 +25,7 @@ Por defecto, el módulo se mostrará si se cumplen cualquiera de las siguientes 
 
 | Variable | Ejemplo  | Descripción                            |
 | -------- | -------- | -------------------------------------- |
-| version  | `v1.2.0` | The version of `nimc`                  |
+| version  | `v1.2.0` | The version of `nim`                   |
 | symbol   |          | Refleja el valor de la opción `symbol` |
 | style\*  |          | Refleja el valor de la opción `style`  |
 

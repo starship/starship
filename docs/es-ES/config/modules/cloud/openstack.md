@@ -1,9 +1,9 @@
 # OpenStack
 
 The `openstack` module shows the current OpenStack cloud and project. The module
-only active when the `OS_CLOUD` env var is set, in which case it will read
-`clouds.yaml` file from any of the [default locations](https://docs.openstack.org/python-openstackclient/latest/configuration/index.html#configuration-files).
-para obtener el proyecto actual en uso.
+is only active when the `OS_CLOUD` env var is set, in which case it will read the
+`clouds.yaml` file from any of the [default locations](https://docs.openstack.org/python-openstackclient/latest/configuration/index.html#configuration-files)
+to fetch the current project in use.
 
 ### Opciones
 

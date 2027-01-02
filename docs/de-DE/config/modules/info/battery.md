@@ -1,7 +1,7 @@
 # Akkustand
 
 Das `battery` Modul zeigt, wie hoch der Akku des Geräts geladen ist und den aktuellen Ladestatus.
-Das Modul ist nur sichtbar, wenn der Akku des Geräts unter 10% geladen ist.
+By default, the module is visible when the device's battery is at or below 10%; configure `display` to change the threshold.
 
 ### Optionen
 

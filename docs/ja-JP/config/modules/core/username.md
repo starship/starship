@@ -7,7 +7,7 @@ The `username` module shows active user's username.
 - カレントユーザーが、ログインしているユーザーとは異なる
 - ユーザーがSSHセッションとして接続されている
 - The variable `show_always` is set to true
-- The array `detect_env_vars` contains at least the name of one environment variable, that is set
+- A non-negated entry in `detect_env_vars` names an environment variable that is set; a negated entry suppresses this module when that environment variable is set
 
 > [!TIP]
 > SSH connection is detected by checking environment variables

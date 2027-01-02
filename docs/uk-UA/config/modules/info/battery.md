@@ -1,7 +1,7 @@
 # Battery
 
 Модуль `battery` показує наскільки заряджена батарея пристрою і стан заряджання.
-Модуль показується лише тоді, коли заряд акумулятора пристрою нижче 10%.
+By default, the module is visible when the device's battery is at or below 10%; configure `display` to change the threshold.
 
 ### Параметри
 

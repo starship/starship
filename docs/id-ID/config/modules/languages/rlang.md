@@ -17,12 +17,12 @@ any of the following conditions are met:
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'` | Format dari modul.                                                       |
 | `version_format`    | `'v${raw}'`                          | Format dari versi. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'📐'`                               | A format string representing the symbol of R.                            |
+| `symbol`            | `'📐 '`                              | A format string representing the symbol of R.                            |
 | `style`             | `'blue bold'`                        | Gaya penataan untuk modul.                                               |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Ekstensi mana yang sebaiknya memicu modul ini                            |
 | `detect_files`      | `['DESCRIPTION']`                    | filenames mana yang sebaiknya memicu modul ini                           |
 | `detect_folders`    | `['.Rproj.user']`                    | Folder mana yang sebaiknya memicul modul ini                             |
-| `disabled`          | `false`                              | Disables the `r` module.                                                 |
+| `disabled`          | `false`                              | Disables the `rlang` module.                                             |
 
 ### Variabel
 

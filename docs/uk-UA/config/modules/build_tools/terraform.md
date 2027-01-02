@@ -1,7 +1,7 @@
 # Terraform
 
 Модуль `terraform` показує поточний вибраний [робочий простір Terraform](https://www.terraform.io/docs/language/state/workspaces.html) та його версію.
-Він підтримує як Hashicorp Terraform, так і OpenTofu для виявлення версій.
+It supports both HashiCorp Terraform and OpenTofu for version detection.
 
 > [!TIP] Порада
 > Типово версія Terraform/OpenTofu не показується, оскільки це повільно для поточних версій Terraform, коли використовується багато втулків.

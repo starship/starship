@@ -2,8 +2,11 @@
 
 The `jobs` module shows the current number of jobs running.
 仅当有后台任务运行时，此组件才会显示。
-`jobs` 组件显示当前正在运行的任务数量。 仅当有后台任务运行时，此组件才会显示。 The module will show the number of jobs running if there are at least 2 jobs, or more than the `number_threshold` config value, if it exists.
-The module will show a symbol if there is at least 1 job, or more than the `symbol_threshold` config value, if it exists. You can set both values to 0 in order to _always_ show the symbol and number of jobs, even if there are 0 jobs running.
+The module will show the number of jobs running if the job count is at least
+the `number_threshold` config value (2 by default). It will show a symbol if the
+job count is at least the `symbol_threshold` config value (1 by default). You can
+set both values to 0 in order to _always_ show the symbol and number of jobs,
+even if there are 0 jobs running.
 
 The default functionality is:
 
@@ -13,21 +16,20 @@ The default functionality is:
 
 > [!WARNING] This module is not supported on tcsh.
 
-> [!WARNING] The `threshold` option is deprecated, but if you want to use it, the module will show the number of jobs running if there is more than 1 job, or more than the `threshold` config value, if it exists. If `threshold` is set to 0, then the module will also show when there are 0 jobs running.
+> [!WARNING]
+> The legacy `threshold` option has been removed. Use `number_threshold` and
+> `symbol_threshold` instead.
 
 ### 配置项
 
 | 选项                 | 默认值                           | 描述                                                                       |
 | ------------------ | ----------------------------- | ------------------------------------------------------------------------ |
-| `threshold`\*      | `1`                           | 如果超过此字段的值，显示任务数量。                                                        |
 | `symbol_threshold` | `1`                           | Show `symbol` if the job count is at least `symbol_threshold`.           |
 | `number_threshold` | `2`                           | Show the number of jobs if the job count is at least `number_threshold`. |
 | `format`           | `'[$symbol$number]($style) '` | 组件格式化模板。                                                                 |
 | `符号`               | `'✦'`                         | The string used to represent the `symbol` variable.                      |
 | `style`            | `'bold blue'`                 | 此组件的样式。                                                                  |
 | `disabled`         | `false`                       | 禁用 `jobs` 组件。                                                            |
-
-\*: This option is deprecated, please use the `number_threshold` and `symbol_threshold` options instead.
 
 ### 变量
 

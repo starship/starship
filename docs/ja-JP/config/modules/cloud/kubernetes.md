@@ -19,24 +19,20 @@ If the `$KUBECONFIG` env var is set the module will use that if not it will use 
 ### オプション
 
 > [!WARNING]
-> The `context_aliases` and `user_aliases` options are deprecated. Use `contexts` and the corresponding `context_alias`
-> and `user_alias` options instead.
+> The legacy `context_aliases` and `user_aliases` options have been removed.
+> Use `contexts` with the corresponding `context_alias` and `user_alias` options instead.
 
 | オプション               | デフォルト                                              | 説明                                |
 | ------------------- | -------------------------------------------------- | --------------------------------- |
 | `記号`                | `'☸ '`                                             | クラスター名の前に表示されるシンボルを表すフォーマット文字列。   |
 | `format`            | `'[$symbol$context( \($namespace\))]($style) in '` | module のフォーマットです。                 |
 | `style`             | `'cyan bold'`                                      | モジュールのスタイルです。                     |
-| `context_aliases`\* | `{}`                                               | 表示するコンテキストエイリアスを定義するテーブル。         |
-| `user_aliases`\*    | `{}`                                               | 表示するユーザーエイリアスを定義するテーブル。           |
 | `detect_extensions` | `[]`                                               | どの拡張子がこのモジュールをアクティブにするか           |
 | `detect_files`      | `[]`                                               | どのファイル名がこのモジュールをアクティブにするか         |
 | `detect_folders`    | `[]`                                               | どのフォルダーがこのモジュールをアクティブにするか         |
 | `detect_env_vars`   | `[]`                                               | このモジュールを活性化する環境変数です。              |
 | `contexts`          | `[]`                                               | 特定のコンテキストのカスタマイズされたスタイルとシンボルです。   |
 | `disabled`          | `true`                                             | Disables the `kubernetes` module. |
-
-\*: This option is deprecated, please add `contexts` with the corresponding `context_alias` and `user_alias` options instead.
 
 To customize the style of the module for specific environments, use the following configuration as
 part of the `contexts` list:

@@ -16,7 +16,7 @@ the current git repository.
 | `only_nonzero_diffs` | `true`                                                       | Render status only for changed items.                                                                                         |
 | `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | 此模組的格式。                                                                                                                       |
 | `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                            |
-| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules                                                                                                  |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules (only applies when the Git executable is used)                                                   |
 | `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### 變數

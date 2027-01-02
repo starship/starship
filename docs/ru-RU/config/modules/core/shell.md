@@ -27,10 +27,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### Переменные
 
-| Переменная | По умолчанию | Описание                                                   |
-| ---------- | ------------ | ---------------------------------------------------------- |
-| indicator  |              | Mirrors the value of `indicator` for currently used shell. |
-| style\*    |              | Отражает значение параметра `style`.                       |
+| Переменная | По умолчанию | Описание                                    |
+| ---------- | ------------ | ------------------------------------------- |
+| indicator  |              | The indicator for the currently used shell. |
+| style\*    |              | Отражает значение параметра `style`.        |
 
 \*: Эта переменная может использоваться только в качестве части строки style
 

@@ -8,13 +8,13 @@ The `azure` module shows the current Azure Subscription. This is based on showin
 
 ### オプション
 
-| 変数                     | デフォルト                                    | 説明                                    |
-| ---------------------- | ---------------------------------------- | ------------------------------------- |
-| `format`               | `'on [$symbol($subscription)]($style) '` | Azure module のフォーマットです。               |
-| `記号`                   | `'󰠅 '`                                  | フォーマットで使用される記号です。                     |
-| `style`                | `'blue bold'`                            | フォーマットで使用されるスタイルです。                   |
-| `disabled`             | `true`                                   | Disables the `azure` module.          |
-| `subscription_aliases` | `{}`                                     | Azure サブスクリプション名に加えて表示されるそれらのエイリアスの表。 |
+| 変数                     | デフォルト                                    | 説明                                                                                    |
+| ---------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `format`               | `'on [$symbol($subscription)]($style) '` | Azure module のフォーマットです。                                                               |
+| `記号`                   | `'󰠅 '`                                  | フォーマットで使用される記号です。                                                                     |
+| `style`                | `'blue bold'`                            | フォーマットで使用されるスタイルです。                                                                   |
+| `disabled`             | `true`                                   | Disables the `azure` module.                                                          |
+| `subscription_aliases` | `{}`                                     | Table of subscription name aliases to display instead of the Azure subscription name. |
 
 ### 設定例
 
@@ -46,6 +46,9 @@ style = "blue bold"
 
 ```toml
 # ~/.config/starship.toml
+
+[azure]
+disabled = false
 
 [azure.subscription_aliases]
 very-long-subscription-name = 'vlsn'

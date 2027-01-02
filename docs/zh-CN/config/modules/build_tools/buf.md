@@ -13,7 +13,7 @@ The `buf` module shows the currently installed version of [Buf](https://buf.buil
 | `detect_files`      | `['buf.yaml', 'buf.gen.yaml', 'buf.work.yaml']` | 触发此组件的文件名                                             |
 | `detect_folders`    | `[]`                                            | 触发此组件的文件夹                                             |
 | `style`             | `'bold blue'`                                   | 此组件的样式。                                               |
-| `disabled`          | `false`                                         | Disables the `elixir` module.                         |
+| `disabled`          | `false`                                         | Disables the `buf` module.                            |
 
 ### 变量
 

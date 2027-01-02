@@ -33,7 +33,7 @@ Additionally, the module will be hidden by default if the directory contains a `
 | version         | `v13.12.0` | The version of `node`                                                                                                                                     |
 | engines_version | `>=12.0.0` | `node` version requirement as set in the engines property of `package.json`. Will only show if the version requirement does not match the `node` version. |
 | symbol          |            | 對應 `symbol` 選項的設定值                                                                                                                                        |
-| style\*         |            | 對應 `style` 選項的設定值                                                                                                                                         |
+| style\*         |            | Mirrors the value of option `style`, or `not_capable_style` if `engines.node` rejects the installed version                                               |
 
 \*: 此變數僅能用於 style 字串的一部分
 

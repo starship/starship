@@ -1,6 +1,7 @@
 # CPP
 
-The `cpp` module shows some information about your `C++` compiler. By default, the module will be shown if the current directory contains a `.cpp`, `.hpp`, or other `C++`-related files.
+The `cpp` module shows some information about your `C++` compiler. When enabled,
+the module will be shown if the current directory contains a `.cpp`, `.hpp`, or other `C++`-related files.
 
 > [!TIP] This module is disabled by default.
 > Чтобы включить его, установите `disabled` на `false` в файле конфигурации.

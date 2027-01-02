@@ -22,11 +22,10 @@ The `typst` module shows the current installed version of Typst used in a projec
 
 ### 変数
 
-| 変数            | 設定例      | 説明                                              |
-| ------------- | -------- | ----------------------------------------------- |
-| version       | `v0.9.0` | The version of `typst`, alias for typst_version |
-| typst_version | `デフォルト`  | 現在の Typst バージョン                                 |
-| symbol        |          | オプション `symbol` の値をミラーする                         |
-| style\*       |          | オプション `style` の値をミラーする                          |
+| 変数      | 設定例      | 説明                      |
+| ------- | -------- | ----------------------- |
+| version | `v0.9.0` | 現在の Typst バージョン         |
+| symbol  |          | オプション `symbol` の値をミラーする |
+| style\* |          | オプション `style` の値をミラーする  |
 
 \*: この変数は、スタイル文字列の一部としてのみ使用することができます。

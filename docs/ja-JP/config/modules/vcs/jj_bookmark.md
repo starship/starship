@@ -8,7 +8,7 @@ It looks at `@ | @-` to find bookmarks and will prioritize displaying those of `
 > Jujutsu modules are not in the default `format` entry nor is JJ first in the [`vcs` module](./vcs), you can either:
 >
 > - Add them manually
-> - Use the [`vcs` module](./vcs) (not in `format` by default) with `order = ["jj", "git", "..."]`
+> - Use the [`vcs` module](./vcs) (not in `format` by default) with e.g. `order = ["jj", "git", "hg", "pijul", "fossil"]`
 
 ### オプション
 

@@ -16,12 +16,12 @@ The `rlang` module shows the currently installed version of [R](https://www.r-pr
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | module のフォーマットです。                                                   |
 | `version_format`    | `'v${raw}'`                          | バージョンのフォーマット。 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `記号`                | `'📐'`                               | A format string representing the symbol of R.                       |
+| `記号`                | `'📐 '`                              | A format string representing the symbol of R.                       |
 | `style`             | `'blue bold'`                        | モジュールのスタイルです。                                                       |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | どの拡張子がこのモジュールをアクティブにするか                                             |
 | `detect_files`      | `['DESCRIPTION']`                    | どのファイル名がこのモジュールをアクティブにするか                                           |
 | `detect_folders`    | `['.Rproj.user']`                    | どのフォルダーがこのモジュールをアクティブにするか                                           |
-| `disabled`          | `false`                              | Disables the `r` module.                                            |
+| `disabled`          | `false`                              | Disables the `rlang` module.                                        |
 
 ### 変数
 

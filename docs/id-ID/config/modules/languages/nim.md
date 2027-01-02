@@ -25,7 +25,7 @@ Secara bawaan, modul akan aktif jika beberapa syarat berikut telah terpenuhi:
 
 | Variabel | Contoh   | Deskripsi                        |
 | -------- | -------- | -------------------------------- |
-| version  | `v1.2.0` | The version of `nimc`            |
+| version  | `v1.2.0` | The version of `nim`             |
 | symbol   |          | Menyalin nilai dari opsi `style` |
 | style\*  |          | Menyalin nilai dari opsi `style` |
 

@@ -4,7 +4,7 @@
 
 Типово, модуль показується, якщо виконується будь-яка з наступних умов:
 
-- Поточна тека містить теку `gradle/wrapper/gradle-wrapper.properties`.
+- The current directory contains a `gradle/wrapper/gradle-wrapper.properties` file.
 - Поточна тека містить файли `.gradle` або `.gradle.kts`.
 
 Модуль `gradle` може лише зчитувати версію Gradle Wrapper з вашого файлу налаштувань, ми не запускаємо на виконання вашу обгортку з міркувань безпеки.

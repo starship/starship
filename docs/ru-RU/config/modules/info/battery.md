@@ -1,7 +1,7 @@
 # Батарея
 
 Модуль `battery` показывает насколько заряжена батарея девайса и статус зарядки на данный момент.
-Модуль виден только, если заряд батареи устройства меньше 10%.
+By default, the module is visible when the device's battery is at or below 10%; configure `display` to change the threshold.
 
 ### Опции
 

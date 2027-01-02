@@ -7,7 +7,7 @@
 - Поточний користувач не є таким же, як той, який увійшов до системи
 - Користувач зараз підключений через SSH
 - Змінна `show_always` встановлена в true
-- Масив `detect_env_vars` містить принаймні одну змінну середовища, яку було встановлено
+- A non-negated entry in `detect_env_vars` names an environment variable that is set; a negated entry suppresses this module when that environment variable is set
 
 > [!TIP] Порада
 > SSH-зʼєднання виявляється шляхом перевірки змінних оточення `SSH_CONNECTION`, `SSH_CLIENT` та `SSH_TTY`. Якщо ваш хост SSH не налаштував ці змінні, одним зі способів розвʼязання проблеми є встановлення для однієї з них фіктивного значення.

@@ -14,7 +14,6 @@ The `hg_state` module will show in directories which are part of a mercurial rep
 | `rebase`     | `'REBASING'`              | Một format sring hiển thị khi một `rebase` đang trong quá trình. |
 | `update`     | `'UPDATING'`              | A format string displayed when a `update` is in progress.        |
 | `bisect`     | `'BISECTING'`             | Một format sring hiển thị khi một `bisect` đang trong quá trình. |
-| `shelve`     | `'SHELVING'`              | A format string displayed when a `shelve` is in progress.        |
 | `graft`      | `'GRAFTING'`              | A format string displayed when a `graft` is in progress.         |
 | `transplant` | `'TRANSPLANTING'`         | A format string displayed when a `transplant` is in progress.    |
 | `histedit`   | `'HISTEDITING'`           | A format string displayed when a `histedit` is in progress.      |
@@ -24,11 +23,9 @@ The `hg_state` module will show in directories which are part of a mercurial rep
 
 ### Các biến
 
-| Biến             | Ví dụ      | Mô tả                             |
-| ---------------- | ---------- | --------------------------------- |
-| state            | `REBASING` | Trạng thái của repo hiện tại      |
-| progress_current | `1`        | Trạng thái của quá trình hiện tại |
-| progress_total   | `2`        | Tổng số các quá trình             |
-| style\*          |            | Giá trị ghi đè của `style`        |
+| Biến    | Ví dụ      | Mô tả                        |
+| ------- | ---------- | ---------------------------- |
+| state   | `REBASING` | Trạng thái của repo hiện tại |
+| style\* |            | Giá trị ghi đè của `style`   |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string

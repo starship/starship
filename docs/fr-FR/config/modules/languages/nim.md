@@ -25,7 +25,7 @@ Par défaut, le module sera affiché si l’une de ces conditions est remplie:
 
 | Variable | Exemple  | Description                            |
 | -------- | -------- | -------------------------------------- |
-| version  | `v1.2.0` | The version of `nimc`                  |
+| version  | `v1.2.0` | The version of `nim`                   |
 | symbole  |          | Reflète la valeur de l'option `symbol` |
 | style\*  |          | Reflète la valeur de l'option `style`  |
 

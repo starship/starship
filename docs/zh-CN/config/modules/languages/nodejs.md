@@ -33,7 +33,7 @@ The `purescript` module shows the currently installed version of [PureScript](ht
 | version         | `v13.12.0` | The version of `node`                                                                                                                                     |
 | engines_version | `>=12.0.0` | `node` version requirement as set in the engines property of `package.json`. Will only show if the version requirement does not match the `node` version. |
 | symbol          |            | Mirrors the value of option `symbol`                                                                                                                      |
-| style\*         |            | Mirrors the value of option `style`                                                                                                                       |
+| style\*         |            | Mirrors the value of option `style`, or `not_capable_style` if `engines.node` rejects the installed version                                               |
 
 \*: 此变量只能作为样式字符串的一部分使用
 

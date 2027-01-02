@@ -7,7 +7,7 @@ The `username` module shows active user's username.
 - 当前用户与登录用户不相同
 - 用户正通过 SSH 会话连接访问
 - 此组件的样式。
-- The array `detect_env_vars` contains at least the name of one environment variable, that is set
+- A non-negated entry in `detect_env_vars` names an environment variable that is set; a negated entry suppresses this module when that environment variable is set
 
 > [!TIP] SSH connection is detected by checking environment variables `SSH_CONNECTION`, `SSH_CLIENT`, and `SSH_TTY`. If your SSH host does not set up these variables, one workaround is to set one of them with a dummy value.
 

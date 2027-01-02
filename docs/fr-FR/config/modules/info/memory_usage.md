@@ -15,7 +15,7 @@ Par défaut, l'utilisation du swap est affichée si le swap total du système n'
 | `threshold` | `75`                                      | Masquer l'utilisation de la mémoire à moins qu'elle ne dépasse ce pourcentage. |
 | `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | Format du module.                                                              |
 | `symbole`   | `'🐏 '`                                   | Le symbole utilisé avant d'afficher l'utilisation de la mémoire.               |
-| `style`     | `'bold dimmed white'`                     | Le style pour le module.                                                       |
+| `style`     | `'white bold dimmed'`                     | Le style pour le module.                                                       |
 | `disabled`  | `true`                                    | Disables the `memory_usage` module.                                            |
 
 ### Variables

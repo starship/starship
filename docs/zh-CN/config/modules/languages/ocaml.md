@@ -27,13 +27,13 @@ The `php` module shows the currently installed version of [PHP](https://www.php.
 
 ### 变量
 
-| 字段               | 示例           | 描述                                                                |
-| ---------------- | ------------ | ----------------------------------------------------------------- |
-| version          | `v4.10.0`    | The version of `ocaml`                                            |
-| switch_name      | `my-project` | The active OPAM switch                                            |
-| switch_indicator |              | Mirrors the value of `indicator` for currently active OPAM switch |
-| symbol           |              | Mirrors the value of option `symbol`                              |
-| style\*          |              | Mirrors the value of option `style`                               |
+| 字段               | 示例           | 描述                                                                                       |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| version          | `v4.10.0`    | The version of `ocaml`                                                                   |
+| switch_name      | `my-project` | The active OPAM switch                                                                   |
+| switch_indicator |              | Mirrors `global_switch_indicator` or `local_switch_indicator` for the active OPAM switch |
+| symbol           |              | Mirrors the value of option `symbol`                                                     |
+| style\*          |              | Mirrors the value of option `style`                                                      |
 
 \*: 此变量只能作为样式字符串的一部分使用
 

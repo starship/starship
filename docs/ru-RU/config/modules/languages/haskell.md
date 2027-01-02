@@ -5,6 +5,7 @@ The `haskell` module finds the current selected GHC version and/or the selected 
 By default the module will be shown if any of the following conditions are met:
 
 - Текущий каталог содержит файл `stack.yaml`
+- Текущий каталог содержит файл `cabal.project`
 - The current directory contains any `.hs`, `.cabal`, or `.hs-boot` file
 
 ### Опции

@@ -14,7 +14,7 @@ The `azure` module shows the current Azure Subscription. This is based on showin
 | `symbole`              | `'󰠅 '`                                  | Le symbole utilisé dans le format.                                                    |
 | `style`                | `'blue bold'`                            | Le style utilisé dans le format.                                                      |
 | `disabled`             | `true`                                   | Disables the `azure` module.                                                          |
-| `subscription_aliases` | `{}`                                     | Table of subscription name aliases to display in addition to Azure subscription name. |
+| `subscription_aliases` | `{}`                                     | Table of subscription name aliases to display instead of the Azure subscription name. |
 
 ### Exemples
 
@@ -46,6 +46,9 @@ style = "blue bold"
 
 ```toml
 # ~/.config/starship.toml
+
+[azure]
+disabled = false
 
 [azure.subscription_aliases]
 very-long-subscription-name = 'vlsn'
