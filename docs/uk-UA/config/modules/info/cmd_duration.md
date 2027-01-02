@@ -1,7 +1,8 @@
 # Command Duration – час виконання
 
 Модуль `cmd_duration` показує, скільки часу виконувалась  остання команда.
-Модуль буде показаний лише в тому випадку, якщо на виконання команди пішло понад дві секунди або більше, ніж значення змінної `min_time`, якщо воно задане.
+The module will be shown only if the command took at least the `min_time` config
+value (two seconds by default).
 
 > [!WARNING] Попередження
 > Не перехоплюйте trap DEBUG у Bash
@@ -27,7 +28,7 @@
 
 #### `duration_format` Presets
 
-- `'default'`: Compact `jiff` friendly format with no spaces and zero-valued units omitted (e.g. `1m30s`, `1d`, `10s500ms`).
+- `'default'`: Compact `jiff` friendly format with no spaces and zero-valued units omitted (e.g. `1m30s`, `1d`). Milliseconds are included only when `show_milliseconds = true` (e.g. `10s500ms`).
 - `'legacy'`: Legacy Starship format that keeps intermediate and trailing zero units (e.g. `1d0h0m0s`, `10s0ms`).
 - `'clock'`: Adaptive clock format: `MM:SS` under 1 hour (e.g. `01:30`), `HH:MM:SS` at 1 hour or more (e.g. `02:48:30`), with `.mmm` appended when `show_milliseconds = true`.
 

@@ -1,4 +1,4 @@
-# Custom commands
+# Özel komutlar
 
 The `custom` modules show the output of some arbitrary commands.
 
@@ -9,6 +9,10 @@ These modules will be shown if any of the following conditions are met:
 - The current directory contains a file whose extension is in `detect_extensions`
 - The `when` command returns 0
 - The current Operating System (std::env::consts::OS) matches with `os` field if defined.
+
+> [!WARNING]
+> The legacy `files`, `extensions`, and `directories` options have been removed.
+> Use `detect_files`, `detect_extensions`, and `detect_folders` instead.
 
 > [!TIP] Multiple custom modules can be defined by using a `.`.
 

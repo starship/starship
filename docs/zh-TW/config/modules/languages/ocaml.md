@@ -27,13 +27,13 @@ By default the module will be shown if any of the following conditions are met:
 
 ### 變數
 
-| 變數               | 範例           | 說明                                                                |
-| ---------------- | ------------ | ----------------------------------------------------------------- |
-| version          | `v4.10.0`    | The version of `ocaml`                                            |
-| switch_name      | `my-project` | The active OPAM switch                                            |
-| switch_indicator |              | Mirrors the value of `indicator` for currently active OPAM switch |
-| symbol           |              | 對應 `symbol` 選項的設定值                                                |
-| style\*          |              | 對應 `style` 選項的設定值                                                 |
+| 變數               | 範例           | 說明                                                                                       |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| version          | `v4.10.0`    | The version of `ocaml`                                                                   |
+| switch_name      | `my-project` | The active OPAM switch                                                                   |
+| switch_indicator |              | Mirrors `global_switch_indicator` or `local_switch_indicator` for the active OPAM switch |
+| symbol           |              | 對應 `symbol` 選項的設定值                                                                       |
+| style\*          |              | 對應 `style` 選項的設定值                                                                        |
 
 \*: 此變數僅能用於 style 字串的一部分
 

@@ -8,13 +8,13 @@ The `azure` module shows the current Azure Subscription. This is based on showin
 
 ### Opciones
 
-| Variable               | Predeterminado                           | Descripción                                                                                         |
-| ---------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `format`               | `'on [$symbol($subscription)]($style) '` | El formato para renderizar el módulo Azure.                                                         |
-| `simbol`               | `'󰠅 '`                                  | El símbolo utilizado en el formato.                                                                 |
-| `style`                | `'blue bold'`                            | El estilo utilizado en el formato.                                                                  |
-| `disabled`             | `true`                                   | Disables the `azure` module.                                                                        |
-| `subscription_aliases` | `{}`                                     | Tabla de alias de nombres de suscripción para mostrar además del nombre de la suscripción de Azure. |
+| Variable               | Predeterminado                           | Descripción                                                                           |
+| ---------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `format`               | `'on [$symbol($subscription)]($style) '` | El formato para renderizar el módulo Azure.                                           |
+| `simbol`               | `'󰠅 '`                                  | El símbolo utilizado en el formato.                                                   |
+| `style`                | `'blue bold'`                            | El estilo utilizado en el formato.                                                    |
+| `disabled`             | `true`                                   | Disables the `azure` module.                                                          |
+| `subscription_aliases` | `{}`                                     | Table of subscription name aliases to display instead of the Azure subscription name. |
 
 ### Ejemplos
 
@@ -46,6 +46,9 @@ style = "blue bold"
 
 ```toml
 # ~/.config/starship.toml
+
+[azure]
+disabled = false
 
 [azure.subscription_aliases]
 very-long-subscription-name = 'vlsn'

@@ -1,7 +1,7 @@
 # Time
 
 Модуль `time` показує поточний місцевий час.
-Значення конфігурації `format` використовується крейтом [`jiff`](https://crates.io/crates/jiff) для керування способом показу часу. Ознайомтеся [з документацією до бібліотеки jiff strftime](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html), щоб дізнатися, які параметри доступні.
+The `time_format` configuration value is used by the [`jiff`](https://crates.io/crates/jiff) crate to control how the time is displayed. Ознайомтеся [з документацією до бібліотеки jiff strftime](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html), щоб дізнатися, які параметри доступні.
 
 > [!TIP] Порада
 > Типово цей модуль вимкнено.

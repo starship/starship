@@ -4,12 +4,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### Opzioni
 
-| Opzione    | Default                       | Descrizione                                                  |
-| ---------- | ----------------------------- | ------------------------------------------------------------ |
-| `symbol`   | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`               | Lo stile per il modulo.                                      |
-| `format`   | `'[$symbol($name )]($style)'` | The format for the module.                                   |
-| `disabled` | `true`                        | Disables the `nats` module.                                  |
+| Opzione    | Default                       | Descrizione                              |
+| ---------- | ----------------------------- | ---------------------------------------- |
+| `symbol`   | `'✉️ '`                       | The symbol used before the NATS context. |
+| `style`    | `'bold purple'`               | Lo stile per il modulo.                  |
+| `format`   | `'[$symbol($name )]($style)'` | The format for the module.               |
+| `disabled` | `true`                        | Disables the `nats` module.              |
 
 ### Variables
 

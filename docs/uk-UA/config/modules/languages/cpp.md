@@ -1,6 +1,7 @@
 # CPP
 
-Модуль `cpp` показує інформацію про ваш компілятор `C++`. Стандартно модуль буде показаний, якщо поточна тека містить файли `.cpp`, `.hpp`, або інші файли повїязані з `C++`.
+Модуль `cpp` показує інформацію про ваш компілятор `C++`. When enabled,
+the module will be shown if the current directory contains a `.cpp`, `.hpp`, or other `C++`-related files.
 
 > [!TIP] Порада
 > Типово цей модуль вимкнено.

@@ -13,7 +13,7 @@
 | `detect_files`      | `['buf.yaml', 'buf.gen.yaml', 'buf.work.yaml']` | Які імена файлів мають запускати цей модуль. |
 | `detect_folders`    | `[]`                                            | В яких теках цей модуль має запускатись.     |
 | `style`             | `'bold blue'`                                   | Стиль модуля.                                |
-| `disabled`          | `false`                                         | Вимкнути модуль `elixir`.                    |
+| `disabled`          | `false`                                         | Disables the `buf` module.                   |
 
 ### Змінні
 

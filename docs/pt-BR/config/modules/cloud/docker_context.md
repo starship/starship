@@ -2,9 +2,10 @@
 
 The `docker_context` module shows the currently active
 [Docker context](https://docs.docker.com/engine/context/working-with-contexts/)
-if it's not set to `default` or `desktop-linux`, or if the `DOCKER_MACHINE_NAME`, `DOCKER_HOST` or
-`DOCKER_CONTEXT` environment variables are set (as they are meant to override
-the context in use).
+if it's not set to `default` or `desktop-linux`, and does not start with `unix://`.
+The `DOCKER_MACHINE_NAME`, `DOCKER_HOST` or `DOCKER_CONTEXT` environment variables
+override the context in use. By default, `only_with_files` is `true`, so the module
+is also only shown when the current directory contains a matching file.
 
 ### Opções
 

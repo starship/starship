@@ -1,10 +1,16 @@
 # Variabili di ambiente
 
-The `env_var` module displays the current value of a selected environment variables.
-The module will be shown only if any of the following conditions are met:
+The `env_var` module displays the current value of a selected environment variable.
+A variable is selected by the `variable` configuration option, or for a named module such as
+`[env_var.USER]` by the module name when `variable` is not set. The module will be shown only if
+any of the following conditions are met:
 
-- The `variable` configuration option matches an existing environment variable
-- The `variable` configuration option is not defined, but the `default` configuration option is
+- The selected environment variable is defined
+- The selected environment variable is not defined, but the `default` configuration option is
+
+> [!WARNING]
+> The legacy single-instance `[env_var]` configuration is no longer supported.
+> Define each environment variable as a named instance, such as `[env_var.SHELL]`.
 
 > [!TIP] The order in which env_var modules are shown can be individually set by including `${env_var.foo}` in the top level `format` (as it includes a dot, you need to use `${...}`).
 > By default, the `env_var` module will simply show all env_var modules in the order they were defined.
@@ -48,7 +54,7 @@ The module will be shown only if any of the following conditions are met:
 ```toml
 # ~/.config/starship.toml
 
-[env_var]
+[env_var.SHELL]
 variable = 'SHELL'
 default = 'unknown shell'
 ```

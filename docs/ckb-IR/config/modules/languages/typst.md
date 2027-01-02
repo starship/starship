@@ -22,11 +22,10 @@ By default, the module will be shown if any of the following conditions are met:
 
 ### Variables
 
-| گۆڕاو         | نموونە    | Description                                     |
-| ------------- | --------- | ----------------------------------------------- |
-| version       | `v0.9.0`  | The version of `typst`, alias for typst_version |
-| typst_version | `default` | The current Typst version                       |
-| symbol        |           | Mirrors the value of option `symbol`            |
-| style\*       |           | Mirrors the value of option `style`             |
+| گۆڕاو   | نموونە   | Description                          |
+| ------- | -------- | ------------------------------------ |
+| version | `v0.9.0` | The current Typst version            |
+| symbol  |          | Mirrors the value of option `symbol` |
+| style\* |          | Mirrors the value of option `style`  |
 
 \*: This variable can only be used as a part of a style string

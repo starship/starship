@@ -22,11 +22,10 @@ Por defecto, el módulo se mostrará si se cumplen cualquiera de las siguientes 
 
 ### Variables
 
-| Variable      | Ejemplo          | Descripción                                     |
-| ------------- | ---------------- | ----------------------------------------------- |
-| version       | `v0.9.0`         | The version of `typst`, alias for typst_version |
-| typst_version | `predeterminado` | The current Typst version                       |
-| symbol        |                  | Refleja el valor de la opción `symbol`          |
-| style\*       |                  | Refleja el valor de la opción `style`           |
+| Variable | Ejemplo  | Descripción                            |
+| -------- | -------- | -------------------------------------- |
+| version  | `v0.9.0` | The current Typst version              |
+| symbol   |          | Refleja el valor de la opción `symbol` |
+| style\*  |          | Refleja el valor de la opción `style`  |
 
 \*: Esta variable solamente puede ser usada como parte de una cadena de caracteres de estilo

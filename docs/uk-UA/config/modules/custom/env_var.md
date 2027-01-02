@@ -1,10 +1,16 @@
 # Environment Variable
 
-Модуль `env_var` показує поточне значення обраних змінних середовища.
-Модуль показується, якщо виконується будь-яка з наступних умов:
+The `env_var` module displays the current value of a selected environment variable.
+A variable is selected by the `variable` configuration option, or for a named module such as
+`[env_var.USER]` by the module name when `variable` is not set. The module will be shown only if
+any of the following conditions are met:
 
-- Параметр `variable` відповідає наявній змінній середовища
-- Параметр `variable` не визначено, але є параметр `default`
+- The selected environment variable is defined
+- The selected environment variable is not defined, but the `default` configuration option is
+
+> [!WARNING]
+> The legacy single-instance `[env_var]` configuration is no longer supported.
+> Define each environment variable as a named instance, such as `[env_var.SHELL]`.
 
 > [!TIP] Порада
 > Порядок показу модулів env_var можна встановити індивідуально, включивши `${env_var.foo}` у `format` верхнього рівня (оскільки він містить крапку, потрібно використовувати `${...}`).
@@ -50,7 +56,7 @@
 ```toml
 # ~/.config/starship.toml
 
-[env_var]
+[env_var.SHELL]
 variable = 'SHELL'
 default = 'unknown shell'
 ```

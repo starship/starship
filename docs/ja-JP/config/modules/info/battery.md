@@ -1,7 +1,7 @@
 # バッテリー
 
 The `battery` module shows how charged the device's battery is and its current charging status.
-モジュールは、デバイスのバッテリー残量が10％未満の場合にのみ表示されます。
+By default, the module is visible when the device's battery is at or below 10%; configure `display` to change the threshold.
 
 ### オプション
 

@@ -8,13 +8,13 @@
 
 ### Параметри
 
-| Змінна                 | Стандартно                               | Опис                                                                       |
-| ---------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `format`               | `'on [$symbol($subscription)]($style) '` | Формат для модуля Azure.                                                   |
-| `символ`               | `'󰠅 '`                                  | Символ, який використовується.                                             |
-| `style`                | `'blue bold'`                            | Стиль, який використовується.                                              |
-| `disabled`             | `true`                                   | Вимикає модуль `azure`.                                                    |
-| `subscription_aliases` | `{}`                                     | Таблиця псевдонімів підписки для показу на додачу до назви підписки Azure. |
+| Змінна                 | Стандартно                               | Опис                                                                                  |
+| ---------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `format`               | `'on [$symbol($subscription)]($style) '` | Формат для модуля Azure.                                                              |
+| `символ`               | `'󰠅 '`                                  | Символ, який використовується.                                                        |
+| `style`                | `'blue bold'`                            | Стиль, який використовується.                                                         |
+| `disabled`             | `true`                                   | Вимикає модуль `azure`.                                                               |
+| `subscription_aliases` | `{}`                                     | Table of subscription name aliases to display instead of the Azure subscription name. |
 
 ### Приклади
 
@@ -46,6 +46,9 @@ style = "blue bold"
 
 ```toml
 # ~/.config/starship.toml
+
+[azure]
+disabled = false
 
 [azure.subscription_aliases]
 very-long-subscription-name = 'vlsn'

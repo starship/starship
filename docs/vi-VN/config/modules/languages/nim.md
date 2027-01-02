@@ -25,7 +25,7 @@ Mặc định module sẽ được hiển thị nếu có bất kì điều ki�
 
 | Biến    | Ví dụ    | Mô tả                      |
 | ------- | -------- | -------------------------- |
-| version | `v1.2.0` | The version of `nimc`      |
+| version | `v1.2.0` | The version of `nim`       |
 | symbol  |          | Giá trị ghi đè của `style` |
 | style\* |          | Giá trị ghi đè của `style` |
 

@@ -10,15 +10,15 @@ environment variables has been set.
 
 ### 選項
 
-| 選項                | 預設                                                       | 說明                                                               |
-| ----------------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
-| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | 此模組的格式。                                                          |
-| `符號`              | `'☁️  '`                                                 | The symbol used before displaying the current GCP profile.       |
-| `region_aliases`  | `{}`                                                     | Table of region aliases to display in addition to the GCP name.  |
-| `project_aliases` | `{}`                                                     | Table of project aliases to display in addition to the GCP name. |
-| `detect_env_vars` | `[]`                                                     | Which environmental variables should trigger this module         |
-| `style`           | `'bold blue'`                                            | 這個模組的風格。                                                         |
-| `disabled`        | `false`                                                  | Disables the `gcloud` module.                                    |
+| 選項                | 預設                                                       | 說明                                                              |
+| ----------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | 此模組的格式。                                                         |
+| `符號`              | `'☁️  '`                                                 | The symbol used before displaying the current GCP profile.      |
+| `region_aliases`  | `{}`                                                     | Table of region aliases to display instead of the GCP region.   |
+| `project_aliases` | `{}`                                                     | Table of project aliases to display instead of the GCP project. |
+| `detect_env_vars` | `[]`                                                     | Which environmental variables should trigger this module        |
+| `style`           | `'bold blue'`                                            | 這個模組的風格。                                                        |
+| `disabled`        | `false`                                                  | Disables the `gcloud` module.                                   |
 
 ### 變數
 

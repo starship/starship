@@ -16,7 +16,6 @@ _BISECTING_, etc.
 | `rebase`     | `'REBASING'`              | A format string displayed when a `rebase` is in progress.     |
 | `update`     | `'UPDATING'`              | A format string displayed when a `update` is in progress.     |
 | `bisect`     | `'BISECTING'`             | A format string displayed when a `bisect` is in progress.     |
-| `shelve`     | `'SHELVING'`              | A format string displayed when a `shelve` is in progress.     |
 | `graft`      | `'GRAFTING'`              | A format string displayed when a `graft` is in progress.      |
 | `transplant` | `'TRANSPLANTING'`         | A format string displayed when a `transplant` is in progress. |
 | `histedit`   | `'HISTEDITING'`           | A format string displayed when a `histedit` is in progress.   |
@@ -26,11 +25,9 @@ _BISECTING_, etc.
 
 ### 変数
 
-| 変数               | 設定例        | 説明                     |
-| ---------------- | ---------- | ---------------------- |
-| state            | `REBASING` | 現在のリポジトリの状態            |
-| progress_current | `1`        | 現在の進行状態                |
-| progress_total   | `2`        | 全体の進行状態                |
-| style\*          |            | オプション `style` の値をミラーする |
+| 変数      | 設定例        | 説明                     |
+| ------- | ---------- | ---------------------- |
+| state   | `REBASING` | 現在のリポジトリの状態            |
+| style\* |            | オプション `style` の値をミラーする |
 
 \*: この変数は、スタイル文字列の一部としてのみ使用することができます。

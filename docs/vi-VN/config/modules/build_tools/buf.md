@@ -13,7 +13,7 @@ The `buf` module shows the currently installed version of [Buf](https://buf.buil
 | `detect_files`      | `['buf.yaml', 'buf.gen.yaml', 'buf.work.yaml']` | Những tên tệp nào sẽ kích hoạt mô-đun này.            |
 | `detect_folders`    | `[]`                                            | Những thư mục nào sẽ kích hoạt mô-đun này.            |
 | `style`             | `'bold blue'`                                   | Kiểu cho module.                                      |
-| `disabled`          | `false`                                         | Vô hiệu mô đun `elixir`.                              |
+| `disabled`          | `false`                                         | Disables the `buf` module.                            |
 
 ### Các biến
 

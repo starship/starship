@@ -5,6 +5,7 @@ The `haskell` module finds the current selected GHC version and/or the selected 
 Mặc định module sẽ được hiển thị nếu có bất kì điều kiện nào dưới đây thoả mãn:
 
 - Thư mục hiện tại chứa một tập tin `stack.yaml`
+- Đường dẫn hiện tại chứa một tập tin `cabal.project`
 - The current directory contains any `.hs`, `.cabal`, or `.hs-boot` file
 
 ### Các tuỳ chọn

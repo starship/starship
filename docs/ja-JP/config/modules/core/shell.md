@@ -28,10 +28,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### 変数
 
-| 変数        | デフォルト | 説明                                                         |
-| --------- | ----- | ---------------------------------------------------------- |
-| indicator |       | Mirrors the value of `indicator` for currently used shell. |
-| style\*   |       | Mirrors the value of option `style`.                       |
+| 変数        | デフォルト | 説明                                          |
+| --------- | ----- | ------------------------------------------- |
+| indicator |       | The indicator for the currently used shell. |
+| style\*   |       | Mirrors the value of option `style`.        |
 
 \*: この変数は、スタイル文字列の一部としてのみ使用することができます。
 

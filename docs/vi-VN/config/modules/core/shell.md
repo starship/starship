@@ -28,10 +28,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### Các biến
 
-| Biến      | Mặc định | Mô tả                                                      |
-| --------- | -------- | ---------------------------------------------------------- |
-| indicator |          | Mirrors the value of `indicator` for currently used shell. |
-| style\*   |          | Giá trị ghi đè của `style`.                                |
+| Biến      | Mặc định | Mô tả                                       |
+| --------- | -------- | ------------------------------------------- |
+| indicator |          | The indicator for the currently used shell. |
+| style\*   |          | Giá trị ghi đè của `style`.                 |
 
 \*: Biến này có thể chỉ được sử dụng như một phần của style string
 

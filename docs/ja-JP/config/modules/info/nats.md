@@ -4,12 +4,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### オプション
 
-| オプション      | デフォルト                         | 説明                                                           |
-| ---------- | ----------------------------- | ------------------------------------------------------------ |
-| `記号`       | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`               | モジュールのスタイルです。                                                |
-| `format`   | `'[$symbol($name )]($style)'` | module のフォーマットです。                                            |
-| `disabled` | `true`                        | Disables the `nats` module.                                  |
+| オプション      | デフォルト                         | 説明                                       |
+| ---------- | ----------------------------- | ---------------------------------------- |
+| `記号`       | `'✉️ '`                       | The symbol used before the NATS context. |
+| `style`    | `'bold purple'`               | モジュールのスタイルです。                            |
+| `format`   | `'[$symbol($name )]($style)'` | module のフォーマットです。                        |
+| `disabled` | `true`                        | Disables the `nats` module.              |
 
 ### 変数
 

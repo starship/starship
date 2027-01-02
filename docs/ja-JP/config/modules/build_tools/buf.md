@@ -13,7 +13,7 @@ The `buf` module shows the currently installed version of [Buf](https://buf.buil
 | `detect_files`      | `['buf.yaml', 'buf.gen.yaml', 'buf.work.yaml']` | どのファイル名がこのモジュールをアクティブにするか        |
 | `detect_folders`    | `[]`                                            | どのフォルダーがこのモジュールをアクティブにするか        |
 | `style`             | `'bold blue'`                                   | モジュールのスタイルです。                    |
-| `disabled`          | `false`                                         | Disables the `elixir` module.    |
+| `disabled`          | `false`                                         | Disables the `buf` module.       |
 
 ### 変数
 

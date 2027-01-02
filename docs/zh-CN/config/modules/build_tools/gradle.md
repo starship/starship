@@ -4,7 +4,7 @@ The `gradle` module shows the version of the [Gradle Wrapper](https://docs.gradl
 
 默认情况下，此组件将在满足以下任意条件时显示：
 
-- The current directory contains a `gradle/wrapper/gradle-wrapper.properties` directory.
+- The current directory contains a `gradle/wrapper/gradle-wrapper.properties` file.
 - The current directory contains a file ending with `.gradle` or `.gradle.kts`.
 
 The `gradle` module is only able to read your Gradle Wrapper version from your config file, we don't execute your wrapper, because of the security concerns.

@@ -16,24 +16,20 @@ If the `$KUBECONFIG` env var is set the module will use that if not it will use 
 ### Các tuỳ chọn
 
 > [!WARNING]
-> The `context_aliases` and `user_aliases` options are deprecated. Use `contexts` and the corresponding `context_alias`
-> and `user_alias` options instead.
+> The legacy `context_aliases` and `user_aliases` options have been removed.
+> Use `contexts` with the corresponding `context_alias` and `user_alias` options instead.
 
 | Tuỳ chọn            | Mặc định                                           | Mô tả                                                                 |
 | ------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
 | `symbol`            | `'☸ '`                                             | A format string representing the symbol displayed before the Cluster. |
 | `format`            | `'[$symbol$context( \($namespace\))]($style) in '` | Định dạng cho module.                                                 |
 | `style`             | `'cyan bold'`                                      | Kiểu cho module.                                                      |
-| `context_aliases`\* | `{}`                                               | Table of context aliases to display.                                  |
-| `user_aliases`\*    | `{}`                                               | Table of user aliases to display.                                     |
 | `detect_extensions` | `[]`                                               | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này.                   |
 | `detect_files`      | `[]`                                               | Những tên tệp nào sẽ kích hoạt mô-đun này.                            |
 | `detect_folders`    | `[]`                                               | Những thư mục nào sẽ kích hoạt mô-đun này.                            |
 | `detect_env_vars`   | `[]`                                               | Which environmental variables should trigger this module              |
 | `contexts`          | `[]`                                               | Customized styles and symbols for specific contexts.                  |
 | `disabled`          | `true`                                             | Disables the `kubernetes` module.                                     |
-
-\*: This option is deprecated, please add `contexts` with the corresponding `context_alias` and `user_alias` options instead.
 
 To customize the style of the module for specific environments, use the following configuration as part of the `contexts` list:
 

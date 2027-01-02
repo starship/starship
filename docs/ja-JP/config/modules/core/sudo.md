@@ -39,8 +39,8 @@ disabled = false
 ```
 
 ```toml
-# Windows では
-# $HOME\.starship\config.toml
+# On windows
+# $HOME\.config\starship\config.toml
 
 [sudo]
 allow_windows = true

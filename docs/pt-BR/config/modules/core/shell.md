@@ -28,10 +28,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### Variáveis
 
-| Variável  | Padrão | Descrição                                                  |
-| --------- | ------ | ---------------------------------------------------------- |
-| indicator |        | Mirrors the value of `indicator` for currently used shell. |
-| style\*   |        | Espelha o valor da opção `style`.                          |
+| Variável  | Padrão | Descrição                                   |
+| --------- | ------ | ------------------------------------------- |
+| indicator |        | The indicator for the currently used shell. |
+| style\*   |        | Espelha o valor da opção `style`.           |
 
 \*: Esta variável só pode ser usada como parte de uma string de estilo
 

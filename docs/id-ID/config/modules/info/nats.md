@@ -4,12 +4,12 @@ The `nats` module shows the name of the current [NATS](https://nats.io) context.
 
 ### Opsi
 
-| Opsi       | Bawaan                        | Deskripsi                                                    |
-| ---------- | ----------------------------- | ------------------------------------------------------------ |
-| `symbol`   | `'✉️ '`                       | The symbol used before the NATS context (defaults to empty). |
-| `style`    | `'bold purple'`               | Gaya penataan untuk modul.                                   |
-| `format`   | `'[$symbol($name )]($style)'` | Format dari modul.                                           |
-| `disabled` | `true`                        | Disables the `nats` module.                                  |
+| Opsi       | Bawaan                        | Deskripsi                                |
+| ---------- | ----------------------------- | ---------------------------------------- |
+| `symbol`   | `'✉️ '`                       | The symbol used before the NATS context. |
+| `style`    | `'bold purple'`               | Gaya penataan untuk modul.               |
+| `format`   | `'[$symbol($name )]($style)'` | Format dari modul.                       |
+| `disabled` | `true`                        | Disables the `nats` module.              |
 
 ### Variabel
 

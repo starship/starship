@@ -27,13 +27,13 @@ Par défaut, le module sera affiché si l’une de ces conditions est remplie:
 
 ### Variables
 
-| Variable         | Exemple      | Description                                                       |
-| ---------------- | ------------ | ----------------------------------------------------------------- |
-| version          | `v4.10.0`    | The version of `ocaml`                                            |
-| switch_name      | `my-project` | The active OPAM switch                                            |
-| switch_indicator |              | Mirrors the value of `indicator` for currently active OPAM switch |
-| symbole          |              | Reflète la valeur de l'option `symbol`                            |
-| style\*          |              | Reflète la valeur de l'option `style`                             |
+| Variable         | Exemple      | Description                                                                              |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| version          | `v4.10.0`    | The version of `ocaml`                                                                   |
+| switch_name      | `my-project` | The active OPAM switch                                                                   |
+| switch_indicator |              | Mirrors `global_switch_indicator` or `local_switch_indicator` for the active OPAM switch |
+| symbole          |              | Reflète la valeur de l'option `symbol`                                                   |
+| style\*          |              | Reflète la valeur de l'option `style`                                                    |
 
 \*: Cette variable peut uniquement être utilisée dans une chaine de style
 

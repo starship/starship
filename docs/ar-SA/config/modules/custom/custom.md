@@ -10,6 +10,10 @@ These modules will be shown if any of the following conditions are met:
 - The `when` command returns 0
 - The current Operating System (std::env::consts::OS) matches with `os` field if defined.
 
+> [!WARNING]
+> The legacy `files`, `extensions`, and `directories` options have been removed.
+> Use `detect_files`, `detect_extensions`, and `detect_folders` instead.
+
 > [!TIP] Multiple custom modules can be defined by using a `.`.
 
 > [!TIP] The order in which custom modules are shown can be individually set by including `${custom.foo}` in the top level `format` (as it includes a dot, you need to use `${...}`).

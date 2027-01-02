@@ -25,7 +25,7 @@ By default the module will be shown if any of the following conditions are met:
 
 |         | 예시       | Description                          |
 | ------- | -------- | ------------------------------------ |
-| version | `v1.2.0` | The version of `nimc`                |
+| version | `v1.2.0` | The version of `nim`                 |
 | 기호      |          | Mirrors the value of option `symbol` |
 | style\* |          | Mirrors the value of option `style`  |
 

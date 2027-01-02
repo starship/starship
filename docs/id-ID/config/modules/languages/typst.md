@@ -22,11 +22,10 @@ By default, the module will be shown if any of the following conditions are met:
 
 ### Variabel
 
-| Variabel      | Contoh   | Deskripsi                                       |
-| ------------- | -------- | ----------------------------------------------- |
-| version       | `v0.9.0` | The version of `typst`, alias for typst_version |
-| typst_version | `bawaan` | The current Typst version                       |
-| symbol        |          | Menyalin nilai dari opsi `style`                |
-| style\*       |          | Menyalin nilai dari opsi `style`                |
+| Variabel | Contoh   | Deskripsi                        |
+| -------- | -------- | -------------------------------- |
+| version  | `v0.9.0` | The current Typst version        |
+| symbol   |          | Menyalin nilai dari opsi `style` |
+| style\*  |          | Menyalin nilai dari opsi `style` |
 
 \*: Variabel tersebut hanya dapat digunakan sebagai bagian dari penataan string

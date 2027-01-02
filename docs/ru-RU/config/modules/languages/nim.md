@@ -25,7 +25,7 @@ By default the module will be shown if any of the following conditions are met:
 
 | Переменная | Пример   | Описание                             |
 | ---------- | -------- | ------------------------------------ |
-| version    | `v1.2.0` | The version of `nimc`                |
+| version    | `v1.2.0` | The version of `nim`                 |
 | symbol     |          | Отражает значение параметра `symbol` |
 | style\*    |          | Отражает значение параметра `style`  |
 

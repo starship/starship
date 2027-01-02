@@ -5,6 +5,7 @@ The `haskell` module finds the current selected GHC version and/or the selected 
 默认情况下，此组件将在满足以下任意条件时显示：
 
 - 当前目录包含 `stack.yaml` 文件
+- 当前目录包含 `cabal.project` 文件
 - The current directory contains any `.hs`, `.cabal`, or `.hs-boot` file
 
 ### 配置项

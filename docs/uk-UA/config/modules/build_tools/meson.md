@@ -2,7 +2,7 @@
 
 Модуль `meson` показує поточний стан оточення розробки Meson.
 
-Стандартно показується назва проєкту Meson, якщо встановлено `$MESON_DEVENV`.
+The Meson project name is displayed when `$MESON_DEVENV` is set to `1` and `$MESON_PROJECT_NAME` is non-empty.
 
 ### Параметри
 

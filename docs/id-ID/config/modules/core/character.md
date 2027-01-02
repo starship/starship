@@ -11,7 +11,10 @@ Secara bawaan karakter hanya dapat mengganti warna. If you also want to change i
 look at [this example](#with-custom-error-shape).
 
 > [!WARNING]
-> `vimcmd_symbol` is only supported in cmd, fish and zsh.
+> The legacy `vicmd_symbol` alias has been removed. Use `vimcmd_symbol` instead.
+
+> [!WARNING]
+> `vimcmd_symbol` is only supported in cmd, fish, PowerShell, pwsh and zsh.
 > `vimcmd_replace_one_symbol`, `vimcmd_replace_symbol`, and `vimcmd_visual_symbol`
 > are only supported in fish due to [upstream issues with mode detection in zsh](https://github.com/starship/starship/issues/625#issuecomment-732454148).
 

@@ -27,13 +27,13 @@ By default the module will be shown if any of the following conditions are met:
 
 ### Переменные
 
-| Переменная       | Пример       | Описание                                                          |
-| ---------------- | ------------ | ----------------------------------------------------------------- |
-| version          | `v4.10.0`    | The version of `ocaml`                                            |
-| switch_name      | `my-project` | The active OPAM switch                                            |
-| switch_indicator |              | Mirrors the value of `indicator` for currently active OPAM switch |
-| symbol           |              | Отражает значение параметра `symbol`                              |
-| style\*          |              | Отражает значение параметра `style`                               |
+| Переменная       | Пример       | Описание                                                                                 |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| version          | `v4.10.0`    | The version of `ocaml`                                                                   |
+| switch_name      | `my-project` | The active OPAM switch                                                                   |
+| switch_indicator |              | Mirrors `global_switch_indicator` or `local_switch_indicator` for the active OPAM switch |
+| symbol           |              | Отражает значение параметра `symbol`                                                     |
+| style\*          |              | Отражает значение параметра `style`                                                      |
 
 \*: Эта переменная может использоваться только в качестве части строки style
 

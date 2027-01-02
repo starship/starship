@@ -15,4 +15,4 @@ The `pijul_channel` module shows the active channel of the repo in your current 
 | `format`            | `'on [$symbol$channel]($style) '` | 此模組的格式。                                                                              |
 | `truncation_length` | `2^63 - 1`                        | Truncates the pijul channel name to `N` graphemes                                    |
 | `truncation_symbol` | `'…'`                             | 用來指示分支名稱被縮減的符號。                                                                      |
-| `disabled`          | `true`                            | Disables the `pijul` module.                                                         |
+| `disabled`          | `true`                            | Disables the `pijul_channel` module.                                                 |

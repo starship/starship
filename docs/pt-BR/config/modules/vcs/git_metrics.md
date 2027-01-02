@@ -16,7 +16,7 @@ the current git repository.
 | `only_nonzero_diffs` | `true`                                                       | Exibe apenas o status para itens alterados.                                                                                   |
 | `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | O formato do módulo.                                                                                                          |
 | `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                            |
-| `ignore_submodules`  | `false`                                                      | Ignora as alterações de submódulos                                                                                            |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules (only applies when the Git executable is used)                                                   |
 | `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### Variáveis

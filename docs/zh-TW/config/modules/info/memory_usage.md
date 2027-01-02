@@ -15,7 +15,7 @@ The `memory_usage` module shows current system memory and swap usage.
 | `threshold` | `75`                                      | 將記憶體使用量隱藏，除非使用量超過指定值。               |
 | `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | 此模組的格式。                             |
 | `符號`        | `'🐏 '`                                   | 顯示在記憶體使用量之前的符號。                     |
-| `style`     | `'bold dimmed white'`                     | 這個模組的風格。                            |
+| `style`     | `'white bold dimmed'`                     | 這個模組的風格。                            |
 | `disabled`  | `true`                                    | Disables the `memory_usage` module. |
 
 ### 變數

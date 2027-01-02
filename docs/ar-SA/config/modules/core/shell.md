@@ -27,10 +27,10 @@ The `shell` module shows an indicator for currently used shell.
 
 ### Variables
 
-| Variable  | الافتراضي | الوصف                                                      |
-| --------- | --------- | ---------------------------------------------------------- |
-| indicator |           | Mirrors the value of `indicator` for currently used shell. |
-| style\*   |           | Mirrors the value of option `style`.                       |
+| Variable  | الافتراضي | الوصف                                       |
+| --------- | --------- | ------------------------------------------- |
+| indicator |           | The indicator for the currently used shell. |
+| style\*   |           | Mirrors the value of option `style`.        |
 
 \*: This variable can only be used as a part of a style string
 

@@ -5,6 +5,7 @@ The `haskell` module finds the current selected GHC version and/or the selected 
 Secara bawaan, modul akan aktif jika beberapa syarat berikut telah terpenuhi:
 
 - Direktori ini memiliki berkas `stack.yaml`
+- Direktori terkini yang berisikan sebuah file `cabal.project`
 - The current directory contains any `.hs`, `.cabal`, or `.hs-boot` file
 
 ### Opsi

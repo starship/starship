@@ -9,7 +9,7 @@ By default the module will be shown if the current directory contains a `.rego` 
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'` | Format du module.                                                              |
 | `version_format`    | `'v${raw}'`                          | Le format de la version. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbole`           | `'🪖  '`                             | A format string representing the symbol of OPA.                                |
+| `symbole`           | `'🪖 '`                              | A format string representing the symbol of OPA.                                |
 | `detect_extensions` | `['rego']`                           | Les extensions qui déclenchent ce module.                                      |
 | `detect_files`      | `[]`                                 | Les fichiers qui activent ce module.                                           |
 | `detect_folders`    | `[]`                                 | Les dossiers qui activent ce module.                                           |

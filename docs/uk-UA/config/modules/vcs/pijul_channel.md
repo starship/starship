@@ -15,4 +15,4 @@
 | `format`            | `'on [$symbol$channel]($style) '` | Формат модуля.                                                              |
 | `truncation_length` | `2^63 - 1`                        | Скорочує назву каналу pijul до `N` графем                                   |
 | `truncation_symbol` | `'…'`                             | Символ, що використовується для позначення назви гілки, яка була скорочена. |
-| `disabled`          | `true`                            | Вимикає модуль `pijul`.                                                     |
+| `disabled`          | `true`                            | Disables the `pijul_channel` module.                                        |

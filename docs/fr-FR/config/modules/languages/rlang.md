@@ -16,12 +16,12 @@ The `rlang` module shows the currently installed version of [R](https://www.r-pr
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
 | `format`            | `'via [$symbol($version )]($style)'` | Format du module.                                                              |
 | `version_format`    | `'v${raw}'`                          | Le format de la version. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbole`           | `'📐'`                               | Une chaîne de caractères représentant le symbole de R.                         |
+| `symbole`           | `'📐 '`                              | Une chaîne de caractères représentant le symbole de R.                         |
 | `style`             | `'blue bold'`                        | Le style pour le module.                                                       |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Les extensions qui déclenchent ce module                                       |
 | `detect_files`      | `['DESCRIPTION']`                    | Quels fichiers devraient activer ce module                                     |
 | `detect_folders`    | `['.Rproj.user']`                    | Quels dossiers devraient activer ce module                                     |
-| `disabled`          | `false`                              | Disables the `r` module.                                                       |
+| `disabled`          | `false`                              | Disables the `rlang` module.                                                   |
 
 ### Variables
 

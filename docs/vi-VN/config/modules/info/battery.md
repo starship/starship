@@ -1,7 +1,7 @@
 # Battery
 
 The `battery` module shows how charged the device's battery is and its current charging status.
-Module chỉ được nhìn thấy khi pin của thiết bị dưới 10%.
+By default, the module is visible when the device's battery is at or below 10%; configure `display` to change the threshold.
 
 ### Các tuỳ chọn
 

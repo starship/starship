@@ -25,7 +25,7 @@ The `nim` module shows the currently installed version of [Nim](https://nim-lang
 
 | 変数      | 設定例      | 説明                      |
 | ------- | -------- | ----------------------- |
-| version | `v1.2.0` | The version of `nimc`   |
+| version | `v1.2.0` | The version of `nim`    |
 | symbol  |          | オプション `symbol` の値をミラーする |
 | style\* |          | オプション `style` の値をミラーする  |
 

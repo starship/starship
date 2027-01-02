@@ -27,7 +27,7 @@ The `localip` module shows the IPv4 address of the primary network interface.
 ### 範例
 
 ```toml
-# ~/.config/starship.toml
+# ~/.config/starship/config.toml
 
 [localip]
 ssh_only = false

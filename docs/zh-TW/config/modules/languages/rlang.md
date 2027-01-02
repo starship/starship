@@ -17,12 +17,12 @@ any of the following conditions are met:
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | 此模組的格式。                                                                   |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符號`                | `'📐'`                               | A format string representing the symbol of R.                             |
+| `符號`                | `'📐 '`                              | A format string representing the symbol of R.                             |
 | `style`             | `'blue bold'`                        | 這個模組的風格。                                                                  |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | 應觸發此模組的副檔名。                                                               |
 | `detect_files`      | `['DESCRIPTION']`                    | 應觸發此模組的檔案名稱。                                                              |
 | `detect_folders`    | `['.Rproj.user']`                    | 應觸發此模組的資料夾名稱。                                                             |
-| `disabled`          | `false`                              | Disables the `r` module.                                                  |
+| `disabled`          | `false`                              | Disables the `rlang` module.                                              |
 
 ### 變數
 

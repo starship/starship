@@ -14,7 +14,7 @@ The `git_metrics` module will show the number of added and deleted lines in the 
 | `only_nonzero_diffs` | `true`                                                       | Render status only for changed items.                                                                                         |
 | `format`             | `'([+$added]($added_style) )([-$deleted]($deleted_style) )'` | 组件格式化模板。                                                                                                                      |
 | `disabled`           | `true`                                                       | Disables the `git_metrics` module.                                                                                            |
-| `ignore_submodules`  | `false`                                                      | 忽略子模块的更改                                                                                                                      |
+| `ignore_submodules`  | `false`                                                      | Ignore changes to submodules (only applies when the Git executable is used)                                                   |
 | `mode`               | `"all"`                                                      | Controls how changes are counted: `"unstaged"` counts only unstaged changes; `"all"` counts both staged and unstaged changes. |
 
 ### 变量

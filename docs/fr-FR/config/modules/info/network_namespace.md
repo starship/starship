@@ -5,12 +5,12 @@ This uses `ip netns identify` to get the network namespace, so only network name
 
 ### Options
 
-| Option     | Défaut                          | Description                                                       |
-| ---------- | ------------------------------- | ----------------------------------------------------------------- |
-| `format`   | `'[$symbol \[$name\]]($style)'` | Format du module.                                                 |
-| `symbole`  | `'🛜 '`                         | The symbol used before the network namespace (defaults to empty). |
-| `style`    | `'blue bold dimmed'`            | Le style pour le module.                                          |
-| `disabled` | `false`                         | Disables the `netns` module.                                      |
+| Option     | Défaut                           | Description                                   |
+| ---------- | -------------------------------- | --------------------------------------------- |
+| `format`   | `'[$symbol \[$name\]]($style) '` | Format du module.                             |
+| `symbole`  | `'🛜'`                           | The symbol used before the network namespace. |
+| `style`    | `'blue bold dimmed'`             | Le style pour le module.                      |
+| `disabled` | `false`                          | Disables the `netns` module.                  |
 
 ### Variables
 
@@ -27,5 +27,5 @@ This uses `ip netns identify` to get the network namespace, so only network name
 
 [netns]
 style = 'bold yellow'
-symbol = '🌐 '
+symbol = '🌐'
 ```

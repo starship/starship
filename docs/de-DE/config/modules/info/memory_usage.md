@@ -14,7 +14,7 @@ Standardmäßig wird die swap-Nutzung angezeigt, wenn der gesamte System-swap ni
 | `threshold` | `75`                                      | Speicherauslastung ausblenden, wenn sie unter diesem Prozentsatz ist. |
 | `format`    | `'via $symbol[$ram( \| $swap)]($style) '` | Das Format für das Modul.                                             |
 | `Symbol`    | `'🐏 '`                                   | Symbol das vor der Speicherauslastung angezeigt wird.                 |
-| `style`     | `'bold dimmed white'`                     | Stil für dieses Modul.                                                |
+| `style`     | `'white bold dimmed'`                     | Stil für dieses Modul.                                                |
 | `disabled`  | `true`                                    | Deaktiviert das `memory_usage`-Modul.                                 |
 
 ### Variables

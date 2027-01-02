@@ -17,12 +17,12 @@ any of the following conditions are met:
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | Định dạng cho module.                                                     |
 | `version_format`    | `'v${raw}'`                          | The version format. Available vars are `raw`, `major`, `minor`, & `patch` |
-| `symbol`            | `'📐'`                               | A format string representing the symbol of R.                             |
+| `symbol`            | `'📐 '`                              | A format string representing the symbol of R.                             |
 | `style`             | `'blue bold'`                        | Kiểu cho module.                                                          |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Những tiện ích mở rộng nào sẽ kích hoạt mô-đun này                        |
 | `detect_files`      | `['DESCRIPTION']`                    | Tên tệp nào sẽ kích hoạt mô-đun này                                       |
 | `detect_folders`    | `['.Rproj.user']`                    | Thư mục nào sẽ kích hoạt mô-đun này                                       |
-| `disabled`          | `false`                              | Disables the `r` module.                                                  |
+| `disabled`          | `false`                              | Disables the `rlang` module.                                              |
 
 ### Các biến
 

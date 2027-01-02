@@ -16,12 +16,12 @@ By default the `ruby` module shows the currently installed version of [Ruby](htt
 | ------------------- | ------------------------------------ | ---------------------------------------------------------- |
 | `format`            | `'via [$symbol($version )]($style)'` | 组件格式化模板。                                                   |
 | `version_format`    | `'v${raw}'`                          | 版本格式 Available vars are `raw`, `major`, `minor`, & `patch` |
-| `符号`                | `'📐'`                               | A format string representing the symbol of R.              |
+| `符号`                | `'📐 '`                              | A format string representing the symbol of R.              |
 | `style`             | `'blue bold'`                        | 此组件的样式。                                                    |
 | `detect_extensions` | `['R', 'Rd', 'Rmd', 'Rproj', 'Rsx']` | Which extensions should trigger this module                |
 | `detect_files`      | `['DESCRIPTION']`                    | Which filenames should trigger this module                 |
 | `detect_folders`    | `['.Rproj.user']`                    | Which folders should trigger this module                   |
-| `disabled`          | `false`                              | Disables the `r` module.                                   |
+| `disabled`          | `false`                              | Disables the `rlang` module.                               |
 
 ### 变量
 

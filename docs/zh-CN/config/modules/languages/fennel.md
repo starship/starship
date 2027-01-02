@@ -1,9 +1,15 @@
 # Fennel
 
 The `fennel` module shows the currently installed version of [Fennel](https://fennel-lang.org).
-默认情况下，此组件将在满足以下任意条件时显示：
+When enabled, the module will be shown if any of the following conditions are met:
 
 - The current directory contains a file with the `.fnl` extension
+
+> [!WARNING]
+> The legacy `detect_extentions` typo alias has been removed. Use `detect_extensions` instead.
+
+> [!TIP] This module is disabled by default.
+> 若要启用此组件，请在配置文件中设置 `disable` 字段为 `false`。
 
 ### 配置项
 
@@ -34,5 +40,6 @@ The `fennel` module shows the currently installed version of [Fennel](https://fe
 # ~/.config/starship.toml
 
 [fennel]
+disabled = false
 symbol = '⫰ '
 ```

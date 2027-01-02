@@ -74,9 +74,9 @@
 
 Наступні змінні можуть використовуватись в `conflicted`, `ahead`, `behind`, `untracked`, `stashed`, `modified`, `staged`, `renamed`, `deleted`, `typechanged`, `worktree_added`, `worktree_deleted`, `worktree_modified`, `worktree_typechanged`, `index_added`, `index_deleted`, `index_modified` та `index_typechanged`:
 
-| Змінна  | Опис                     |
-| ------- | ------------------------ |
-| `count` | Показує кількість файлів |
+| Змінна  | Опис                                                                                |
+| ------- | ----------------------------------------------------------------------------------- |
+| `count` | Number of affected files, or commits for `ahead`/`behind`, or stashes for `stashed` |
 
 ### Приклад
 

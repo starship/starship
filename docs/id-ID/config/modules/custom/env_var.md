@@ -1,10 +1,16 @@
 # Variabel Environment
 
-The `env_var` module displays the current value of a selected environment variables.
-Modul hanya akan aktif jika beberapa syarat berikut telah terpenuhi:
+The `env_var` module displays the current value of a selected environment variable.
+A variable is selected by the `variable` configuration option, or for a named module such as
+`[env_var.USER]` by the module name when `variable` is not set. The module will be shown only if
+any of the following conditions are met:
 
-- Opsi konfigurasi `variable` cocok dengan variabel environment yang ada
-- Opsi konfigurasi `variable` tidak didefinisikan, tapi opsi konfigurasi `default` yang didefinisikan
+- The selected environment variable is defined
+- The selected environment variable is not defined, but the `default` configuration option is
+
+> [!WARNING]
+> The legacy single-instance `[env_var]` configuration is no longer supported.
+> Define each environment variable as a named instance, such as `[env_var.SHELL]`.
 
 > [!TIP]
 > The order in which env_var modules are shown can be individually set by including
@@ -52,7 +58,7 @@ Modul hanya akan aktif jika beberapa syarat berikut telah terpenuhi:
 ```toml
 # ~/.config/starship.toml
 
-[env_var]
+[env_var.SHELL]
 variable = 'SHELL'
 default = 'unknown shell'
 ```

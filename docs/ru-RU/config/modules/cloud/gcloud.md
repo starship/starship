@@ -8,15 +8,15 @@ When the module is enabled it will always be active, unless `detect_env_vars` ha
 
 ### Опции
 
-| Параметр          | По умолчанию                                             | Описание                                                         |
-| ----------------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
-| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | Формат модуля.                                                   |
-| `symbol`          | `'☁️  '`                                                 | The symbol used before displaying the current GCP profile.       |
-| `region_aliases`  | `{}`                                                     | Table of region aliases to display in addition to the GCP name.  |
-| `project_aliases` | `{}`                                                     | Table of project aliases to display in addition to the GCP name. |
-| `detect_env_vars` | `[]`                                                     | Which environmental variables should trigger this module         |
-| `style`           | `'bold blue'`                                            | Стиль модуля.                                                    |
-| `disabled`        | `false`                                                  | Disables the `gcloud` module.                                    |
+| Параметр          | По умолчанию                                             | Описание                                                        |
+| ----------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `format`          | `'on [$symbol$account(@$domain)(\($region\))]($style) '` | Формат модуля.                                                  |
+| `symbol`          | `'☁️  '`                                                 | The symbol used before displaying the current GCP profile.      |
+| `region_aliases`  | `{}`                                                     | Table of region aliases to display instead of the GCP region.   |
+| `project_aliases` | `{}`                                                     | Table of project aliases to display instead of the GCP project. |
+| `detect_env_vars` | `[]`                                                     | Which environmental variables should trigger this module        |
+| `style`           | `'bold blue'`                                            | Стиль модуля.                                                   |
+| `disabled`        | `false`                                                  | Disables the `gcloud` module.                                   |
 
 ### Переменные
 

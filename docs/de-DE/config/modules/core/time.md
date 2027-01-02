@@ -1,7 +1,7 @@
 # Uhrzeit
 
 Das `time` Modul zeigt die aktuelle **lokale** Zeit an.
-Der `format` Wert wird von der crate [`chrono`](https://crates.io/crates/chrono) benutzt um die Zeit zu formatieren. Schau dir [die chrono strftime Dokumentation](https://docs.rs/chrono/0.4.7/chrono/format/strftime/index.html) an, um die möglichen Optionen zu sehen.
+The `time_format` configuration value is used by the [`jiff`](https://crates.io/crates/jiff) crate to control how the time is displayed. Schau dir [die chrono strftime Dokumentation](https://docs.rs/chrono/0.4.7/chrono/format/strftime/index.html) an, um die möglichen Optionen zu sehen.
 
 > [!TIP] This module is disabled by default.
 > Setze in deiner Konfiguration `disabled` auf `false` um es zu aktivieren.

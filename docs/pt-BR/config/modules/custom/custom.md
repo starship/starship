@@ -10,6 +10,10 @@ Esses módulos serão mostrados se alguma das seguintes condições for atendida
 - The `when` command returns 0
 - The current Operating System (std::env::consts::OS) matches with `os` field if defined.
 
+> [!WARNING]
+> The legacy `files`, `extensions`, and `directories` options have been removed.
+> Use `detect_files`, `detect_extensions`, and `detect_folders` instead.
+
 > [!TIP]
 > Multiple custom modules can be defined by using a `.`.
 

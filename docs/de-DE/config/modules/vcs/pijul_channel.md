@@ -14,4 +14,4 @@ The `pijul_channel` module shows the active channel of the repo in your current 
 | `format`            | `'on [$symbol$channel]($style) '` | Das Format für das Modul.                                                            |
 | `truncation_length` | `2^63 - 1`                        | Truncates the pijul channel name to `N` graphemes                                    |
 | `truncation_symbol` | `'…'`                             | The symbol used to indicate a branch name was truncated.                             |
-| `disabled`          | `true`                            | Disables the `pijul` module.                                                         |
+| `disabled`          | `true`                            | Disables the `pijul_channel` module.                                                 |

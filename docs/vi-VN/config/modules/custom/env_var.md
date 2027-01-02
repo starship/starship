@@ -1,10 +1,16 @@
 # Biến môi trường
 
-The `env_var` module displays the current value of a selected environment variables.
-Mô đun sẽ được hiển thị chỉ khi bất kì điều kiện nào sau đây thỏa mãn:
+The `env_var` module displays the current value of a selected environment variable.
+A variable is selected by the `variable` configuration option, or for a named module such as
+`[env_var.USER]` by the module name when `variable` is not set. The module will be shown only if
+any of the following conditions are met:
 
-- Tùy chọn `variable` khớp với mootjj biến môi trường tồn tại
-- Tùy chọn `variable` không được định nghĩa, nhưng tùy chọn `default` là
+- The selected environment variable is defined
+- The selected environment variable is not defined, but the `default` configuration option is
+
+> [!WARNING]
+> The legacy single-instance `[env_var]` configuration is no longer supported.
+> Define each environment variable as a named instance, such as `[env_var.SHELL]`.
 
 > [!TIP]
 > The order in which env_var modules are shown can be individually set by including
@@ -52,7 +58,7 @@ Mô đun sẽ được hiển thị chỉ khi bất kì điều kiện nào sau 
 ```toml
 # ~/.config/starship.toml
 
-[env_var]
+[env_var.SHELL]
 variable = 'SHELL'
 default = 'unknown shell'
 ```

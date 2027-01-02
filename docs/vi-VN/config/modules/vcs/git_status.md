@@ -74,9 +74,9 @@ Các biến sau có thể được sử dụng trong `diverged`:
 
 The following variables can be used in `conflicted`, `ahead`, `behind`, `untracked`, `stashed`, `modified`, `staged`, `renamed`, `deleted`, `typechanged`, `worktree_added`, `worktree_deleted`, `worktree_modified`, `worktree_typechanged`, `index_added`, `index_deleted`, `index_modified`, and `index_typechanged`:
 
-| Biến    | Mô tả                         |
-| ------- | ----------------------------- |
-| `count` | Hiển thị số lượng các tệp tin |
+| Biến    | Mô tả                                                                               |
+| ------- | ----------------------------------------------------------------------------------- |
+| `count` | Number of affected files, or commits for `ahead`/`behind`, or stashes for `stashed` |
 
 ### Ví dụ
 
