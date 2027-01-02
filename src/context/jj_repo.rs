@@ -96,11 +96,16 @@ impl JJRepo {
     pub fn current_change(&self, context: &Context) -> Option<&CurrentChange> {
         self.current_change
             .get_or_init(|| {
-                let res = context.exec_cmd("jj", &[
-                    "--color".as_ref(),
+                let res = context.command("jj").in_empty_dir().args([
+                    std::ffi::OsStr::new("--color"),
                     "never".as_ref(),
                     // Will search for diffs and such normally but not update the underlying repository
                     "--no-integrate-operation".as_ref(),
+                    // Disable signing so untrusted repo-local signing config cannot execute commands
+                    "--config".as_ref(),
+                    "signing.behavior=drop".as_ref(),
+                    "--config".as_ref(),
+                    "signing.backend=none".as_ref(),
                     "--no-pager".as_ref(),
                     "--quiet".as_ref(),
                     "--repository".as_ref(),
@@ -165,7 +170,7 @@ impl JJRepo {
                             ),
                         ),
                     )"#.as_ref(),
-                ])?;
+                ]).run().ok()?;
 
                 #[derive(Deserialize)]
                 struct RawOutput<'o> {
@@ -432,6 +437,22 @@ pub fn mock_jj_cmd(s: &str) -> Option<crate::utils::CommandOutput> {
     if !s.contains("show @") {
         panic!("Found non-mocked JJ command: {s}");
     }
+    assert!(
+        s.contains("--no-integrate-operation"),
+        "JJ prompt probe must pass --no-integrate-operation: {s}"
+    );
+    assert!(
+        !s.contains("--ignore-working-copy"),
+        "JJ prompt probe should not pass --ignore-working-copy: {s}"
+    );
+    assert!(
+        s.contains("--config signing.behavior=drop"),
+        "JJ prompt probe must pass --config signing.behavior=drop: {s}"
+    );
+    assert!(
+        s.contains("--config signing.backend=none"),
+        "JJ prompt probe must pass --config signing.backend=none: {s}"
+    );
 
     // Voluntarily unformatted to allow easy modifications that don't conflict all the time
     // and to make each outputs formatted the same for easier reading
@@ -605,7 +626,8 @@ pub fn mock_jj_cmd(s: &str) -> Option<crate::utils::CommandOutput> {
 
 #[cfg(test)]
 mod tests {
-    use super::Bookmark;
+    use super::{Bookmark, JJRepo};
+    use crate::test::default_context;
 
     #[test]
     fn test_bookmark_methods() {
@@ -622,5 +644,12 @@ mod tests {
         check_bookmark("name*", "name", None, true);
         check_bookmark("name@remote", "name", Some("remote"), false);
         check_bookmark("name@remote*", "name", Some("remote"), true);
+    }
+
+    #[test]
+    fn test_current_change_disables_signing() {
+        let context = default_context();
+        let repo = JJRepo::with_root(JJRepo::BASE.into());
+        assert!(repo.current_change(&context).is_some());
     }
 }
