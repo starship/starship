@@ -46,13 +46,23 @@ starship_precmd_pre() {
     fi
 
     # If no command ran since the last prompt (for example Enter on an empty
-    # line), clear the status of the previous command.
+    # line), clear the status of the previous command. Ctrl-C at an empty
+    # prompt also leaves no start time, but bash sets 130; keep it so the
+    # status module can still show the interrupt.
     if [[ -z "${STARSHIP_START_TIME-}" ]]; then
-        cmd_status=0
-        pipe_status=(0)
+        if [[ $cmd_status -eq 130 && $cmd_status != "${STARSHIP_CMD_STATUS-}" ]]; then
+            pipe_status=(130)
+        else
+            cmd_status=0
+            pipe_status=(0)
+        fi
     fi
 
-    export STARSHIP_CMD_STATUS=$cmd_status STARSHIP_PIPE_STATUS=("${pipe_status[@]}")
+    # Assign before exporting: bash 3.2 drops an array declared directly with
+    # `export ARR=(...)` inside a function when the function returns.
+    STARSHIP_CMD_STATUS=$cmd_status
+    STARSHIP_PIPE_STATUS=("${pipe_status[@]}")
+    export STARSHIP_CMD_STATUS STARSHIP_PIPE_STATUS
 
     # Due to a bug in certain Bash versions, any external process launched
     # inside $PROMPT_COMMAND will be reported by `jobs` as a background job:

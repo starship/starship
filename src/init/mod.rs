@@ -356,6 +356,10 @@ starship_precmd_post
 # Press Enter on an empty line, then draw the prompt.
 starship_precmd_pre
 starship_precmd_post
+# Ctrl-C at an empty prompt sets $? to 130 and starts no command.
+_starship_set_return 130
+starship_precmd_pre
+starship_precmd_post
 # Exit cleanly so the test also runs against the old script, where the
 # status from `false` is still set and the assertions below should fail.
 exit 0
@@ -383,10 +387,12 @@ exit 0
             .filter(|args| args.contains("--status="))
             .collect();
 
-        assert_eq!(prompts.len(), 3, "{}", output.stderr);
+        assert_eq!(prompts.len(), 4, "{}", output.stderr);
         assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
         assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
         assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
+        assert!(prompts[3].contains("--status=130"), "{}", prompts[3]);
+        assert!(prompts[3].contains("--pipestatus=130"), "{}", prompts[3]);
     }
 
     #[test]
@@ -404,6 +410,11 @@ starship_fake() {{
 # Hide BASH_VERSION so the script takes the DEBUG trap branch on any bash
 # version, including 4.4 and newer.
 unset BASH_VERSION
+# Bash before 4.4 loses PIPESTATUS before the DEBUG trap runs, so pipeline
+# status cannot be checked on those versions.
+if (( BASH_VERSINFO[0] < 4 || ( BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4 ) )); then
+    echo OLD_PIPESTATUS >&2
+fi
 {init}
 # Keep the DEBUG trap installed: it fires on the prompt functions below, the
 # same way it fires when bash runs PROMPT_COMMAND and an empty command line.
@@ -422,6 +433,12 @@ true | false | true
 starship_precmd_pre
 starship_precmd_post
 # Press Enter on an empty line, then draw the prompt.
+starship_precmd_pre
+starship_precmd_post
+# Ctrl-C at an empty prompt sets $? to 130 and starts no command. Stop the
+# trap first so the setup command itself does not start the timer.
+trap - DEBUG
+_starship_set_return 130
 starship_precmd_pre
 starship_precmd_post
 # Exit cleanly so the test also runs against the old script, where the
@@ -446,13 +463,17 @@ exit 0
             .filter(|args| args.contains("--status="))
             .collect();
 
-        assert_eq!(prompts.len(), 5, "{}", output.stderr);
+        assert_eq!(prompts.len(), 6, "{}", output.stderr);
         assert!(prompts[0].contains("--status=0"), "{}", prompts[0]);
         assert!(prompts[1].contains("--status=1"), "{}", prompts[1]);
         assert!(prompts[2].contains("--status=0"), "{}", prompts[2]);
         assert!(prompts[2].contains("--pipestatus=0"), "{}", prompts[2]);
-        assert!(prompts[3].contains("--pipestatus=0 1 0"), "{}", prompts[3]);
+        if !output.stderr.contains("OLD_PIPESTATUS") {
+            assert!(prompts[3].contains("--pipestatus=0 1 0"), "{}", prompts[3]);
+        }
         assert!(prompts[4].contains("--status=0"), "{}", prompts[4]);
         assert!(prompts[4].contains("--pipestatus=0"), "{}", prompts[4]);
+        assert!(prompts[5].contains("--status=130"), "{}", prompts[5]);
+        assert!(prompts[5].contains("--pipestatus=130"), "{}", prompts[5]);
     }
 }
