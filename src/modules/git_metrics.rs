@@ -306,7 +306,8 @@ fn diff_two_opt(
             find,
         )
         .ok()?;
-    let mut diff_platform = gix::object::blob::diff::Platform::new(cache);
+    let mut diff_platform =
+        gix::object::blob::diff::Platform::new(cache).strip_line_terminators(true);
     diff_platform.line_counts().ok().flatten()
 }
 
@@ -397,9 +398,10 @@ mod tests {
     fn reduced_trust_falls_back_to_gix_for_metrics() -> io::Result<()> {
         for use_git_executable in [false, true] {
             let repo_dir = create_repo_with_commit(COMMON_GIT_PROVIDERS[0])?;
+            // The native diff ignores the final newline when comparing lines.
             write_file(
                 repo_dir.path().join("the_file"),
-                "First Line\nSecond Line\nThird Line\nAdded line\n",
+                "First Line\nSecond Line\nAdded line\nThird Line",
             )?;
 
             let actual = ModuleRenderer::new("git_metrics")
