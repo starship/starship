@@ -335,9 +335,7 @@ fn diff_two_opt(
             find,
         )
         .ok()?;
-    let mut diff_platform = gix::object::blob::diff::Platform {
-        resource_cache: cache,
-    };
+    let mut diff_platform = gix::object::blob::diff::Platform::new(cache);
     diff_platform.line_counts().ok().flatten()
 }
 
@@ -428,9 +426,10 @@ mod tests {
     fn reduced_trust_falls_back_to_gix_for_metrics() -> io::Result<()> {
         for use_git_executable in [false, true] {
             let repo_dir = create_repo_with_commit(COMMON_GIT_PROVIDERS[0])?;
+            // Like Git, count removing only the final newline as replacing the last line.
             write_file(
                 repo_dir.path().join("the_file"),
-                "First Line\nSecond Line\nThird Line\nAdded line\n",
+                "First Line\nSecond Line\nThird Line",
             )?;
 
             let actual = ModuleRenderer::new("git_metrics")
@@ -446,7 +445,7 @@ mod tests {
                 .git_trust(gix::sec::Trust::Reduced)
                 .collect();
 
-            assert_eq!(actual.as_deref(), Some("+1/-0"));
+            assert_eq!(actual.as_deref(), Some("+1/-1"));
             repo_dir.close()?;
         }
         Ok(())
