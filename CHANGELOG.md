@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.0.0](https://github.com/starship/starship/compare/v1.28.0...v2.0.0) (2027-01-02)
+
+### Features
+
+* **BREAKING:** support ai-statusline universally with agy and copilot-cli (#8046) ([10f1f62](https://github.com/starship/starship/commit/10f1f622225208ad6973758ef28aa131425834a6))
+* **BREAKING:** remove legacy compatibility configuration options (#8024) ([4ce7fb3](https://github.com/starship/starship/commit/4ce7fb3596c772a49aead3152cfef07d247e0b98))
+* **BREAKING:** prefer xdg config and cache locations (#8007) ([3e15e6d](https://github.com/starship/starship/commit/3e15e6d897b3d5923965e1ab635b279949e06c15))
+* **cmd_duration:** **BREAKING:** allow adjusting duration format (#7933) ([f57d5e6](https://github.com/starship/starship/commit/f57d5e6eed101c4b1c5c4a1b90d7f7182c8ec071))
+* **env_var:** add unsafe_no_escape to avoid escaping env values (#7958) ([c112987](https://github.com/starship/starship/commit/c1129871f6adafcb33cf9102868abf9f3aa51478))
+* **git_metrics:** add setting for `unstaged` and `all` modes (#7019) ([9e5337a](https://github.com/starship/starship/commit/9e5337aee07278a0c7ec2d282c1de66cf9b03692))
+
+### Bug Fixes
+
+* **config:** guard UTF-8 hex colors, missing tables, and stale prev_fg/prev_bg (#8020) ([fb1272e](https://github.com/starship/starship/commit/fb1272e737c8a049045e1335b188fde0ca3b9007))
+* **dotnet:** apply global.json rollForward in heuristic (#7916) ([1b339cf](https://github.com/starship/starship/commit/1b339cf92a8c177ab4feb3596b5782455ecdd159))
+* **package:** read Gradle version from build files with CRLF line endings (#7959) ([31433e4](https://github.com/starship/starship/commit/31433e43ff2afd5a3cacf62944c9cf9a31f61f76))
+* **security:** isolate erlang/elixir probes and harden nimble parsing (#7991) ([0b9c6b0](https://github.com/starship/starship/commit/0b9c6b0643738603475aed2a887e0be8e620d217))
+* **status:** treat $symbol as content in conditional groups (#7960) ([adeae9b](https://github.com/starship/starship/commit/adeae9bdfd7a6b570f5b6b186a2c96717fa4f50f))
+* **windows:** clear HANDLE_FLAG_INHERIT on starship stdio handles (#7973) ([0bd58c7](https://github.com/starship/starship/commit/0bd58c793166997c94e0271f8dfc634930895280))
+* **hostname:** treat $ssh_symbol as content in conditional groups (#7982) ([566f346](https://github.com/starship/starship/commit/566f3465e2ba20206882e61453370f8fb0f81a95))
+* replace yaml-rust2 with serde-saphyr (#7945) ([4f6c71b](https://github.com/starship/starship/commit/4f6c71b0a2a9969ea2cc3ec35a7294c2442b4417))
+
+### Performance Improvements
+
+* **windows:** Improve exe lookup and resolve scoop shim paths (#7586) ([65728ed](https://github.com/starship/starship/commit/65728ed813f583f93f10de270fbb06b4b16ccd53))
+
+### Miscellaneous
+
+* **print:** plan to table (#7939) ([b979ef7](https://github.com/starship/starship/commit/b979ef7aacca527904716ebac3cc5fb047abbe9e))
+* use shared re-usable structs for common config options (#7915) ([d0df99e](https://github.com/starship/starship/commit/d0df99e9e7de679cb264886dbd403d3ec7f981aa))
+* various documentation fixes (#8022) ([5fa19fb](https://github.com/starship/starship/commit/5fa19fbf62af5793ce50e9bd648b484f54a08447))
+* add builder api for command launches (#8014) ([a3388f6](https://github.com/starship/starship/commit/a3388f68ab15f29eceb31db4cc994d0dc55212bb))
+* consolidate registration of modules (#7938) ([91a1010](https://github.com/starship/starship/commit/91a1010f5c1de12b3df4c136bc33440431b406a0))
+* unignore lockfile in git (#7946) ([14a66c9](https://github.com/starship/starship/commit/14a66c9681b725b7f500be1f5d156d6829761c4d))
+
 ## [1.28.0](https://github.com/starship/starship/compare/v1.27.0...v1.28.0) (2026-12-06)
 
 
