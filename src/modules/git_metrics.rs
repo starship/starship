@@ -306,9 +306,7 @@ fn diff_two_opt(
             find,
         )
         .ok()?;
-    let mut diff_platform = gix::object::blob::diff::Platform {
-        resource_cache: cache,
-    };
+    let mut diff_platform = gix::object::blob::diff::Platform::new(cache);
     diff_platform.line_counts().ok().flatten()
 }
 
