@@ -136,6 +136,10 @@ proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 name = "config_loading"
 harness = false
 
+[[bench]]
+name = "scan_dir"
+harness = false
+
 [profile.release]
 codegen-units = 1
 lto = true
