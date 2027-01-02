@@ -320,4 +320,39 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn pwsh_transient_prompt_prepends_erase_display() {
+        // PSReadLine's InvokePrompt redraw behavior cannot be exercised in cross-platform
+        // Rust unit tests, so verify the init script preserves the two required guards.
+        let transient_branch_start = PWSH_INIT
+            .find("$promptText = if ($script:TransientPrompt)")
+            .expect("PWSH_INIT should render transient prompt inside prompt");
+        let extra_line_count_pos = PWSH_INIT
+            .find("Set-PSReadLineOption -ExtraPromptLineCount")
+            .expect("PWSH_INIT should update ExtraPromptLineCount");
+        let transient_branch = &PWSH_INIT[transient_branch_start..extra_line_count_pos];
+        assert!(
+            transient_branch.contains(r#""$([char]0x1B)[0J$transientText""#),
+            "PWSH_INIT should prepend CSI 0J to the transient prompt before PSReadLine repaints"
+        );
+
+        let enable_start = PWSH_INIT
+            .find("function Enable-TransientPrompt")
+            .expect("PWSH_INIT should define Enable-TransientPrompt");
+        let disable_start = PWSH_INIT
+            .find("function Disable-TransientPrompt")
+            .expect("PWSH_INIT should define Disable-TransientPrompt");
+        let enable_fn = &PWSH_INIT[enable_start..disable_start];
+        let finally_pos = enable_fn
+            .find("} finally {")
+            .expect("Enable-TransientPrompt should have a finally block");
+        let accept_line_pos = enable_fn
+            .find("[Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()")
+            .expect("Enable-TransientPrompt should call AcceptLine");
+        assert!(
+            enable_fn[finally_pos..accept_line_pos].contains("$script:TransientPrompt = $false"),
+            "Enable-TransientPrompt finally block should reset $script:TransientPrompt before AcceptLine"
+        );
+    }
 }
