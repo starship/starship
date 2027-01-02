@@ -20,6 +20,12 @@ starship_preexec() {
     # Save previous command's last argument, otherwise it will be set to "starship_preexec"
     local PREV_LAST_ARG=$1
 
+    # The DEBUG trap also fires for the prompt command itself. Ignore it, so an
+    # empty command line does not look like a command that set the start time.
+    case "${BASH_COMMAND-}" in
+        starship_precmd|starship_precmd_pre|starship_precmd_post) return ;;
+    esac
+
     # Avoid restarting the timer for commands in the same pipeline
     if [ "${STARSHIP_PREEXEC_READY:-}" = "true" ]; then
         STARSHIP_PREEXEC_READY=false
@@ -31,13 +37,32 @@ starship_preexec() {
 
 starship_precmd_pre() {
     # Save the status, because commands in this pipeline will change $?
-    export STARSHIP_CMD_STATUS=$? STARSHIP_PIPE_STATUS=("${PIPESTATUS[@]}")
+    local cmd_status=$? pipe_status=("${PIPESTATUS[@]}")
     if [[ ${BLE_ATTACHED-} && ${#BLE_PIPESTATUS[@]} -gt 0 ]]; then
-        STARSHIP_PIPE_STATUS=("${BLE_PIPESTATUS[@]}")
+        pipe_status=("${BLE_PIPESTATUS[@]}")
     fi
     if [[ -n "${BP_PIPESTATUS-}" ]] && [[ "${#BP_PIPESTATUS[@]}" -gt 0 ]]; then
-        STARSHIP_PIPE_STATUS=("${BP_PIPESTATUS[@]}")
+        pipe_status=("${BP_PIPESTATUS[@]}")
     fi
+
+    # If no command ran since the last prompt (for example Enter on an empty
+    # line), clear the status of the previous command. Ctrl-C at an empty
+    # prompt also leaves no start time, but bash sets 130; keep it so the
+    # status module can still show the interrupt.
+    if [[ -z "${STARSHIP_START_TIME-}" ]]; then
+        if [[ $cmd_status -eq 130 && $cmd_status != "${STARSHIP_CMD_STATUS-}" ]]; then
+            pipe_status=(130)
+        else
+            cmd_status=0
+            pipe_status=(0)
+        fi
+    fi
+
+    # Assign before exporting: bash 3.2 drops an array declared directly with
+    # `export ARR=(...)` inside a function when the function returns.
+    STARSHIP_CMD_STATUS=$cmd_status
+    STARSHIP_PIPE_STATUS=("${pipe_status[@]}")
+    export STARSHIP_CMD_STATUS STARSHIP_PIPE_STATUS
 
     # Due to a bug in certain Bash versions, any external process launched
     # inside $PROMPT_COMMAND will be reported by `jobs` as a background job:
