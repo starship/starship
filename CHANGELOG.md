@@ -2,6 +2,8 @@
 
 ## [1.28.2](https://github.com/starship/starship/compare/v1.28.1...v1.28.2) (2027-01-02)
 
+**Security**: This release contains fixes for GHSA-jj8w-859x-3rf3, GHSA-mg3p-g5v8-7h22, GHSA-6r83-wv2x-v8mw, GHSA-8vjr-h343-xhwj, GHSA-5p63-fp7g-7x3m, and GHSA-h7w8-gx2v-g947.
+
 ### Bug Fixes
 
 * **git:** preserve line counts and require exact ahead and behind counts ([f496894](https://github.com/starship/starship/commit/f49689454862b0c053dd3505a8a7db6cbb4c4c79))
