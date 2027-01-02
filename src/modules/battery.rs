@@ -6,6 +6,15 @@ use starship_battery as battery;
 
 use crate::formatter::StringFormatter;
 
+use std::time::Duration;
+
+/// How often the battery is read again while a prompt is shown, if the module
+/// is enabled and configured to.
+pub fn period(context: &Context) -> Option<Duration> {
+    let config = BatteryConfig::try_load(context.config.get_module_config("battery"));
+    (!config.disabled && config.refresh).then(|| Duration::from_secs(30))
+}
+
 /// Creates a module for the battery percentage and charging state
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
     let battery_status = get_battery_status(context)?;

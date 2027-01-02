@@ -18,6 +18,7 @@ use crate::module::Module;
 use crate::modules;
 use crate::painted::Painted;
 use crate::parallel;
+use crate::segment::Segment;
 use crate::shadow;
 use crate::utils::wrap_colorseq_for_shell;
 
@@ -167,45 +168,60 @@ pub fn prompt_with_ai_statusline(
     write!(handle, "{}", get_prompt(&context)).unwrap();
 }
 
+/// Shown in place of a prompt by a terminal that cannot draw one.
+pub(crate) const DUMB_TERMINAL_PROMPT: &str = "Starship disabled due to TERM=dumb > ";
+
+/// Whether the terminal is too limited for a prompt, which is also logged.
+pub(crate) fn is_dumb_terminal(context: &Context) -> bool {
+    let dumb = context.get_env("TERM").is_some_and(|term| term == "dumb");
+    if dumb {
+        log::error!("Under a 'dumb' terminal (TERM=dumb).");
+    }
+    dumb
+}
+
 pub fn get_prompt(context: &Context) -> String {
-    let config = &context.root_config;
-    let mut buf = String::new();
-
-    match context.get_env("TERM") {
-        Some(term) if term == "dumb" => {
-            log::error!("Under a 'dumb' terminal (TERM=dumb).");
-            buf.push_str("Starship disabled due to TERM=dumb > ");
-            return buf;
-        }
-        _ => {}
+    if is_dumb_terminal(context) {
+        return DUMB_TERMINAL_PROMPT.to_owned();
     }
 
-    // A workaround for a fish bug (see #739,#279). Applying it to all shells
-    // breaks things (see #808,#824,#834). Should only be printed in fish.
-    if Shell::Fish == context.shell && context.target == Target::Main {
-        buf.push_str("\x1b[J"); // An ASCII control code to clear screen
-    }
-
-    let (formatter, modules) = load_formatter_and_modules(context);
+    let (formatter, modules) = load_formatter_and_modules(context, &context.target);
 
     let selected = formatter.get_variables();
     let plan = Plan::new(context, &selected, &modules);
     let mut rendered = plan.render(|name| modules::handle(name, context));
-    let formatter = formatter.map_variables_to_segments(|variable| {
-        let range = plan.ranges[variable].clone();
-        Some(Ok(rendered[range]
+    compose(context, &context.target, formatter, |variable| {
+        rendered[plan.range(variable)]
             .iter_mut()
             .filter_map(Option::take)
             .flat_map(|module| module.segments)
-            .collect()))
-    });
+            .collect()
+    })
+}
+
+/// The prompt a shell prints for `target`: `formatter`, with the segments of
+/// each of its variables.
+pub(crate) fn compose(
+    context: &Context,
+    target: &Target,
+    formatter: StringFormatter,
+    mut segments: impl FnMut(&str) -> Vec<Segment>,
+) -> String {
+    let mut buf = String::new();
+
+    // A workaround for a fish bug (see #739,#279). Applying it to all shells
+    // breaks things (see #808,#824,#834). Should only be printed in fish.
+    if Shell::Fish == context.shell && *target == Target::Main {
+        buf.push_str("\x1b[J"); // An ASCII control code to clear screen
+    }
 
     let segments = formatter
+        .map_variables_to_segments(|variable| Some(Ok(segments(variable))))
         .parse(None, Some(context))
         .expect("Unexpected error returned in root format variables");
     let painted = Painted::new(&segments, Some(context.width));
 
-    if config.add_newline && context.target != Target::Continuation {
+    if context.root_config.add_newline && *target != Target::Continuation {
         // continuation prompts normally do not include newlines, but they can
         writeln!(buf).unwrap();
     }
@@ -215,7 +231,7 @@ pub fn get_prompt(context: &Context) -> String {
         wrap_colorseq_for_shell(painted.escaped_for(context.shell), context.shell);
     write!(buf, "{shell_wrapped_output}").unwrap();
 
-    if context.target == Target::Right {
+    if *target == Target::Right {
         // right prompts generally do not allow newlines
         buf = buf.replace('\n', "");
     }
@@ -382,7 +398,7 @@ pub fn explain(args: Properties) {
 }
 
 fn compute_modules<'a>(context: &'a Context) -> Vec<Module<'a>> {
-    let (_, modules) = load_formatter_and_modules(context);
+    let (_, modules) = load_formatter_and_modules(context, &context.target);
     Plan::new(context, &modules, &modules)
         .render(|name| modules::handle(name, context))
         .into_iter()
@@ -392,13 +408,17 @@ fn compute_modules<'a>(context: &'a Context) -> Vec<Module<'a>> {
 
 /// Each distinct format variable owns a contiguous range of module results.
 /// Explicit names on either side take precedence over group expansions.
-struct Plan<'a> {
-    names: Vec<Cow<'a, str>>,
+pub(crate) struct Plan<'a> {
+    pub(crate) names: Vec<Cow<'a, str>>,
     ranges: BTreeMap<&'a str, Range<usize>>,
 }
 
 impl<'a> Plan<'a> {
-    fn new(context: &Context, selected: &'a BTreeSet<String>, explicit: &BTreeSet<String>) -> Self {
+    pub(crate) fn new(
+        context: &Context,
+        selected: &'a BTreeSet<String>,
+        explicit: &BTreeSet<String>,
+    ) -> Self {
         let mut plan = Self {
             names: Vec::with_capacity(selected.len()),
             ranges: BTreeMap::new(),
@@ -450,15 +470,24 @@ impl<'a> Plan<'a> {
         }
     }
 
+    /// Where the results of the modules `variable` shows are, among those of
+    /// every module.
+    pub(crate) fn range(&self, variable: &str) -> Range<usize> {
+        self.ranges[variable].clone()
+    }
+
     fn render<T: Send>(&self, render: impl Fn(&str) -> Option<T> + Sync) -> Vec<Option<T>> {
         let _caller = parallel::WORKERS.enter_render();
-        parallel::WORKERS.map(&self.names, |name| {
-            panic::catch_unwind(AssertUnwindSafe(|| render(name))).unwrap_or_else(|_| {
-                log::error!("The {name} module panicked while rendering");
-                None
-            })
-        })
+        parallel::WORKERS.map(&self.names, |name| isolated(name, || render(name)))
     }
+}
+
+/// Renders the module `name`, which shows nothing if it panics.
+pub(crate) fn isolated<T>(name: &str, render: impl FnOnce() -> Option<T>) -> Option<T> {
+    panic::catch_unwind(AssertUnwindSafe(render)).unwrap_or_else(|_| {
+        log::error!("The {name} module panicked while rendering");
+        None
+    })
 }
 
 pub fn format_duration(duration: &Duration) -> String {
@@ -470,12 +499,15 @@ pub fn format_duration(duration: &Duration) -> String {
     }
 }
 
-/// Load the correct formatter for the context (ie left prompt or right prompt)
-/// and the list of all modules used in a format string
-fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>, BTreeSet<String>) {
+/// Load the formatter of `target` (ie left prompt or right prompt) and the
+/// list of all modules used in a format string
+pub(crate) fn load_formatter_and_modules<'a>(
+    context: &'a Context,
+    target: &Target,
+) -> (StringFormatter<'a>, BTreeSet<String>) {
     let config = &context.root_config;
 
-    if context.target == Target::Continuation {
+    if *target == Target::Continuation {
         let cf = &config.continuation_prompt;
         let formatter = StringFormatter::new(cf);
         return match formatter {
@@ -490,9 +522,9 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
         };
     }
 
-    let (left_format_str, right_format_str): (&str, &str) = match context.target {
+    let (left_format_str, right_format_str): (&str, &str) = match target {
         Target::Main | Target::Right => (&config.format, &config.right_format),
-        Target::Profile(ref name) => {
+        Target::Profile(name) => {
             if let Some(lf) = config.get_profile(name) {
                 (lf, "")
             } else {
@@ -507,7 +539,7 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
     let rf = StringFormatter::new(right_format_str);
 
     if let Err(ref e) = lf {
-        let name = if let Target::Profile(ref profile_name) = context.target {
+        let name = if let Target::Profile(profile_name) = target {
             format!("profile.{profile_name}")
         } else {
             "format".to_string()
@@ -525,7 +557,7 @@ fn load_formatter_and_modules<'a>(context: &'a Context) -> (StringFormatter<'a>,
         .flat_map(VariableHolder::get_variables)
         .collect();
 
-    let main_formatter = match context.target {
+    let main_formatter = match target {
         Target::Main | Target::Profile(_) => lf,
         Target::Right => rf,
         Target::Continuation => unreachable!("Continuation prompt should have been handled above"),
@@ -608,7 +640,7 @@ mod test {
             format = "$status$character$jobs$character"
             right_format = "$jobs"
         });
-        let (_, names) = load_formatter_and_modules(&context);
+        let (_, names) = load_formatter_and_modules(&context, &context.target);
         let results = Plan::new(&context, &names, &names).render(|name| match name {
             "jobs" => {
                 let sum = parallel::WORKERS.sum::<_, usize>(&[1, 2], |batch| {
@@ -862,7 +894,7 @@ mod test {
             format = "b"
         });
         context.current_dir = context.root_dir.path().to_owned();
-        let (_, names) = load_formatter_and_modules(&context);
+        let (_, names) = load_formatter_and_modules(&context, &context.target);
         assert_eq!(Plan::new(&context, &names, &names).names, ["custom.a"]);
         assert_eq!(get_prompt(&context), "\na");
     }
@@ -917,7 +949,7 @@ mod test {
         context.env.insert("legacy", "legacy".to_string());
         context.env.insert("a", "a".to_string());
 
-        let (_, names) = load_formatter_and_modules(&context);
+        let (_, names) = load_formatter_and_modules(&context, &context.target);
         assert_eq!(Plan::new(&context, &names, &names).names, ["env_var.a"]);
 
         let expected = String::from("\na");

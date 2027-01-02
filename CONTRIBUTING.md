@@ -24,6 +24,8 @@ If you spot anywhere that we could trim some time or reduce the prompt's workloa
 
 Modules, independent variable lookups, and Git diffs share the worker budget in [`parallel.rs`](src/parallel.rs). A single item stays on the calling thread. Set `STARSHIP_NUM_THREADS=1` to run serially or `0` to use every available core. The default is capped at eight.
 
+`starship prompt --stream` plans both prompts together and draws them as modules finish. [`stream/mod.rs`](src/stream/mod.rs) holds that loop, [`stream/bus.rs`](src/stream/bus.rs) decides when to redraw from what [`stream/timings.rs`](src/stream/timings.rs) kept of the previous prompt, and [`stream/process.rs`](src/stream/process.rs) handles running under a shell. Its tests replay module timings on a simulated clock.
+
 Any styling that is applied to a module is inherited by its segments. Module prefixes and suffixes by default don't have any styling applied to them.
 
 ## Environment Variables and external commands

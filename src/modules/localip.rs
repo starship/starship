@@ -6,6 +6,21 @@ use crate::formatter::StringFormatter;
 
 use std::io::Error;
 use std::net::UdpSocket;
+use std::time::Duration;
+
+/// How often the address is looked up again while a prompt is shown, if it
+/// can show and is configured to.
+pub fn period(context: &Context) -> Option<Duration> {
+    showable(context)?.refresh.then(|| Duration::from_secs(30))
+}
+
+/// The configuration of the module, if it can show at all: enabled, and in an
+/// SSH session if it shows only in one.
+fn showable<'a>(context: &'a Context) -> Option<LocalipConfig<'a>> {
+    let config = LocalipConfig::try_load(context.config.get_module_config("localip"));
+    let session = !config.ssh_only || context.get_env("SSH_CONNECTION").is_some();
+    (!config.disabled && session).then_some(config)
+}
 
 fn get_local_ipv4() -> Result<String, Error> {
     let socket = UdpSocket::bind("0.0.0.0:0")?;
@@ -27,19 +42,10 @@ fn get_local_ipv4() -> Result<String, Error> {
 ///     - `localip.disabled` is false
 ///     - `localip.ssh_only` is false OR the user is currently connected as an SSH session (`$SSH_CONNECTION`)
 pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
-    let mut module = context.new_module("localip");
-    let config: LocalipConfig = LocalipConfig::try_load(module.config);
-
     // As we default to disabled=true, we have to check here after loading our config module,
     // before it was only checking against whatever is in the config starship.toml
-    if config.disabled {
-        return None;
-    }
-
-    let ssh_connection = context.get_env("SSH_CONNECTION");
-    if config.ssh_only && ssh_connection.is_none() {
-        return None;
-    }
+    let config = showable(context)?;
+    let mut module = context.new_module("localip");
 
     let localip = match get_local_ipv4() {
         Ok(ip) => ip,
@@ -80,9 +86,11 @@ pub fn module<'a>(context: &'a Context) -> Option<Module<'a>> {
 
 #[cfg(test)]
 mod tests {
+    use super::{Context, period};
     use crate::modules::localip::get_local_ipv4;
     use crate::test::ModuleRenderer;
     use nu_ansi_term::{Color, Style};
+    use std::time::Duration;
 
     macro_rules! get_localip {
         () => {
@@ -163,6 +171,31 @@ mod tests {
 
         let expected = None;
         assert_eq!(expected, actual);
+    }
+
+    /// Looked up again only where it shows, so that a stream outside an SSH
+    /// session can end.
+    #[test]
+    fn refreshes_only_where_it_can_show() {
+        for (ssh_only, connection, refreshes) in [
+            (true, None, false),
+            (true, Some("something"), true),
+            (false, None, true),
+        ] {
+            let mut renderer = ModuleRenderer::new("localip").config(toml::toml! {
+                [localip]
+                ssh_only = ssh_only
+                disabled = false
+            });
+            if let Some(connection) = connection {
+                renderer = renderer.env("SSH_CONNECTION", connection);
+            }
+            assert_eq!(
+                refreshes.then(|| Duration::from_secs(30)),
+                period(&Context::from(renderer)),
+                "ssh_only = {ssh_only}, SSH_CONNECTION = {connection:?}"
+            );
+        }
     }
 
     fn style() -> Style {

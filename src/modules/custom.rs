@@ -1,6 +1,7 @@
 use std::env;
 use std::fmt::{self, Debug};
 use std::path::Path;
+use std::time::Duration;
 
 use super::{Context, Module, ModuleConfig};
 
@@ -12,6 +13,25 @@ use crate::{
     utils::{CommandError, CommandOutput},
 };
 
+/// How often the custom module `name` runs again while a prompt is shown, if
+/// it can show here and is configured to.
+pub fn period(name: &str, context: &Context) -> Option<Duration> {
+    let refresh = showable(name, context)?.refresh;
+    (refresh > 0).then(|| Duration::from_millis(refresh))
+}
+
+/// The configuration of the custom module `name`, if it can show here at all:
+/// enabled, for this system, and in a repository if it requires one. Whether
+/// it does then depends on what it detects, which can change.
+fn showable<'a>(name: &str, context: &'a Context) -> Option<CustomConfig<'a>> {
+    let config = CustomConfig::load(get_config(name, context)?);
+    let here = config
+        .os
+        .is_none_or(|os| os == env::consts::OS || (os == "unix" && cfg!(unix)));
+    let repository = !config.require_repo || context.get_git_repo().is_ok();
+    (!config.disabled && here && repository).then_some(config)
+}
+
 /// Creates a custom module with some configuration
 ///
 /// The relevant TOML config will set the files, extensions, and directories needed
@@ -20,22 +40,7 @@ use crate::{
 ///
 /// Finally, the content of the module itself is also set by a command.
 pub fn module<'a>(name: &str, context: &'a Context) -> Option<Module<'a>> {
-    let toml_config = get_config(name, context)?;
-    let config = CustomConfig::load(toml_config);
-    if config.disabled {
-        return None;
-    }
-
-    if let Some(os) = config.os
-        && os != env::consts::OS
-        && !(os == "unix" && cfg!(unix))
-    {
-        return None;
-    }
-
-    if config.require_repo && context.get_git_repo().is_err() {
-        return None;
-    }
+    let config = showable(name, context)?;
 
     // Note: Forward config if `Module` ends up needing `config`
     let mut module = Module::new(format!("custom.{name}"), config.description, None);
@@ -266,7 +271,9 @@ fn handle_shell(command: &mut ContextCommand, shell: &str, shell_args: &[&str]) 
 #[cfg(test)]
 mod tests {
     use std::io::Write;
+    use std::time::Duration;
 
+    use super::{Context, period};
     use crate::context::Shell;
     use crate::test::{COMMON_GIT_PROVIDERS, ModuleRenderer, fixture_repo};
     use nu_ansi_term::Color;
@@ -690,6 +697,31 @@ mod tests {
             repo_dir.close()?;
         }
         Ok(())
+    }
+
+    /// Run again only where it shows, so that a stream outside a repository
+    /// can end.
+    #[test]
+    fn refreshes_only_in_a_repository_it_requires() -> io::Result<()> {
+        let outside = tempfile::tempdir()?;
+        let inside = fixture_repo(COMMON_GIT_PROVIDERS[0])?;
+        for (directory, refreshes) in [(outside.path(), false), (inside.path(), true)] {
+            let renderer = ModuleRenderer::new("custom.test")
+                .path(directory)
+                .config(toml::toml! {
+                    [custom.test]
+                    when = true
+                    require_repo = true
+                    refresh = 1_000
+                });
+            assert_eq!(
+                refreshes.then(|| Duration::from_secs(1)),
+                period("test", &Context::from(renderer)),
+                "in {directory:?}"
+            );
+        }
+        inside.close()?;
+        outside.close()
     }
 
     #[test]

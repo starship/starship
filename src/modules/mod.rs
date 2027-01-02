@@ -122,7 +122,7 @@ pub use self::battery::{BatteryInfoProvider, BatteryInfoProviderImpl};
 use crate::config::ModuleConfig;
 use crate::context::{Context, Detected, Shell};
 use crate::module::Module;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Declares each built-in module once: the name a format string uses, which is
 /// also the name of the module that renders it, and its description.
@@ -295,6 +295,20 @@ pub(crate) fn is_builtin(name: &str) -> bool {
     builtin(name).is_some()
 }
 
+/// How often `module` goes stale on its own, and so renders again while a
+/// prompt is shown, if it can show and is configured to. Each module decides,
+/// beside what decides whether it shows.
+pub fn period(module: &str, context: &Context) -> Option<Duration> {
+    match module {
+        "time" => time::period(context),
+        #[cfg(feature = "battery")]
+        "battery" => battery::period(context),
+        "memory_usage" => memory_usage::period(context),
+        "localip" => localip::period(context),
+        custom => custom::period(custom.strip_prefix("custom.")?, context),
+    }
+}
+
 pub fn description(module: &str) -> &'static str {
     builtin(module).map_or("<no description>", |builtin| builtin.description)
 }
@@ -302,6 +316,67 @@ pub fn description(module: &str) -> &'static str {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    /// Each module that goes stale on its own renders again so often, if it
+    /// can show and its own `refresh` allows; nothing else does.
+    #[test]
+    fn modules_render_again_as_often_as_they_go_stale_if_shown_and_allowed() {
+        let seconds = |seconds| Some(Duration::from_secs(seconds));
+        for (module, configuration, expected) in [
+            ("memory_usage", "memory_usage.disabled = false", seconds(5)),
+            ("memory_usage", "memory_usage.disabled = true", None),
+            (
+                "memory_usage",
+                "memory_usage = { disabled = false, refresh = false }",
+                None,
+            ),
+            (
+                "localip",
+                "localip = { disabled = false, ssh_only = false }",
+                seconds(30),
+            ),
+            ("localip", "localip.disabled = false", None),
+            (
+                "localip",
+                "localip = { disabled = false, ssh_only = false, refresh = false }",
+                None,
+            ),
+            ("time", "", None),
+            ("time", "time = { disabled = false, refresh = false }", None),
+            ("git_status", "", None),
+            (
+                "custom.weather",
+                "custom.weather.refresh = 600_000",
+                seconds(600),
+            ),
+            (
+                "custom.weather",
+                "custom.weather = { refresh = 600_000, disabled = true }",
+                None,
+            ),
+            (
+                "custom.weather",
+                "custom.weather = { refresh = 600_000, os = 'another' }",
+                None,
+            ),
+            ("custom.once", "custom.once.command = 'true'", None),
+            ("custom.missing", "", None),
+            #[cfg(feature = "battery")]
+            ("battery", "", seconds(30)),
+            #[cfg(feature = "battery")]
+            ("battery", "battery.refresh = false", None),
+            #[cfg(feature = "battery")]
+            ("battery", "battery.disabled = true", None),
+        ] {
+            let context =
+                crate::test::default_context().set_config(toml::from_str(configuration).unwrap());
+            assert_eq!(
+                expected,
+                period(module, &context),
+                "{module} with {configuration}"
+            );
+        }
+    }
 
     #[test]
     fn all_modules_have_description() {

@@ -31,6 +31,17 @@
       "minimum": 0,
       "default": 500
     },
+    "async": {
+      "$ref": "#/$defs/AsynchronousConfig",
+      "default": {
+        "enabled": true,
+        "refresh": true,
+        "bus": {
+          "adaptive": true,
+          "fallback": 50
+        }
+      }
+    },
     "add_newline": {
       "type": "boolean",
       "default": true
@@ -174,7 +185,8 @@
           }
         ],
         "disabled": false,
-        "format": "[$symbol$percentage]($style) "
+        "format": "[$symbol$percentage]($style) ",
+        "refresh": true
       }
     },
     "buf": {
@@ -1099,7 +1111,8 @@
         "ssh_only": true,
         "format": "[$localipv4]($style) ",
         "style": "yellow bold",
-        "disabled": true
+        "disabled": true,
+        "refresh": true
       }
     },
     "lua": {
@@ -1147,7 +1160,8 @@
         "format": "via $symbol[$ram( | $swap)]($style) ",
         "style": "white bold dimmed",
         "symbol": "🐏 ",
-        "disabled": true
+        "disabled": true,
+        "refresh": true
       }
     },
     "meson": {
@@ -1884,7 +1898,8 @@
         "use_12hr": false,
         "disabled": true,
         "utc_time_offset": "local",
-        "time_range": "-"
+        "time_range": "-",
+        "refresh": true
       }
     },
     "typst": {
@@ -2018,6 +2033,49 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "AsynchronousConfig": {
+      "description": "How `starship prompt --stream` draws a prompt.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Draw a prompt before every module has rendered, then refine it as they\ndo. When disabled, the prompt is drawn once every module has rendered.",
+          "type": "boolean",
+          "default": true
+        },
+        "refresh": {
+          "description": "While the prompt is shown, render again the modules that go stale on\ntheir own, which each have a `refresh` option too.",
+          "type": "boolean",
+          "default": true
+        },
+        "bus": {
+          "$ref": "#/$defs/BusConfig",
+          "default": {
+            "adaptive": true,
+            "fallback": 50
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "BusConfig": {
+      "description": "When a streamed prompt is redrawn.",
+      "type": "object",
+      "properties": {
+        "adaptive": {
+          "description": "Plan redraws from what each module did for the previous prompt. When\ndisabled, every module is waited for as one never measured is.",
+          "type": "boolean",
+          "default": true
+        },
+        "fallback": {
+          "description": "How long, in milliseconds, a draw waits at most for modules still\nrendering. It waits this long for one never measured.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 50
+        }
+      },
+      "additionalProperties": false
+    },
     "AiContextConfig": {
       "type": "object",
       "properties": {
@@ -2303,6 +2361,11 @@
         "format": {
           "type": "string",
           "default": "[$symbol$percentage]($style) "
+        },
+        "refresh": {
+          "description": "Redraw the charge every thirty seconds while the prompt is shown.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false
@@ -5313,6 +5376,11 @@
         "disabled": {
           "type": "boolean",
           "default": true
+        },
+        "refresh": {
+          "description": "Redraw the address every thirty seconds while the prompt is shown.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false
@@ -5450,6 +5518,11 @@
           "default": "🐏 "
         },
         "disabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "refresh": {
+          "description": "Redraw the usage every five seconds while the prompt is shown.",
           "type": "boolean",
           "default": true
         }
@@ -7455,6 +7528,11 @@
         "time_range": {
           "type": "string",
           "default": "-"
+        },
+        "refresh": {
+          "description": "Redraw the time while the prompt is shown, as often as what it shows\nturns over.",
+          "type": "boolean",
+          "default": true
         }
       },
       "additionalProperties": false
@@ -7908,6 +7986,13 @@
         "unsafe_no_escape": {
           "type": "boolean",
           "default": false
+        },
+        "refresh": {
+          "description": "How often, in milliseconds, to run the command again while the prompt\nis shown, redrawing it if the output changes. `0` runs it once.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
         }
       },
       "additionalProperties": false

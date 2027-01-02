@@ -113,12 +113,20 @@ features = [
   "Win32_Foundation",
   "Win32_UI_Shell",
   "Win32_Security",
+  "Win32_System_Console",
   "Win32_System_Threading",
   "Win32_Storage_FileSystem",
 ]
 
 [target.'cfg(not(windows))'.dependencies]
-nix = { version = "0.32.0", default-features = false, features = ["feature", "fs", "user"] }
+nix = { version = "0.32.0", default-features = false, features = [
+  "feature",
+  "fs",
+  "poll",
+  "process",
+  "signal",
+  "user",
+] }
 
 [build-dependencies]
 dunce = "1.0.5"

@@ -501,7 +501,7 @@ where
 macro_rules! define_typed_modules {
     ($($name:ident: $ty:ty),* $(,)?) => {
         /// Directly deserialized module configs that bypass `toml::Value`.
-        #[derive(Debug, Default)]
+        #[derive(Clone, Debug, Default)]
         pub struct TypedModules {
             $(pub $name: LazyConfig<$ty>,)*
         }
@@ -552,7 +552,7 @@ define_typed_modules! {
 }
 
 /// Root config of starship.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct StarshipConfig {
     pub config: Option<toml::Table>,
     pub typed: TypedModules,
